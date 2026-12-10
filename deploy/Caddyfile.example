@@ -1,0 +1,15 @@
+# Example only — paste into your existing Caddy config and change the hostname.
+# Caddy already owns TLS, redirects and HSTS, so this project serves plain HTTP
+# inside the Docker network and never sees a certificate.
+blog.example.com {
+	encode zstd gzip
+	request_body {
+		max_size 128MB
+	}
+	reverse_proxy limpid-ink:3000 {
+		# Overwrite, never pass through, the client address. Without the shared
+		# secret the app ignores this header, so a spoofed value cannot move limits.
+		header_up X-Limpid-Client-IP {remote_host}
+		header_up X-Limpid-Proxy-Key {env.LIMPID_PROXY_SECRET}
+	}
+}

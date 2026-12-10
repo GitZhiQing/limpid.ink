@@ -1,0 +1,53 @@
+name: limpid-ink
+services:
+  app:
+    image: ${LIMPID_IMAGE:-limpid-ink:local}
+    build:
+      context: .
+    init: true
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      APP_URL: ${APP_URL:-http://127.0.0.1:3000}
+      DATABASE_PATH: ${DATABASE_PATH:-/app/data/current/blog.sqlite}
+      AUTH_SECRET_FILE: /run/secrets/auth_secret
+      BACKUP_ROOT: /app/backups
+      RESTORE_ROOT: /app/data/restore-checks
+      MEDIA_QUOTA_BYTES: ${MEDIA_QUOTA_BYTES:-2147483648}
+      LIMPID_LOCAL_DEVELOPMENT: "0"
+      LIMPID_APPLY_MIGRATIONS: ${LIMPID_APPLY_MIGRATIONS:-0}
+      LIMPID_INITIALIZE_DATABASE: ${LIMPID_INITIALIZE_DATABASE:-0}
+      TRUST_PROXY: "0"
+    secrets:
+      - auth_secret
+    ports:
+      - "127.0.0.1:${LIMPID_PORT:-3000}:3000"
+    volumes:
+      - blog_data:/app/data
+      - blog_backups:/app/backups
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m,uid=1000,gid=1000,mode=0700
+      - /app/.next/cache:rw,noexec,nosuid,size=64m,uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 30s
+    pids_limit: 256
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "node", "ops/health.mjs"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+secrets:
+  auth_secret:
+    file: ${AUTH_SECRET_SOURCE:-./deploy/secrets/auth-secret}
+volumes:
+  blog_data:
+  blog_backups:

@@ -1,0 +1,25 @@
+# Overlay for an existing reverse proxy (Caddy) that already terminates TLS.
+# TLS, certificates, HTTP→HTTPS redirects and HSTS stay outside this project.
+# Apply with: docker compose -f compose.yaml -f compose.caddy.yaml up -d
+services:
+  app:
+    # Nothing is published to the host: the only way in is the shared proxy network.
+    ports: !reset []
+    environment:
+      APP_URL: ${APP_URL:?set APP_URL to the public HTTPS origin}
+      TRUST_PROXY: "1"
+      PROXY_SECRET_FILE: /run/secrets/proxy_secret
+    secrets:
+      - proxy_secret
+    networks:
+      default: {}
+      gateway:
+        aliases:
+          - ${CADDY_UPSTREAM_ALIAS:-limpid-ink}
+networks:
+  gateway:
+    external: true
+    name: ${CADDY_NETWORK:-caddy}
+secrets:
+  proxy_secret:
+    file: ${PROXY_SECRET_SOURCE:-./deploy/secrets/proxy-secret}

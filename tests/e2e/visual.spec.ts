@@ -1,0 +1,74 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { auditControls } from "./control-audit";
+
+// The approved static prototype is the visual reference for the reading pages.
+const prototype = pathToFileURL(path.resolve("docs", "prototype", "index.html")).href;
+
+const origin = "http://127.0.0.1:3100";
+test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ page, context, browser }) => {
+  test.setTimeout(150000);
+  await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
+  let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
+  const slug = `visual-${randomUUID().slice(0, 8)}`;
+  const markdown = "版式验证内容由真实接口写入 SQLite。\n\n## 代码\n\n```ts\nconst bilingualText = '中文 English 123，。';\nconst longLine = '" + "code-".repeat(150) + "';\n```\n\n$$\n\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i\n$$\n\n| 中文 | English |\n| --- | --- |\n| 字体与数字 | 123 |";
+  article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "中文 English 123 · 版式验证", slug, markdown, categoryId: null, tagIds: [], pinned: true, publishedAt: null } } })).json();
+  const publish = await context.request.post(`/api/admin/posts/${article.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: article.version, revisionId: article.draft.id } });
+  expect(publish.status()).toBe(200);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(prototype);
+  // The live paper column matches the prototype's at desktop width.
+  const baseline = await page.evaluate(() => document.querySelector(".sheet")!.getBoundingClientRect().width);
+  await page.screenshot({ path: path.resolve("test-results", "reference-1280.png"), fullPage: false });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const titlePositions: number[] = [];
+    for (const route of ["/", "/archive", "/moments", "/about"]) {
+      await page.goto(route);
+      const geometry = await page.evaluate(() => {
+        const sheet = document.querySelector(".sheet")!;
+        const heading = document.querySelector(".page-heading")!.getBoundingClientRect();
+        const header = document.querySelector(".site-header")!;
+        return { sheetWidth: sheet.getBoundingClientRect().width, background: getComputedStyle(sheet).backgroundColor, headerPosition: getComputedStyle(header).position, headingX: heading.x, overflow: document.documentElement.scrollWidth - innerWidth, brandSize: getComputedStyle(document.querySelector(".brand-name")!).fontSize, navSize: getComputedStyle(document.querySelector(".navigation")!).fontSize, navY: document.querySelector(".navigation")!.getBoundingClientRect().y };
+      });
+      expect(geometry.sheetWidth).toBeLessThanOrEqual(820);
+      if (width === 1280) expect(Math.abs(geometry.sheetWidth - baseline), `${route} paper width vs prototype`).toBeLessThanOrEqual(1);
+      expect(geometry.background).toBe("rgb(255, 255, 255)");
+      expect(geometry.headerPosition).toBe("fixed");
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      titlePositions.push(geometry.headingX);
+    }
+    expect(Math.max(...titlePositions) - Math.min(...titlePositions)).toBeLessThanOrEqual(1);
+    await page.goto(`/posts/${slug}`);
+    await expect(page.locator(".prose")).toContainText("版式验证内容由真实接口写入 SQLite");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    expect(await page.locator(".article-title").evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(width <= 640 ? 25 : 26);
+    await page.screenshot({ path: path.resolve("test-results", `reading-${width}.png`), fullPage: true });
+    // Like a tag, "← 返回归档" is one unit: on hover a single underline, drawn by one element, runs under
+    // the arrow, the space and the words. No other element in the link draws a line of its own.
+    if (width > 640) {
+      const back = page.locator(".reading-return");
+      await back.hover();
+      const drawn = await back.evaluate(element => [element, ...element.querySelectorAll("*")]
+        .filter(node => getComputedStyle(node).textDecorationLine.includes("underline") && getComputedStyle(node).textDecorationColor !== "rgba(0, 0, 0, 0)")
+        .map(node => node.textContent));
+      expect(drawn).toEqual(["← 返回归档"]);
+      await page.mouse.move(0, 0);
+    }
+  }
+  const withoutJS = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 900 } });
+  try {
+    const reader = await withoutJS.newPage();
+    const response = await reader.goto(`${origin}/posts/${slug}`);
+    expect(response?.status()).toBe(200);
+    await expect(reader.locator(".prose")).toContainText("版式验证内容由真实接口写入 SQLite");
+    await expect(reader.locator(".prose .code-block")).toHaveCount(1);
+    await expect(reader.locator(".katex")).toHaveCount(1);
+    await expect(reader.getByRole("link", { name: "返回归档" }).first()).toBeVisible();
+  } finally { await withoutJS.close(); }
+  expect((await context.request.get("/a-page-that-does-not-exist")).status()).toBe(404);
+  // Reuses this session: an extra login per spec would exhaust the shared per-minute login limit.
+  await auditControls(page, ["/archive", `/posts/${slug}`, "/admin/posts", `/admin/posts/${article.id}/edit`, "/admin/moments", "/admin/media", "/admin/taxonomy", "/admin/settings", "/admin/maintenance"]);
+});
