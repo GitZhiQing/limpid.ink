@@ -2,21 +2,36 @@
 
 这份文档写给用 Docker 部署 Limpid.Ink 的人。最短的步骤见 [README](../README.md#部署)；这里说明每个配置项的含义和常见情况。所有配置都写在 `deploy/compose.env`（从 `deploy/compose.env.example` 复制）和 compose 文件里，应用本身不提供部署方面的设置界面。
 
-## 1. 资源需求
+## 1. 使用发布的镜像
+
+推荐直接使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink) `ghcr.io/gitzhiqing/limpid.ink`，支持 linux/amd64 与 linux/arm64。每个版本都经过完整的类型检查、单元测试和浏览器测试后才发布。服务器上不用安装依赖，也不用构建，内存小的机器也能部署。
+
+每次发版会推送三个标签：
+
+| 标签 | 含义 |
+| --- | --- |
+| `0.2.0` | 固定版本，**推荐**。升级和回滚都是改这一个版本号 |
+| `0.2` | 跟随这个次版本的最新修复 |
+| `latest` | 最新发布 |
+
+`deploy/compose.env.example` 里的 `LIMPID_IMAGE` 已固定到所在版本的镜像。检出哪个版本的仓库，复制出来的配置就指向哪个版本的镜像，compose 文件和镜像自然配套。不建议使用 `latest`：一次 `pull` 可能跨过需要迁移的版本，回滚时也找不到原来的镜像。
+
+如果确实需要在服务器上自己构建，见[第 9 节](#9-在服务器上自己构建)。
+
+## 2. 资源需求
 
 | 场景 | 内存 | 说明 |
 | --- | --- | --- |
 | 运行，空闲 | 约 90 MB | 单个 Node 进程 |
 | 运行，处理图片时 | 约 200 MB，峰值约 400 MB | 上传接近上限（4000 万像素）的照片并生成多种尺寸时。应用同时最多处理两张图片，一次粘贴再多张，峰值也不会跟着涨。峰值取自容器的 cgroup 记录，包含可回收的文件缓存 |
-| 在服务器上构建镜像 | 至少 1 GB | `--build` 时的类型检查和 Next.js 构建。8 核机器上，1 GB 上限能完成构建，768 MB 时构建进程被系统杀掉 |
+| 在服务器上构建镜像 | 至少 1 GB | 只有自己构建时才需要。8 核机器上，1 GB 上限能完成构建，768 MB 时构建进程被系统杀掉 |
 
 以上是在 linux/amd64、8 核机器上实测的数字。
 
 - 容器内存上限默认 `2g`，留足了余量，可以用 `LIMPID_MEMORY_LIMIT` 调低（例如 `768m`）。实测 `512m` 时，连续处理多张 4000 万像素的照片、同时发起 9 个上传并做完整备份，进程都没有被杀；不建议低于这个值，上限太低时进程会被杀掉后自动重启。
-- 服务器可用内存不到 1.5 GB 时（构建期间还要给正在运行的服务留出空间），不要在本机构建，直接用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)：在 `compose.env` 里设 `LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:<版本>`，启动时去掉 `--build`。
 - 磁盘：数据卷存数据库和图片原图及派生尺寸，图片总量受 `MEDIA_QUOTA_BYTES`（默认 2 GiB）限制；备份卷里每份完整备份都包含全部原图，按保留的份数估算。
 
-## 2. 数据卷放在哪里
+## 3. 数据卷放在哪里
 
 默认使用两个命名卷：`blog_data`（数据库和图片）和 `blog_backups`（备份）。想放到宿主机的指定目录，在 `compose.env` 里写路径即可，不用改 compose 文件：
 
@@ -33,12 +48,37 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 
 目录要先建好并交给 uid 1000：不存在的目录会被 Docker 以 root 身份创建，应用写不进去，启动时会提示无法打开数据目录锁。不要对数据卷执行 `docker compose down -v` 或 `prune`。
 
-## 3. 首次启动
+## 4. 首次启动
 
-1. `node deploy/init-secrets.mjs` 生成 `deploy/secrets/` 下的两个密钥文件。
-2. 复制 `deploy/compose.env.example` 为 `deploy/compose.env`，填写 `APP_URL`，并把 `LIMPID_INITIALIZE_DATABASE` 设为 `1`。
-3. 启动后浏览器打开 `/admin`，创建唯一的博主账号。这个页面先到先得，启动后请立即完成；账号创建后页面关闭，以后从登录页进入。
-4. 把 `LIMPID_INITIALIZE_DATABASE` 改回 `0`。它只用于第一次在空数据卷上建库；数据卷挂错时，应用会拒绝启动，而不是建一个空站点。
+1. 取得要部署版本的 compose 文件和配置样例：
+
+   ```bash
+   git clone https://github.com/GitZhiQing/limpid.ink.git && cd limpid.ink
+   git checkout v<版本>
+   ```
+
+2. 生成 `deploy/secrets/` 下的两个密钥文件：
+
+   ```bash
+   node deploy/init-secrets.mjs
+   ```
+
+   服务器上没有 Node.js 时，用镜像里的 Node 生成，效果相同（文件属于当前用户，权限 600）：
+
+   ```bash
+   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy" ghcr.io/gitzhiqing/limpid.ink:<版本> node /deploy/init-secrets.mjs /deploy/secrets
+   ```
+
+3. 复制 `deploy/compose.env.example` 为 `deploy/compose.env`，填写 `APP_URL`，并把 `LIMPID_INITIALIZE_DATABASE` 设为 `1`。`LIMPID_IMAGE` 已经指向这个版本的镜像，不用改。
+4. 拉取镜像并启动：
+
+   ```bash
+   docker compose --env-file deploy/compose.env -f compose.yaml pull
+   docker compose --env-file deploy/compose.env -f compose.yaml up -d
+   ```
+
+5. 浏览器打开 `/admin`，创建唯一的博主账号。这个页面先到先得，启动后请立即完成；账号创建后页面关闭，以后从登录页进入。
+6. 把 `LIMPID_INITIALIZE_DATABASE` 改回 `0`。它只用于第一次在空数据卷上建库；数据卷挂错时，应用会拒绝启动，而不是建一个空站点。
 
 忘记密码时在服务器上重设，同时让所有设备退出登录：
 
@@ -46,7 +86,7 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 docker compose --env-file deploy/compose.env -f compose.yaml exec -it app node ops/admin.mjs reset
 ```
 
-## 4. 接在反向代理后面
+## 5. 接在反向代理后面
 
 应用只提供 HTTP，TLS、证书和跳转都由前面的 Caddy 负责。下面三处必须对上：
 
@@ -67,9 +107,20 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 - **IP 为空**：密钥没对上，或 Caddy 没带这两个头。此时应用把所有请求当作来源不明：登录限流全站共用一个计数，会话不记录 IP。核对 Caddy 环境变量里的值和 proxy-secret 文件内容是否一致（注意不要多出换行）。
 - **显示的是 CDN 的地址**：前面还有 CDN（例如 Cloudflare 代理）时，Caddy 直接看到的是 CDN。在 Caddy 全局配置的 `servers` 里用 `trusted_proxies` 列出 CDN 的地址段（Cloudflare 再加 `client_ip_headers CF-Connecting-IP`），`{client_ip}` 就会变成访客的地址。写法见 `deploy/Caddyfile.example` 开头的注释。应用这边不用改。
 
-## 5. 升级与迁移
+## 6. 升级与迁移
 
-升级前先备份，并保留旧镜像和旧配置，回滚时镜像和数据要配套。新版本需要迁移数据库时，应用会拒绝启动并说明原因，不会悄悄改表。两种迁移方式任选：
+1. 在后台「维护」里做一次完整备份。
+2. 检出新版本的仓库（`git fetch --tags && git checkout v<新版本>`），对照新的 `deploy/compose.env.example` 看看有没有新增的配置项。
+3. 把 `deploy/compose.env` 里 `LIMPID_IMAGE` 的版本号改成新版本，然后：
+
+   ```bash
+   docker compose --env-file deploy/compose.env -f compose.yaml pull
+   docker compose --env-file deploy/compose.env -f compose.yaml up -d
+   ```
+
+旧镜像会留在本机，回滚时把版本号改回去、恢复配套的数据即可；镜像和数据要配套，不要混用。
+
+新版本需要迁移数据库时，应用会拒绝启动并说明原因，不会悄悄改表。两种迁移方式任选：
 
 - 在 `compose.env` 里把 `LIMPID_APPLY_MIGRATIONS` 设为 `1` 启动一次，完成后改回 `0`。迁移前会自动做一份完整备份。
 - 停掉应用后单独执行：
@@ -82,7 +133,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 应用运行时持有数据目录锁（`/app/data/.app.lock`）。迁移命令拿不到这把锁时会拒绝执行并提示先停机，用 `run` 还是 `exec` 都一样；第二个应用实例也会因此拒绝启动并说明原因（退出码 75）。
 
-## 6. 确认运行的是哪个版本
+## 7. 确认运行的是哪个版本
 
 - `GET /api/health` 返回 `status`、`version` 和 `revision`（构建时的提交，前 12 位）。
 - 容器启动日志第一行是版本，例如 `Limpid.Ink 0.2.0（提交 0123456789ab）`。
@@ -92,10 +143,25 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
   docker image inspect ghcr.io/gitzhiqing/limpid.ink:<版本> --format '{{json .Config.Labels}}'
   ```
 
-在服务器上自己构建时，标签和 `revision` 默认为空；需要的话在 `compose.env` 里写上 `LIMPID_REVISION`（`git rev-parse HEAD` 的输出）再构建。
-
-## 7. 搜索引擎收录
+## 8. 搜索引擎收录
 
 默认允许收录：`robots.txt` 只挡后台和接口，并列出站点地图。在 `compose.env` 里设 `LIMPID_ALLOW_INDEXING=0` 后重启，`robots.txt` 改为全站禁止抓取、不再列出站点地图，所有公开页面带上 `noindex, nofollow`。
 
 这只能阻止以后的收录。已经进入搜索结果的页面，需要到对应搜索引擎的站长工具里申请移除。
+
+## 9. 在服务器上自己构建
+
+只在需要修改代码、或者用不了 ghcr.io 时才这样做。构建至少要 1 GB 内存（见第 2 节）；服务器可用内存不到 1.5 GB 时，构建期间还要给正在运行的服务留出空间，容易失败。
+
+在 `compose.env` 里把镜像改成本地名字，并记下提交，让健康检查和镜像标签能报告版本：
+
+```ini
+LIMPID_IMAGE=limpid-ink:local
+LIMPID_REVISION=<git rev-parse HEAD 的输出>
+```
+
+启动时加上 `--build`：
+
+```bash
+docker compose --env-file deploy/compose.env -f compose.yaml up -d --build
+```

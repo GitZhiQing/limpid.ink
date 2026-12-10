@@ -68,25 +68,26 @@ npm run preview:local   # 用生产构建在 127.0.0.1:3000 预览
 
 ## 部署
 
-推荐用 Docker 单容器部署：数据库和图片放在一个命名卷里，备份放在另一个卷里。
+推荐使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)（linux/amd64 与 linux/arm64），用 Docker 单容器部署：服务器上不用安装依赖、也不用构建。数据库和图片放在一个命名卷里，备份放在另一个卷里。
 
 ```bash
+git clone https://github.com/GitZhiQing/limpid.ink.git && cd limpid.ink
+git checkout v<版本>                               # compose 文件与镜像版本配套
 node deploy/init-secrets.mjs                       # 生成 deploy/secrets/ 下的密钥文件（已被 Git 忽略）
-cp deploy/compose.env.example deploy/compose.env   # 填写 APP_URL；首次部署把 LIMPID_INITIALIZE_DATABASE 设为 1，之后改回 0
-docker compose --env-file deploy/compose.env -f compose.yaml up -d --build
+cp deploy/compose.env.example deploy/compose.env   # LIMPID_IMAGE 已指向该版本的镜像；填写 APP_URL，首次部署把 LIMPID_INITIALIZE_DATABASE 设为 1，之后改回 0
+docker compose --env-file deploy/compose.env -f compose.yaml pull
+docker compose --env-file deploy/compose.env -f compose.yaml up -d
 ```
 
-启动后在浏览器打开 `APP_URL` 下的 `/admin`，创建唯一的博主账号。
+启动后在浏览器打开 `APP_URL` 下的 `/admin`，创建唯一的博主账号。服务器上没有 Node.js 时，也可以用镜像生成密钥，见[部署与运维](docs/deployment.md)。
 
 > [!WARNING]
 > 创建账号的页面先到先得：站点启动后、账号创建前，任何能访问到站点的人都可以抢先注册。请在启动后立即完成创建；如果被抢先，停掉应用，换一个空数据卷重新部署。
 
-也可以不在服务器上构建，直接使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)（linux/amd64 与 linux/arm64）：在 `deploy/compose.env` 里设置 `LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:<版本>`，然后去掉 `--build` 启动。
-
-已有 Caddy 负责 TLS 时，再叠加 `compose.caddy.yaml`，并参考 `deploy/Caddyfile.example`。资源需求、数据卷位置、反向代理与 CDN、升级迁移、版本确认和搜索引擎收录见[部署与运维](docs/deployment.md)。
+已有 Caddy 负责 TLS 时，再叠加 `compose.caddy.yaml`，并参考 `deploy/Caddyfile.example`。资源需求、数据卷位置、反向代理与 CDN、升级迁移、版本确认和搜索引擎收录见[部署与运维](docs/deployment.md)；确实需要在服务器上自己构建镜像时（至少 1 GB 内存），也在那里说明。
 
 > [!IMPORTANT]
-> 升级前先备份并保留旧镜像，确认需要迁移时再显式执行。不要对数据卷执行 `docker compose down -v` 或 `prune`。
+> 升级时先备份，再把 `LIMPID_IMAGE` 改成新版本号后 `pull`，旧镜像留着以便回滚；确认需要迁移时再显式执行。不要对数据卷执行 `docker compose down -v` 或 `prune`。
 
 ## 常用命令
 
