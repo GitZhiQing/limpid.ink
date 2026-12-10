@@ -83,7 +83,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml up -d --build
 
 也可以不在服务器上构建，直接使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)（linux/amd64 与 linux/arm64）：在 `deploy/compose.env` 里设置 `LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:<版本>`，然后去掉 `--build` 启动。
 
-已有 Caddy 负责 TLS 时，再叠加 `compose.caddy.yaml`，并参考 `deploy/Caddyfile.example`。
+已有 Caddy 负责 TLS 时，再叠加 `compose.caddy.yaml`，并参考 `deploy/Caddyfile.example`。资源需求、数据卷位置、反向代理与 CDN、升级迁移、版本确认和搜索引擎收录见[部署与运维](docs/deployment.md)。
 
 > [!IMPORTANT]
 > 升级前先备份并保留旧镜像，确认需要迁移时再显式执行。不要对数据卷执行 `docker compose down -v` 或 `prune`。
@@ -132,6 +132,7 @@ docs/               规格、视觉原型、品牌规范与历史记录
 
 - [产品与视觉规格](docs/product-and-visual.md)：栏目、版式、组件状态、路由与交互验收。
 - [技术与后台规格](docs/technical-and-admin.md)：数据模型、后台工作流、发布与版本、安全与部署。
+- [部署与运维](docs/deployment.md)：资源需求、配置项、反向代理、升级迁移与版本确认。
 - [品牌规范](docs/brand/README.md)：字标、图标、色彩、字体与横幅。
 - [视觉原型](docs/prototype/index.html)：前台的静态视觉基准，直接用浏览器打开。
 - [历史记录](docs/archive/)：开工交接和界面审查记录。

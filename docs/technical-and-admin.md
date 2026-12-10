@@ -221,7 +221,7 @@
 
 ## 9. 部署时确认
 
-- 部署机器与运行环境，以及反向代理（`deploy/Caddyfile.example` 是接入现有 Caddy 的示例）。
+- 部署机器与运行环境，以及反向代理（`deploy/Caddyfile.example` 是接入现有 Caddy 的示例）。各配置项、资源需求和验证方法见[部署与运维](deployment.md)。
 - 媒体总额度：默认 2 GiB，用 `MEDIA_QUOTA_BYTES` 调整。
 - 备份的异地副本位置：应用只在本机保存备份，并在维护页提醒同盘风险，复制到别处需要部署方安排。
 - 字体：`public/fonts/` 中是 Noto 字体子集，许可见同目录的 `*-OFL.txt`。

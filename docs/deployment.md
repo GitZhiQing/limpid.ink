@@ -1,0 +1,101 @@
+# 部署与运维
+
+这份文档写给用 Docker 部署 Limpid.Ink 的人。最短的步骤见 [README](../README.md#部署)；这里说明每个配置项的含义和常见情况。所有配置都写在 `deploy/compose.env`（从 `deploy/compose.env.example` 复制）和 compose 文件里，应用本身不提供部署方面的设置界面。
+
+## 1. 资源需求
+
+| 场景 | 内存 | 说明 |
+| --- | --- | --- |
+| 运行，空闲 | 约 90 MB | 单个 Node 进程 |
+| 运行，处理图片时 | 约 200 MB，峰值约 400 MB | 上传接近上限（4000 万像素）的照片并生成多种尺寸时。应用同时最多处理两张图片，一次粘贴再多张，峰值也不会跟着涨。峰值取自容器的 cgroup 记录，包含可回收的文件缓存 |
+| 在服务器上构建镜像 | 至少 1 GB | `--build` 时的类型检查和 Next.js 构建。8 核机器上，1 GB 上限能完成构建，768 MB 时构建进程被系统杀掉 |
+
+以上是在 linux/amd64、8 核机器上实测的数字。
+
+- 容器内存上限默认 `2g`，留足了余量，可以用 `LIMPID_MEMORY_LIMIT` 调低（例如 `768m`）。实测 `512m` 时，连续处理多张 4000 万像素的照片、同时发起 9 个上传并做完整备份，进程都没有被杀；不建议低于这个值，上限太低时进程会被杀掉后自动重启。
+- 服务器可用内存不到 1.5 GB 时（构建期间还要给正在运行的服务留出空间），不要在本机构建，直接用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)：在 `compose.env` 里设 `LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:<版本>`，启动时去掉 `--build`。
+- 磁盘：数据卷存数据库和图片原图及派生尺寸，图片总量受 `MEDIA_QUOTA_BYTES`（默认 2 GiB）限制；备份卷里每份完整备份都包含全部原图，按保留的份数估算。
+
+## 2. 数据卷放在哪里
+
+默认使用两个命名卷：`blog_data`（数据库和图片）和 `blog_backups`（备份）。想放到宿主机的指定目录，在 `compose.env` 里写路径即可，不用改 compose 文件：
+
+```bash
+sudo mkdir -p /srv/limpid/data /srv/limpid/backups
+sudo chown 1000:1000 /srv/limpid/data /srv/limpid/backups
+sudo chmod 700 /srv/limpid/data /srv/limpid/backups
+```
+
+```ini
+LIMPID_DATA_VOLUME=/srv/limpid/data
+LIMPID_BACKUP_VOLUME=/srv/limpid/backups
+```
+
+目录要先建好并交给 uid 1000：不存在的目录会被 Docker 以 root 身份创建，应用写不进去，启动时会提示无法打开数据目录锁。不要对数据卷执行 `docker compose down -v` 或 `prune`。
+
+## 3. 首次启动
+
+1. `node deploy/init-secrets.mjs` 生成 `deploy/secrets/` 下的两个密钥文件。
+2. 复制 `deploy/compose.env.example` 为 `deploy/compose.env`，填写 `APP_URL`，并把 `LIMPID_INITIALIZE_DATABASE` 设为 `1`。
+3. 启动后浏览器打开 `/admin`，创建唯一的博主账号。这个页面先到先得，启动后请立即完成；账号创建后页面关闭，以后从登录页进入。
+4. 把 `LIMPID_INITIALIZE_DATABASE` 改回 `0`。它只用于第一次在空数据卷上建库；数据卷挂错时，应用会拒绝启动，而不是建一个空站点。
+
+忘记密码时在服务器上重设，同时让所有设备退出登录：
+
+```bash
+docker compose --env-file deploy/compose.env -f compose.yaml exec -it app node ops/admin.mjs reset
+```
+
+## 4. 接在反向代理后面
+
+应用只提供 HTTP，TLS、证书和跳转都由前面的 Caddy 负责。下面三处必须对上：
+
+| 位置 | 要写的内容 |
+| --- | --- |
+| `deploy/compose.env` | `APP_URL` 写公开的 HTTPS 地址；`PROXY_SECRET_SOURCE` 指向 proxy-secret 文件；`CADDY_NETWORK` 写 Caddy 所在的 Docker 网络 |
+| 启动命令 | 叠加 `-f compose.caddy.yaml`：它打开可信代理模式、不再向宿主机发布端口、把应用接入 Caddy 的网络 |
+| Caddy | 参考 `deploy/Caddyfile.example`：`reverse_proxy limpid-ink:3000`，并用 `header_up` 带上 `X-Limpid-Client-IP {client_ip}` 和 `X-Limpid-Proxy-Key`；后者的值是 proxy-secret 文件的内容，例如放进 Caddy 的环境变量 `LIMPID_PROXY_SECRET` |
+
+```bash
+docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.yaml up -d
+```
+
+应用只在代理密钥对上时才采用 `X-Limpid-Client-IP`，所以访客伪造这个头没有用。
+
+**确认配置生效**：登录后台，打开「维护 → 登录设备」。当前设备显示你的公网 IP，就说明配好了。
+
+- **IP 为空**：密钥没对上，或 Caddy 没带这两个头。此时应用把所有请求当作来源不明：登录限流全站共用一个计数，会话不记录 IP。核对 Caddy 环境变量里的值和 proxy-secret 文件内容是否一致（注意不要多出换行）。
+- **显示的是 CDN 的地址**：前面还有 CDN（例如 Cloudflare 代理）时，Caddy 直接看到的是 CDN。在 Caddy 全局配置的 `servers` 里用 `trusted_proxies` 列出 CDN 的地址段（Cloudflare 再加 `client_ip_headers CF-Connecting-IP`），`{client_ip}` 就会变成访客的地址。写法见 `deploy/Caddyfile.example` 开头的注释。应用这边不用改。
+
+## 5. 升级与迁移
+
+升级前先备份，并保留旧镜像和旧配置，回滚时镜像和数据要配套。新版本需要迁移数据库时，应用会拒绝启动并说明原因，不会悄悄改表。两种迁移方式任选：
+
+- 在 `compose.env` 里把 `LIMPID_APPLY_MIGRATIONS` 设为 `1` 启动一次，完成后改回 `0`。迁移前会自动做一份完整备份。
+- 停掉应用后单独执行：
+
+  ```bash
+  docker compose --env-file deploy/compose.env -f compose.yaml stop app
+  docker compose --env-file deploy/compose.env -f compose.yaml run --rm app node ops/migrate.mjs
+  docker compose --env-file deploy/compose.env -f compose.yaml up -d
+  ```
+
+应用运行时持有数据目录锁（`/app/data/.app.lock`）。迁移命令拿不到这把锁时会拒绝执行并提示先停机，用 `run` 还是 `exec` 都一样；第二个应用实例也会因此拒绝启动并说明原因（退出码 75）。
+
+## 6. 确认运行的是哪个版本
+
+- `GET /api/health` 返回 `status`、`version` 和 `revision`（构建时的提交，前 12 位）。
+- 容器启动日志第一行是版本，例如 `Limpid.Ink 0.2.0（提交 0123456789ab）`。
+- 镜像带有 OCI 标签 `org.opencontainers.image.version` 和 `org.opencontainers.image.revision`：
+
+  ```bash
+  docker image inspect ghcr.io/gitzhiqing/limpid.ink:<版本> --format '{{json .Config.Labels}}'
+  ```
+
+在服务器上自己构建时，标签和 `revision` 默认为空；需要的话在 `compose.env` 里写上 `LIMPID_REVISION`（`git rev-parse HEAD` 的输出）再构建。
+
+## 7. 搜索引擎收录
+
+默认允许收录：`robots.txt` 只挡后台和接口，并列出站点地图。在 `compose.env` 里设 `LIMPID_ALLOW_INDEXING=0` 后重启，`robots.txt` 改为全站禁止抓取、不再列出站点地图，所有公开页面带上 `noindex, nofollow`。
+
+这只能阻止以后的收录。已经进入搜索结果的页面，需要到对应搜索引擎的站长工具里申请移除。
