@@ -20,6 +20,8 @@ npm test              # Vitest 单元与集成测试
 npm run test:e2e      # Playwright 浏览器测试，针对独立的生产构建
 ```
 
+Pull Request 会自动跑类型检查和单元测试；浏览器测试比较慢，请在本地运行。
+
 - 涉及界面的改动，请对照 [产品与视觉规格](docs/product-and-visual.md)，并在桌面、390px、320px 三种宽度下检查。
 - 涉及数据结构的改动，用 `npm run db:generate` 生成迁移，迁移和依赖它的代码放在同一个提交里。
 - 规格变化时，请同步更新 `docs/` 中对应的文档。

@@ -4,7 +4,6 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/GitZhiQing/limpid.ink/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/GitZhiQing/limpid.ink/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1d4ed8?style=flat-square"></a>
   <img alt="Node.js 22 / 24" src="https://img.shields.io/badge/node-22.12%2B%20%7C%2024-292925?style=flat-square">
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-292925?style=flat-square">
