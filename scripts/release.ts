@@ -1,6 +1,7 @@
 /**
  * Cut a release: pick the next version from Conventional Commits since the last tag, run the local
- * checks, bump package.json, commit "chore(release): 发布 vX.Y.Z", tag and push. Pushing the tag starts
+ * checks, bump package.json and the image pinned in deploy/compose.env.example, commit
+ * "chore(release): 发布 vX.Y.Z", tag and push. Pushing the tag starts
  * .github/workflows/release.yml, which re-runs every test, builds the Docker image and publishes the
  * GitHub Release.
  *
@@ -48,6 +49,11 @@ if (positionals[0]) {
 }
 const tag = `v${next}`;
 if (git("tag", "--list", tag)) fail(`标签 ${tag} 已存在。`);
+// The example deployment config pins the released image; it moves with every release so that a
+// checkout of any tag deploys exactly the image built from it.
+const exampleConfig = "deploy/compose.env.example";
+const pinnedImage = /^LIMPID_IMAGE=ghcr\.io\/gitzhiqing\/limpid\.ink:\d+\.\d+\.\d+$/m;
+if (!pinnedImage.test(readFileSync(exampleConfig, "utf8"))) fail(`${exampleConfig} 里找不到固定版本的 LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:X.Y.Z。`);
 
 console.log(`上次发版：${lastTag ?? "（无）"}`);
 console.log(`新版本：  ${tag}（${subjects.length} 个提交）`);
@@ -68,8 +74,9 @@ for (const file of ["package.json", "package-lock.json"]) {
   if (file === "package-lock.json") data.packages[""].version = next;
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 }
+writeFileSync(exampleConfig, readFileSync(exampleConfig, "utf8").replace(pinnedImage, `LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:${next}`));
 if (git("status", "--porcelain")) {
-  git("add", "package.json", "package-lock.json");
+  git("add", "package.json", "package-lock.json", exampleConfig);
   git("commit", "--quiet", "-m", `chore(release): 发布 ${tag}`);
 }
 git("tag", "-a", tag, "-m", `limpid.ink ${tag}`);
