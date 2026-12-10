@@ -34,3 +34,13 @@ RUN mkdir -p /app/data/current /app/backups /app/.next/cache && chown -R node:no
 USER node
 EXPOSE 3000
 ENTRYPOINT ["/app/entrypoint.sh"]
+# Last, so a new commit only changes metadata and never invalidates the layers above.
+# Release builds pass both; a local build can pass LIMPID_REVISION=$(git rev-parse HEAD).
+ARG LIMPID_VERSION=""
+ARG LIMPID_REVISION=""
+LABEL org.opencontainers.image.title="Limpid.Ink" \
+      org.opencontainers.image.source="https://github.com/GitZhiQing/limpid.ink" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${LIMPID_VERSION}" \
+      org.opencontainers.image.revision="${LIMPID_REVISION}"
+ENV LIMPID_REVISION="${LIMPID_REVISION}"

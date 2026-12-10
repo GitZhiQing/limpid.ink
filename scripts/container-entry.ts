@@ -4,8 +4,11 @@ import { pathToFileURL } from "node:url";
 import { readConfig } from "../src/server/config";
 import { openDatabase, applyMigrations } from "../src/server/db";
 import { backupService } from "../src/server/backups";
+import { buildInfo } from "../src/server/build-info";
 
 try {
+  const release = buildInfo();
+  console.log(`Limpid.Ink ${release.version}${release.revision ? `（提交 ${release.revision}）` : ""}`);
   const config = readConfig();
   if (config.localDevelopment) throw new Error("容器上线禁止开发账号模式。");
   const existed = existsSync(config.databasePath);

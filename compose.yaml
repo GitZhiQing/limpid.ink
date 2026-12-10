@@ -4,6 +4,8 @@ services:
     image: ${LIMPID_IMAGE:-limpid-ink:local}
     build:
       context: .
+      args:
+        LIMPID_REVISION: ${LIMPID_REVISION:-}
     init: true
     restart: unless-stopped
     user: "1000:1000"

@@ -62,12 +62,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       # Each architecture builds natively and is pushed by digest; the merge job tags the pair.
+      # The version and commit become OCI labels and are reported by /api/health.
       - id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: |
+            LIMPID_VERSION=${{ steps.version.outputs.version }}
+            LIMPID_REVISION=${{ github.sha }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
@@ -116,6 +122,9 @@ jobs:
         working-directory: /tmp/digests
         run: |
           docker buildx imagetools create \
+            --annotation "index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+            --annotation "index:org.opencontainers.image.version=${{ steps.meta.outputs.version }}" \
+            --annotation "index:org.opencontainers.image.revision=${{ github.sha }}" \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf '${{ env.IMAGE }}@sha256:%s ' *)
           docker buildx imagetools inspect "${{ env.IMAGE }}:${{ steps.meta.outputs.version }}"

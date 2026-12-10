@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import https from "node:https";
 import { checkServerIdentity } from "node:tls";
@@ -59,6 +59,13 @@ try {
   const native = JSON.parse(exec("import Database from 'better-sqlite3'; import sharp from 'sharp'; const db=new Database(process.env.DATABASE_PATH,{readonly:true}); console.log(JSON.stringify({uid:process.getuid(),platform:process.platform,node:process.versions.node,sqlite:db.prepare('SELECT sqlite_version() AS v').get().v,wal:db.pragma('journal_mode',{simple:true}),migrations:db.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get().n,sharp:sharp.versions.sharp,users:db.prepare('SELECT count(*) AS n FROM users').get().n})); db.close();"));
   const developmentTools = JSON.parse(exec("import fs from 'node:fs'; console.log(JSON.stringify(['vitest','typescript','drizzle-kit','@playwright/test'].filter(name=>fs.existsSync('/app/node_modules/'+name))));")); assert.deepEqual(developmentTools, []);
   assert.equal(native.uid, 1000); assert.equal(native.platform, "linux"); assert.equal(native.wal, "wal"); assert.equal(native.users, 0); assert.ok(native.migrations >= 7);
+  // Release metadata: OCI labels on the image, and the same version/commit from /api/health.
+  const labels = JSON.parse(linux(["docker", "image", "inspect", imageTag, "--format", "{{json .Config.Labels}}"])) as Record<string, string>;
+  assert.equal(labels["org.opencontainers.image.source"], "https://github.com/GitZhiQing/limpid.ink");
+  const health = await (await fetch(`${origin}/api/health`, { headers: { Connection: "close" } })).json();
+  assert.equal(health.version, JSON.parse(readFileSync("package.json", "utf8")).version);
+  assert.equal(health.revision, labels["org.opencontainers.image.revision"] ? labels["org.opencontainers.image.revision"].slice(0, 12) : null);
+  assert.ok(compose(["logs", "app"]).includes(`Limpid.Ink ${health.version}`), "启动日志应打印版本");
   const readonly = exec("import fs from 'node:fs'; try { fs.writeFileSync('/app/not-writable','x'); console.log('writable'); } catch(error) { console.log(error.code); }"); assert.equal(readonly, "EROFS");
   compose(["run", "--rm", "--no-deps", "app"], 75);
   // Migration takes the same lock itself: refused beside the live app whether started by run or exec.
