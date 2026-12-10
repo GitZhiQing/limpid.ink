@@ -36,3 +36,7 @@ Thumbs.db
 .vscode/
 .idea/
 .workbuddy/
+
+# Brand generator: fonts are installed locally only when regenerating
+scripts/brand/node_modules/
+scripts/brand/out/

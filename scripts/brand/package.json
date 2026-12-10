@@ -1,0 +1,17 @@
+{
+  "name": "limpid-ink-brand",
+  "private": true,
+  "description": "Generates the Limpid.Ink brand assets. Fonts are only needed here, never by the app.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build-brand.cjs out"
+  },
+  "dependencies": {
+    "@fontsource/gelasio": "5.3.1",
+    "@fontsource/noto-sans": "5.3.1",
+    "@fontsource/noto-sans-mono": "5.3.1",
+    "@fontsource/noto-sans-sc": "5.3.2",
+    "@fontsource/noto-serif-sc": "5.3.2",
+    "fontkit": "2.0.4"
+  }
+}
