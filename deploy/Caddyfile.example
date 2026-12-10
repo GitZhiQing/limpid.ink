@@ -1,6 +1,21 @@
 # Example only — paste into your existing Caddy config and change the hostname.
 # Caddy already owns TLS, redirects and HSTS, so this project serves plain HTTP
 # inside the Docker network and never sees a certificate.
+#
+# Behind a CDN (e.g. Cloudflare's proxy), Caddy's direct peer is the CDN, not the visitor.
+# Tell Caddy which peers may name the visitor, in the global options block; {client_ip}
+# below then becomes the visitor's address. Without trusted_proxies it is simply the
+# direct peer, so the same site block works with or without a CDN (Caddy 2.7+).
+#
+#   {
+#   	servers {
+#   		# The CDN's published ranges; a plugin can keep a dynamic list instead.
+#   		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 ...
+#   		# Cloudflare overwrites CF-Connecting-IP with the visitor's address. For CDNs that
+#   		# only append to X-Forwarded-For, drop this line and add trusted_proxies_strict.
+#   		client_ip_headers CF-Connecting-IP
+#   	}
+#   }
 blog.example.com {
 	encode zstd gzip
 	request_body {
@@ -9,7 +24,8 @@ blog.example.com {
 	reverse_proxy limpid-ink:3000 {
 		# Overwrite, never pass through, the client address. Without the shared
 		# secret the app ignores this header, so a spoofed value cannot move limits.
-		header_up X-Limpid-Client-IP {remote_host}
+		header_up X-Limpid-Client-IP {client_ip}
+		# The content of the app's proxy-secret file, e.g. as LIMPID_PROXY_SECRET in Caddy's environment.
 		header_up X-Limpid-Proxy-Key {env.LIMPID_PROXY_SECRET}
 	}
 }

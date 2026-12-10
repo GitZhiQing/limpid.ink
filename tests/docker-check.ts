@@ -131,7 +131,7 @@ try {
   // Real Caddy in front: it owns TLS and certificate issuance, the app only sees HTTP.
   caddyNetwork = `limpid-gw-${randomUUID().slice(0, 8)}`; caddyName = `${project}-caddy`;
   linux(["docker", "network", "create", caddyNetwork]);
-  file(`${root}/Caddyfile`, `{\n\tadmin off\n\tauto_https disable_redirects\n}\nhttps://localhost:8443 {\n\ttls internal\n\treverse_proxy limpid-ink:3000 {\n\t\theader_up X-Limpid-Client-IP {remote_host}\n\t\theader_up X-Limpid-Proxy-Key {env.LIMPID_PROXY_SECRET}\n\t}\n}\n`);
+  file(`${root}/Caddyfile`, `{\n\tadmin off\n\tauto_https disable_redirects\n}\nhttps://localhost:8443 {\n\ttls internal\n\treverse_proxy limpid-ink:3000 {\n\t\theader_up X-Limpid-Client-IP {client_ip}\n\t\theader_up X-Limpid-Proxy-Key {env.LIMPID_PROXY_SECRET}\n\t}\n}\n`);
   file(`${root}/caddy.env`, `LIMPID_PROXY_SECRET=${proxySecret}\n`);
   overlay = `${repository}/compose.caddy.yaml`;
   environment({ APP_URL: tlsOrigin, CADDY_NETWORK: caddyNetwork, CADDY_UPSTREAM_ALIAS: "limpid-ink" });
