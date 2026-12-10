@@ -1,0 +1,38 @@
+# 品牌资产生成器
+
+`docs/brand/` 和 `src/app/` 里的字标、图标、横幅和分享图都由这里的脚本生成。所有文字已转成路径，不依赖字体，在 GitHub、浏览器和图片查看器里显示一致。
+
+字体只在生成时需要，不进入项目依赖。这个目录有自己的 `package.json`，在这里单独安装（先在仓库根目录 `npm ci`，`sharp` 用的是项目里的那份）：
+
+```bash
+cd scripts/brand
+npm install --no-package-lock
+npm run build
+```
+
+版本已固定，重新生成的 SVG 与仓库里的逐字节相同。
+
+生成结果在 `scripts/brand/out/`。确认无误后，按下表复制：
+
+| 生成的文件 | 复制到 |
+| --- | --- |
+| `wordmark.svg`、`wordmark-dark.svg`、`icon.svg`、`icon-small.svg`、`icon-512.png`、`banner.svg`、`banner-dark.svg`、`social-card.svg`、`social-card.png` | `docs/brand/` |
+| `favicon.ico` | `src/app/favicon.ico` |
+| `icon-small.svg` | `src/app/icon.svg` |
+| `apple-icon.png` | `src/app/apple-icon.png` |
+| `social-card.png` | `src/app/(public)/opengraph-image.png` |
+
+字体均为 SIL Open Font License 1.1：Gelasio（字标）、Noto Serif SC、Noto Sans SC、Noto Sans。
+
+## README 截图
+
+`docs/brand/screens/` 里的截图来自一套演示数据，与 `data/` 和任何真实账号无关。在仓库根目录运行：
+
+```bash
+npx tsx scripts/brand/demo.mts seed      # 在 .test-data/brand-demo/ 建演示库：6 篇文章、3 条小记、1 篇草稿
+# 用演示库构建并在 127.0.0.1:3200 启动（环境变量来自 demo.mts env）
+npx tsx scripts/brand/demo.mts env       # 输出 DATABASE_PATH、AUTH_SECRET 等
+npx tsx scripts/brand/screenshots.mts    # 站点运行时截取首页、文章页和编辑器
+```
+
+截图为 2 倍分辨率，保存后用调色板 PNG 压缩。演示库只在 `.test-data/` 里，可以随时删除。
