@@ -39,7 +39,8 @@
     "test:backup:local": "tsx tests/backup-recovery-check.ts --local",
     "fonts:vendor": "tsx scripts/vendor-fonts.ts",
     "build:ops": "tsx scripts/build-ops.ts",
-    "test:docker": "tsx tests/docker-check.ts"
+    "test:docker": "tsx tests/docker-check.ts",
+    "release": "tsx scripts/release.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.30",

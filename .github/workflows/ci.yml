@@ -2,6 +2,7 @@ name: CI
 
 # Only pull requests from others are checked here. The maintainer runs the full suite
 # (typecheck, unit and browser tests) locally before pushing, so pushes to main are not re-run.
+# Releases have their own workflow (release.yml), triggered by a vX.Y.Z tag.
 on:
   pull_request:
   workflow_dispatch:
