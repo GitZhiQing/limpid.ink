@@ -10,6 +10,10 @@ updates:
       prefix: build
       prefix-development: build
       include: scope
+    ignore:
+      # Types must match the supported runtimes (package.json engines: Node 22 and 24).
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     groups:
       production:
         dependency-type: production
