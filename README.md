@@ -4,6 +4,7 @@
 </picture>
 
 <p align="center">
+  <a href="https://github.com/GitZhiQing/limpid.ink/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/GitZhiQing/limpid.ink/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1d4ed8?style=flat-square"></a>
   <img alt="Node.js 22 / 24" src="https://img.shields.io/badge/node-22.12%2B%20%7C%2024-292925?style=flat-square">
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-292925?style=flat-square">
@@ -131,7 +132,9 @@ docs/               规格、视觉原型、品牌规范与历史记录
 - [视觉原型](docs/prototype/index.html)：前台的静态视觉基准，直接用浏览器打开。
 - [历史记录](docs/archive/)：开工交接和界面审查记录。
 
-提交信息遵循[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，细则见 [AGENTS.md](AGENTS.md)。
+## 参与
+
+欢迎提 Issue 和 Pull Request，请先读 [CONTRIBUTING.md](CONTRIBUTING.md)。提交信息遵循[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。安全问题请按 [SECURITY.md](SECURITY.md) 私密报告。
 
 ## 许可
 
