@@ -72,7 +72,7 @@ if (git("status", "--porcelain")) {
   git("add", "package.json", "package-lock.json");
   git("commit", "--quiet", "-m", `chore(release): 发布 ${tag}`);
 }
-git("tag", "-a", tag, "-m", `Limpid.Ink ${tag}`);
+git("tag", "-a", tag, "-m", `limpid.ink ${tag}`);
 git("push", "--quiet", "--atomic", "origin", "main", tag);
 console.log(`\n✓ 已推送 ${tag}。GitHub 正在运行发版流程：`);
 console.log("  https://github.com/GitZhiQing/limpid.ink/actions/workflows/release.yml");
