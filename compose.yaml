@@ -25,8 +25,9 @@ services:
     ports:
       - "127.0.0.1:${LIMPID_PORT:-3000}:3000"
     volumes:
-      - blog_data:/app/data
-      - blog_backups:/app/backups
+      # A named volume by default; set a host path to bind-mount instead (owned by 1000:1000, mode 700).
+      - ${LIMPID_DATA_VOLUME:-blog_data}:/app/data
+      - ${LIMPID_BACKUP_VOLUME:-blog_backups}:/app/backups
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=128m,uid=1000,gid=1000,mode=0700
@@ -35,7 +36,7 @@ services:
     security_opt: [no-new-privileges:true]
     stop_grace_period: 30s
     pids_limit: 256
-    mem_limit: 2g
+    mem_limit: ${LIMPID_MEMORY_LIMIT:-2g}
     healthcheck:
       test: ["CMD", "node", "ops/health.mjs"]
       interval: 15s
