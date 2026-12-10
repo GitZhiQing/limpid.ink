@@ -135,7 +135,7 @@ docs/               规格、视觉原型、品牌规范与历史记录
 
 ## 参与
 
-欢迎提 Issue 和 Pull Request，请先读 [CONTRIBUTING.md](CONTRIBUTING.md)。提交信息遵循[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。安全问题请按 [SECURITY.md](SECURITY.md) 私密报告。
+欢迎提 Issue 和 Pull Request，请先读 [CONTRIBUTING.md](CONTRIBUTING.md)。提交信息遵循[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，全部小写、主体用简体中文。安全问题请按 [SECURITY.md](SECURITY.md) 私密报告。
 
 ## 许可
 

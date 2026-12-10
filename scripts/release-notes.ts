@@ -25,7 +25,13 @@ for (const line of git("log", range, "--format=%H%x1f%s%x1f%b%x1e").split("\x1e"
   const [, type, scope, bang, description] = match;
   if (type === "chore" && scope === "release") continue;
   const item = `- ${scope ? `**${scope}**：` : ""}${description} ([${hash.slice(0, 7)}](${repository}/commit/${hash}))`;
-  if (bang || /BREAKING CHANGE:/.test(body ?? "")) breaking.push(item + ((body ?? "").match(/BREAKING CHANGE:\s*(.+)/)?.[1] ? `\n  ${(body ?? "").match(/BREAKING CHANGE:\s*(.+)/)![1]}` : ""));
+  // A breaking change is marked with "!"; its first body paragraph says what to do when upgrading.
+  // (The uppercase BREAKING CHANGE footer is still recognised for older commits.)
+  const legacyFooter = (body ?? "").match(/BREAKING CHANGE:\s*(.+)/)?.[1];
+  if (bang || legacyFooter) {
+    const upgrade = legacyFooter ?? (body ?? "").trim().split(/\n\s*\n/)[0]?.replace(/\s*\n\s*/g, " ");
+    breaking.push(item + (upgrade ? `\n  ${upgrade}` : ""));
+  }
   const section = sections.find(([, pattern]) => pattern.test(type))?.[0] ?? "其他";
   groups.set(section, [...(groups.get(section) ?? []), item]);
 }

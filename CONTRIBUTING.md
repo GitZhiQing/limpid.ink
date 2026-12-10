@@ -28,11 +28,11 @@ Pull Request 会自动跑类型检查和单元测试；浏览器测试比较慢�
 
 ## 提交信息
 
-遵循 [约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，细则见 [AGENTS.md](AGENTS.md)。例如：
+遵循 [约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，全部小写，描述和正文用简体中文，细则见 [AGENTS.md](AGENTS.md)。例如：
 
 ```text
-feat(editor): keep the cursor position after autosave
-fix(public): underline arrow links as one continuous line
+feat(editor): 自动保存后保持光标位置
+fix(public): 箭头链接的下划线连成一条
 ```
 
 ## 发版（维护者）

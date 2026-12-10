@@ -1,6 +1,6 @@
 /**
  * Cut a release: pick the next version from Conventional Commits since the last tag, run the local
- * checks, bump package.json, commit "chore(release): vX.Y.Z", tag and push. Pushing the tag starts
+ * checks, bump package.json, commit "chore(release): 发布 vX.Y.Z", tag and push. Pushing the tag starts
  * .github/workflows/release.yml, which re-runs every test, builds the Docker image and publishes the
  * GitHub Release.
  *
@@ -70,7 +70,7 @@ for (const file of ["package.json", "package-lock.json"]) {
 }
 if (git("status", "--porcelain")) {
   git("add", "package.json", "package-lock.json");
-  git("commit", "--quiet", "-m", `chore(release): ${tag}`);
+  git("commit", "--quiet", "-m", `chore(release): 发布 ${tag}`);
 }
 git("tag", "-a", tag, "-m", `Limpid.Ink ${tag}`);
 git("push", "--quiet", "--atomic", "origin", "main", tag);
