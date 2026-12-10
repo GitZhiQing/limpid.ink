@@ -36,7 +36,7 @@ function setup() {
   console.log(`已创建 ${filename}。密钥和凭证不显示、不进入 Git。`);
   console.log(development
     ? "下一步：npm run admin:dev；npm run build:local；npm run preview:local。"
-    : "下一步：npm run db:migrate；npm run admin:init；npm run dev。");
+    : "下一步：npm run db:migrate；npm run dev；然后打开 /admin 创建博主账号。");
 }
 
 try { setup(); }

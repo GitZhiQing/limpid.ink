@@ -26,7 +26,7 @@ async function createAdministrator(context: DatabaseContext, parsed: z.infer<typ
   const now = new Date();
   context.db.transaction(tx => {
     if (tx.select().from(adminOwner).get() || tx.select({ id: user.id }).from(user).get()) {
-      throw conflict("管理员或账号已存在。初始化不会覆盖账号，请使用恢复命令。");
+      throw conflict("博主账号已经创建，不会重复创建或覆盖。请直接登录。");
     }
     tx.insert(user).values({ id, name: parsed.name, email: parsed.email, emailVerified: true, createdAt: now, updatedAt: now }).run();
     tx.insert(account).values({
@@ -40,6 +40,16 @@ async function createAdministrator(context: DatabaseContext, parsed: z.infer<typ
 
 export async function initializeAdmin(context: DatabaseContext, input: z.input<typeof credentials>) {
   return createAdministrator(context, credentials.parse(input), false);
+}
+
+export function hasAdministrator(context: DatabaseContext) {
+  return !!context.db.select({ userId: adminOwner.userId }).from(adminOwner).get();
+}
+
+/** First start: the first visitor of /admin creates the only owner. The immediate transaction in
+ *  createAdministrator rejects every later attempt, so two simultaneous submissions yield one owner. */
+export async function setupAdministrator(context: DatabaseContext, config: Pick<AppConfig, "localDevelopment">, input: Pick<z.input<typeof credentials>, "email" | "password">) {
+  return createAdministrator(context, credentials.parse(input), config.localDevelopment);
 }
 
 export async function ensureDevelopmentAdmin(context: DatabaseContext, config: AppConfig, input: z.input<typeof developmentCredentials>) {

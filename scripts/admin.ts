@@ -4,7 +4,7 @@ import { stdin, stdout } from "node:process";
 import { z } from "zod";
 import { readConfig } from "../src/server/config";
 import { openDatabase, applyMigrations } from "../src/server/db";
-import { initializeAdmin, resetAdminPassword, ensureDevelopmentAdmin } from "../src/server/admin-account";
+import { resetAdminPassword, ensureDevelopmentAdmin } from "../src/server/admin-account";
 import { config as loadEnvironment } from "dotenv";
 import { spawn } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, mkdirSync } from "node:fs";
@@ -14,7 +14,7 @@ import { backupService } from "../src/server/backups";
 import { parkBuild } from "./build-cache";
 
 async function prompt(question: string) {
-  if (!stdin.isTTY) throw new Error("非交互环境需要通过 ADMIN_EMAIL 和 ADMIN_PASSWORD 提供输入；不要把密码写入项目文件。");
+  if (!stdin.isTTY) throw new AppError(400, "INPUT_REQUIRED", "非交互环境需要通过 ADMIN_EMAIL、ADMIN_PASSWORD_FILE（或 ADMIN_PASSWORD）和 ADMIN_RESET_CONFIRM=reset 提供输入；不要把密码写入项目文件。");
   const interface_ = createInterface({ input: stdin, output: stdout });
   try {
     return await new Promise<string>(resolve => interface_.question(question, resolve));
@@ -24,7 +24,7 @@ async function prompt(question: string) {
 }
 
 async function hiddenPassword() {
-  if (!stdin.isTTY || !stdin.setRawMode) throw new Error("当前终端不支持隐藏密码输入，请使用可信终端。");
+  if (!stdin.isTTY || !stdin.setRawMode) throw new AppError(400, "TTY_REQUIRED", "当前终端不支持隐藏密码输入，请使用可信终端，或通过 ADMIN_PASSWORD_FILE 提供密码。");
   stdout.write("新密码（12–128 个字符，输入不回显）：");
   emitKeypressEvents(stdin);
   stdin.setRawMode(true);
@@ -38,7 +38,7 @@ async function hiddenPassword() {
       stdout.write("\n");
     };
     const listener = (character: string, key: { name?: string; ctrl?: boolean }) => {
-      if (key.ctrl && key.name === "c") { cleanup(); reject(new Error("操作已取消。")); return; }
+      if (key.ctrl && key.name === "c") { cleanup(); reject(new AppError(400, "CANCELLED", "操作已取消，账号未修改。")); return; }
       if (key.name === "return") { cleanup(); resolve(value); return; }
       if (key.name === "backspace") { value = Array.from(value).slice(0, -1).join(""); return; }
       if (character && !key.ctrl && !["escape", "tab"].includes(key.name ?? "")) value += character;
@@ -112,28 +112,26 @@ async function runLocalDevelopment() {
 async function main() {
   const mode = process.argv[2];
   if (mode === "dev") return runLocalDevelopment();
-  if (!["init", "reset"].includes(mode)) throw new Error("请使用 npm run admin:init、npm run admin:reset 或 npm run admin:dev。");
+  // The owner account is created in the browser on first start (/admin/setup); only recovery stays here.
+  if (mode === "init") throw new AppError(400, "INIT_MOVED", "博主账号改为在网页上创建：启动站点后访问 /admin，首次进入会要求注册。");
+  if (mode !== "reset") throw new AppError(400, "INVALID_COMMAND", "请使用 npm run admin:reset（忘记密码时重设）或 npm run admin:dev。");
   const email = (process.env.ADMIN_EMAIL ?? await prompt("管理员邮箱：")).trim().toLowerCase();
   const passwordFile = process.env.ADMIN_PASSWORD_FILE;
-  if (passwordFile) { const info = lstatSync(passwordFile); if (!info.isFile() || info.isSymbolicLink() || info.size > 1024) throw new Error("密码文件无效。"); }
+  if (passwordFile) { const info = lstatSync(passwordFile); if (!info.isFile() || info.isSymbolicLink() || info.size > 1024) throw new AppError(400, "INVALID_PASSWORD_FILE", "密码文件无效：需要不超过 1 KB 的普通文件。"); }
   const password = passwordFile ? readFileSync(passwordFile, "utf8").replace(/\r?\n$/, "") : process.env.ADMIN_PASSWORD ?? await hiddenPassword();
   if (!process.env.ADMIN_PASSWORD && !passwordFile) {
     const repeated = await hiddenPassword();
-    if (repeated !== password) throw new Error("两次密码输入不一致，未修改账号。");
+    if (repeated !== password) throw new AppError(400, "PASSWORD_MISMATCH", "两次密码输入不一致，未修改账号。");
   }
-  if (mode === "reset") {
-    const confirmation = process.env.ADMIN_RESET_CONFIRM ?? await prompt("恢复会立即撤销所有管理员会话。输入 reset 确认：");
-    if (confirmation !== "reset") throw new Error("未确认恢复，账号未修改。");
-  }
-  const context = openDatabase(readConfig().databasePath);
+  const confirmation = process.env.ADMIN_RESET_CONFIRM ?? await prompt("恢复会立即撤销所有管理员会话。输入 reset 确认：");
+  if (confirmation !== "reset") throw new AppError(400, "NOT_CONFIRMED", "未确认恢复，账号未修改。");
+  const { databasePath } = readConfig();
+  // Never create an empty database because of a mistyped DATABASE_PATH.
+  if (!existsSync(databasePath)) throw new AppError(404, "DATABASE_MISSING", "找不到数据库文件，请核对 DATABASE_PATH；账号未修改。");
+  const context = openDatabase(databasePath);
   try {
-    if (mode === "init") {
-      await initializeAdmin(context, { email, password });
-      console.log("管理员已写入 SQLite。公开注册保持关闭，未创建默认密码。");
-    } else {
-      await resetAdminPassword(context, { email, password });
-      console.log("管理员密码已恢复；全部旧会话已撤销。请重新登录。");
-    }
+    await resetAdminPassword(context, { email, password });
+    console.log("管理员密码已恢复；全部旧会话已撤销。请重新登录。");
   } finally {
     context.sqlite.close();
   }

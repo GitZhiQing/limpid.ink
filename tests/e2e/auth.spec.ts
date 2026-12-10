@@ -9,6 +9,13 @@ test("HTTP 管理员登录、权限、来源检查和退出", async ({ request }
   const protectedPage = await request.get("/admin/posts", { maxRedirects: 0 });
   expect(protectedPage.status()).toBe(307);
   expect(protectedPage.headers().location).toBe("/admin/login");
+  // The owner already exists: the first-start account page is closed and cannot create another owner.
+  const setupPage = await request.get("/admin/setup", { maxRedirects: 0 });
+  expect(setupPage.status()).toBe(307);
+  expect(setupPage.headers().location).toBe("/admin/login");
+  const secondOwner = await request.post("/api/admin/setup", { headers: { Origin: origin }, data: { email: "other@example.test", password: process.env.E2E_ADMIN_PASSWORD } });
+  expect(secondOwner.status()).toBe(409);
+  expect((await request.post("/api/admin/setup", { headers: { Origin: "https://evil.example" }, data: { email: "other@example.test", password: process.env.E2E_ADMIN_PASSWORD } })).status()).toBe(403);
   const blocked = await request.post("/api/auth/sign-in/email", { headers: { Origin: "https://evil.example" }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
   expect(blocked.status()).toBe(403);
   const signup = await request.post("/api/auth/sign-up/email", { headers: { Origin: origin }, data: { email: "other@example.test", password: process.env.E2E_ADMIN_PASSWORD, name: "Other" } });

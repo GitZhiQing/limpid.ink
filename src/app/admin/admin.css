@@ -100,6 +100,9 @@
 .login-input { width: 100%; }
 .login-submit { width: 100%; margin-top: 4px; }
 .login-error { margin: 0; color: var(--color-danger); font: 400 var(--fs-xs)/1.7 var(--font-sans); overflow-wrap: anywhere; }
+.login-hint { color: var(--color-muted); font: 400 var(--fs-xs)/1.7 var(--font-sans); }
+.login-note { margin: 16px 0 0; color: var(--color-muted); font: 400 var(--fs-xs)/1.8 var(--font-sans); }
+.login-form > .login-note { margin: 0; }
 .login-help { margin-top: 16px; }
 .login-help p { margin: 6px 0 0; }
 .login-help code { color: var(--color-ink); font: inherit; font-family: var(--font-mono); overflow-wrap: anywhere; }

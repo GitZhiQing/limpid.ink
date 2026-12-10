@@ -50,9 +50,10 @@ Limpid.Ink 是一个以 Markdown 写作为核心、自带后台的单机博客�
 npm ci
 npm run setup           # 生成 .env.local（含随机密钥，已被 Git 忽略）
 npm run db:migrate
-npm run admin:init      # 按提示创建唯一的博主账号
 npm run dev             # http://127.0.0.1:3000，后台在 /admin
 ```
+
+第一次打开 `/admin` 时会要求创建唯一的博主账号，创建后这个页面关闭，以后从登录页进入。
 
 <details>
 <summary>使用与正式数据完全隔离的开发数据</summary>
@@ -73,10 +74,12 @@ npm run preview:local   # 用生产构建在 127.0.0.1:3000 预览
 node deploy/init-secrets.mjs                       # 生成 deploy/secrets/ 下的密钥文件（已被 Git 忽略）
 cp deploy/compose.env.example deploy/compose.env   # 填写 APP_URL；首次部署把 LIMPID_INITIALIZE_DATABASE 设为 1，之后改回 0
 docker compose --env-file deploy/compose.env -f compose.yaml up -d --build
-
-# 首次部署：创建唯一的博主账号（按提示输入邮箱和密码）
-docker compose --env-file deploy/compose.env -f compose.yaml exec -it app node ops/admin.mjs init
 ```
+
+启动后在浏览器打开 `APP_URL` 下的 `/admin`，创建唯一的博主账号。
+
+> [!WARNING]
+> 创建账号的页面先到先得：站点启动后、账号创建前，任何能访问到站点的人都可以抢先注册。请在启动后立即完成创建；如果被抢先，停掉应用，换一个空数据卷重新部署。
 
 也可以不在服务器上构建，直接使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)（linux/amd64 与 linux/arm64）：在 `deploy/compose.env` 里设置 `LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:<版本>`，然后去掉 `--build` 启动。
 
@@ -94,7 +97,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml exec -it app node o
 | `npm run test:e2e` | 浏览器测试（Playwright，针对独立的生产构建和测试库） |
 | `npm run db:generate` | 根据 `src/server/db/schema.ts` 生成新的迁移 |
 | `npm run db:migrate` | 应用迁移（生产环境不会自动迁移） |
-| `npm run admin:reset` | 在服务器上重设博主密码，并让所有设备退出登录 |
+| `npm run admin:reset` | 忘记密码时在服务器上重设，并让所有设备退出登录（容器里是 `node ops/admin.mjs reset`） |
 | `npm run backup:create` | 完整备份数据库、全部图片和有效配置，并逐个核对 |
 | `npm run backup:verify -- --id <备份编号>` | 核对一份备份是否完好 |
 | `npm run restore:stage -- --id <备份编号>` | 把备份恢复到一个独立目录，不覆盖现有数据 |

@@ -16,7 +16,6 @@
     "setup": "tsx scripts/setup.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
-    "admin:init": "tsx scripts/admin.ts init",
     "admin:reset": "tsx scripts/admin.ts reset",
     "setup:dev": "tsx scripts/setup.ts development",
     "admin:dev": "tsx scripts/admin.ts dev",

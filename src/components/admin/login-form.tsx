@@ -9,7 +9,7 @@ import { authClient } from "@/lib/auth-client";
 
 const schema = z.object({ email: z.email("请输入有效的邮箱。"), password: z.string().min(1, "请输入密码。") });
 
-export function LoginForm({ initialized }: { initialized: boolean }) {
+export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState("");
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
@@ -40,13 +40,11 @@ export function LoginForm({ initialized }: { initialized: boolean }) {
         {errors.password && <span className="login-error" id="login-password-error" role="alert">{errors.password.message}</span>}
       </div>
       {error && <p className="login-error" role="alert">{error}</p>}
-      <button className="btn btn-primary login-submit" type="submit" disabled={isSubmitting || !initialized}>{isSubmitting ? "登录中…" : "登录"}</button>
+      <button className="btn btn-primary login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "登录中…" : "登录"}</button>
     </form>
     <details className="login-help disclosure">
-      <summary>{initialized ? "登录帮助" : "账号尚未初始化"}</summary>
-      {initialized
-        ? <p>在服务器终端运行 <code>npm run admin:reset</code> 重设密码，同时撤销旧会话。</p>
-        : <p>在项目终端运行 <code>npm run admin:init</code>，完成后刷新此页。</p>}
+      <summary>登录帮助</summary>
+      <p>忘记密码时，在服务器终端运行 <code>npm run admin:reset</code> 重设密码，同时撤销旧会话。</p>
     </details>
   </>;
 }

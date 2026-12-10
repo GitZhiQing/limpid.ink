@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     checkWriteOrigin(request);
     const action = new URL(request.url).pathname.split("/api/auth/")[1];
     const allowed = ["sign-in/email", "sign-out", "revoke-sessions", "revoke-other-sessions"];
-    if (!allowed.includes(action)) throw new AppError(403, "AUTH_ACTION_DISABLED", "此认证操作未开放。账号初始化和恢复须在服务器本地执行。");
+    if (!allowed.includes(action)) throw new AppError(403, "AUTH_ACTION_DISABLED", "此认证操作未开放。");
     await readJson(request.clone(), 8 * 1024);
     let current: Awaited<ReturnType<typeof requireAdmin>> | null = null;
     if (action === "sign-in/email") {

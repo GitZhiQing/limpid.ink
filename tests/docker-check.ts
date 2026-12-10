@@ -32,7 +32,7 @@ function file(filename: string, data: string | Buffer) {
   writeFileSync(windowsPath, data); linux(["chmod", "600", filename]);
 }
 linux(["mkdir", `${root}/tls`]);
-file(`${root}/auth-secret`, authSecret); file(`${root}/proxy-secret`, proxySecret); file(`${root}/admin-password`, password);
+file(`${root}/auth-secret`, authSecret); file(`${root}/proxy-secret`, proxySecret);
 let envValues: Record<string, string> = { LIMPID_IMAGE: imageTag, APP_URL: origin, LIMPID_PORT: "3510", AUTH_SECRET_SOURCE: `${root}/auth-secret`, PROXY_SECRET_SOURCE: `${root}/proxy-secret`, TLS_CERT_DIRECTORY: `${root}/tls`, SITE_HOST: "localhost", HTTPS_PORT: "3543", HTTP_PORT: "3530", DATABASE_PATH: "/app/data/current/blog.sqlite", LIMPID_APPLY_MIGRATIONS: "0", LIMPID_INITIALIZE_DATABASE: "1" };
 function environment(values: Partial<typeof envValues> = {}) { envValues = { ...envValues, ...values } as typeof envValues; file(`${root}/compose.env`, Object.entries(envValues).map(([key, value]) => `${key}=${value}`).join("\n") + "\n"); }
 environment();
@@ -62,9 +62,12 @@ try {
   const readonly = exec("import fs from 'node:fs'; try { fs.writeFileSync('/app/not-writable','x'); console.log('writable'); } catch(error) { console.log(error.code); }"); assert.equal(readonly, "EROFS");
   compose(["run", "--rm", "--no-deps", "app"], 75);
   passed("Debian 原生 SQLite/Sharp、WAL、非root、只读根目录、权限收缩及单实例内核锁；没有默认上线账号");
-  compose(["stop", "app"]);
-  compose(["run", "--rm", "--no-deps", "-e", `ADMIN_EMAIL=${email}`, "-e", "ADMIN_PASSWORD_FILE=/run/secrets/admin_password", "-v", `${root}/admin-password:/run/secrets/admin_password:ro`, "app", "node", "ops/admin.mjs", "init"]);
-  compose(["up", "--detach", "--no-build", "--wait", "--wait-timeout", "90"]); await login();
+  // First start: every admin page leads to the account form; the first submission creates the owner.
+  for (const route of ["/admin/posts", "/admin/login"]) { const page = await fetch(`${origin}${route}`, { redirect: "manual", headers: { Connection: "close" } }); assert.equal(page.status, 307); assert.equal(page.headers.get("location"), "/admin/setup"); }
+  assert.equal((await request("/api/admin/setup", "POST", { email, password }, false)).status, 201);
+  assert.equal((await request("/api/admin/setup", "POST", { email: "other@example.test", password }, false)).status, 409);
+  assert.equal((await fetch(`${origin}/admin/setup`, { redirect: "manual", headers: { Connection: "close" } })).headers.get("location"), "/admin/login");
+  await login();
   assert.equal((await request("/api/admin/maintenance", "GET", undefined, false)).status, 401);
   assert.equal((await request("/api/auth/sign-up/email", "POST", { email: "other@example.test", password, name: "other" })).status, 403);
   const original = await sharp({ create: { width: 1000, height: 700, channels: 3, background: "#82917c" } }).png().toBuffer();
@@ -81,7 +84,7 @@ try {
   compose(["up", "--detach", "--force-recreate", "--no-build", "--wait", "--wait-timeout", "90"]);
   assert.equal((await request("/api/admin/session")).status, 200); assert.equal((await success(`/api/admin/posts/${post.id}`)).draft.markdown, "容器中的私人草稿");
   assert.equal(sha(Buffer.from(await (await request(`/media/${media.id}`)).arrayBuffer())), sha(original));
-  passed("真实管理员初始化、注册关闭、匿名边界、Markdown发布与配图；重建容器后账号、会话、草稿和原图保留");
+  passed("首次启动网页创建博主账号后注册页关闭、公开注册关闭、匿名边界、Markdown发布与配图；重建容器后账号、会话、草稿和原图保留");
   const backup = await success("/api/admin/backups", "POST", { action: "create" }); assert.equal(backup.verified, true);
   const verifying = compose(["exec", "-T", "app", "node", "ops/backup.mjs", "verify", "--id", backup.item.id]); assert.equal(JSON.parse(verifying).report.database, "ok");
   linux(["docker", "cp", `${appId = compose(["ps", "-q", "app"])}:${backup.root}`, `${root}/exported-backup`]);
