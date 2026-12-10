@@ -1,0 +1,212 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+
+const origin = "http://127.0.0.1:3100";
+// Saving is automatic: pending input reads "保存中…", then the stored draft must match before "已保存".
+async function autosaved(page: Page, context: BrowserContext, id: string, check: (draft: { title: string; markdown: string }) => boolean) {
+  await expect.poll(async () => check((await (await context.request.get(`/api/admin/posts/${id}`)).json()).draft), { timeout: 10000 }).toBe(true);
+  await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite");
+}
+
+test("浏览器写作、自动保存、预览发布、网络失败与两个窗口冲突", async ({ page, context }) => {
+  const faults: string[] = [];
+  const signInRequests: string[] = [];
+  page.on("pageerror", error => faults.push(error.message));
+  page.on("request", outgoing => { if (outgoing.url().includes("/api/auth/")) signInRequests.push(`${outgoing.method()} ${new URL(outgoing.url()).pathname}`); });
+  await page.goto("/admin/login");
+  await page.getByRole("textbox", { name: "邮箱", exact: true }).fill(process.env.E2E_ADMIN_EMAIL!);
+  await page.getByLabel("密码", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/posts$/, { timeout: 15000 }).catch(error => { throw new Error(`登录未跳转；浏览器发出的认证请求：${JSON.stringify(signInRequests)}\n${error.message}`); });
+  await page.getByRole("button", { name: "新建文章" }).click();
+  await expect(page).toHaveURL(/\/admin\/posts\/[^/]+\/edit$/);
+  const id = page.url().split("/").at(-2)!;
+  const slug = `browser-${randomUUID().slice(0, 8)}`;
+  await page.getByRole("textbox", { name: "文章标题", exact: true }).fill("浏览器真实写作验证");
+  await page.getByRole("textbox", { name: "文章地址", exact: true }).fill(slug);
+  const editor = page.locator(".cm-content");
+  await expect(editor).toBeVisible();
+  // There is no save button: a pause in typing saves by itself.
+  await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
+  await editor.fill("中文正文由 SQLite 保存。\n\n## 代码与公式\n\n```ts\nconst readingWidth = 720;\n```\n\n$$\nx^2 + y^2 = z^2\n$$");
+  await expect(page.getByTestId("save-status")).toContainText("保存中…");
+  await autosaved(page, context, id, draft => draft.markdown.includes("中文正文由 SQLite 保存") && draft.title === "浏览器真实写作验证");
+  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await expect(page.locator(".preview-shell .prose")).toContainText("中文正文由 SQLite 保存");
+  await expect(page.locator(".preview-shell .katex")).toHaveCount(1);
+  await expect(page.locator(".preview-shell .code-block")).toHaveCount(1);
+  await page.getByRole("button", { name: "发布", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("浏览器真实写作验证");
+  await page.getByRole("button", { name: "确认发布", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("已发布 · 草稿", { exact: false })).toBeVisible();
+  const publicResponse = await context.request.get(`/api/posts/${slug}`);
+  expect(publicResponse.status()).toBe(200);
+  expect((await publicResponse.json()).html).toContain("中文正文由 SQLite 保存");
+  const reader = await context.newPage();
+  await reader.goto(`/posts/${slug}`);
+  await expect(reader.locator(".prose")).toContainText("中文正文由 SQLite 保存");
+  await expect(reader.locator(".prose")).not.toContainText("未填写标题");
+
+  // Abort the write, not the data source. The editor must not claim SQLite acknowledged it, and once the
+  // connection is back it saves on its own without another edit or click.
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
+  await page.route(`**/api/admin/posts/${id}/draft`, route => route.abort("failed"));
+  await editor.fill("网络故障时保留的当前正文");
+  await expect(page.getByTestId("save-status")).toContainText("保存失败，将自动重试");
+  await expect(page.getByRole("button", { name: "立即重试", exact: true })).toBeVisible();
+  await expect(editor).toContainText("网络故障时保留的当前正文");
+  expect((await (await context.request.get(`/api/admin/posts/${id}`)).json()).draft.markdown).not.toContain("网络故障时保留");
+  await page.unroute(`**/api/admin/posts/${id}/draft`);
+  await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite", { timeout: 20000 });
+  expect((await (await context.request.get(`/api/admin/posts/${id}`)).json()).draft.markdown).toContain("网络故障时保留");
+  await expect(page.locator(".editor-error")).toHaveCount(0);
+
+  const second = await context.newPage();
+  await second.goto(page.url());
+  const secondEditor = second.locator(".cm-content");
+  await expect(secondEditor).toContainText("网络故障时保留的当前正文");
+  await editor.fill("窗口 A 的较新版本");
+  await autosaved(page, context, id, draft => draft.markdown.trim() === "窗口 A 的较新版本");
+  // Window B's autosave is refused rather than overwriting A, and B keeps its text locally.
+  await secondEditor.fill("窗口 B 过期请求保留在本地");
+  await expect(second.getByTestId("save-status")).toContainText("版本冲突");
+  await expect(secondEditor).toContainText("窗口 B 过期请求保留在本地");
+  // The editor's contenteditable input may carry a trailing line break; assert the guarantee, not byte equality.
+  const serverMarkdown: string = (await (await context.request.get(`/api/admin/posts/${id}`)).json()).draft.markdown;
+  expect(serverMarkdown.trim()).toBe("窗口 A 的较新版本");
+  expect(serverMarkdown).not.toContain("窗口 B");
+  expect((await (await context.request.get(`/api/posts/${slug}`)).json()).html).toContain("中文正文由 SQLite 保存");
+  second.on("dialog", dialog => dialog.accept());
+  await second.close();
+  expect(faults).toEqual([]);
+  await reader.close();
+});
+
+test("中文输入合成不制造中间版本", async ({ page, context }) => {
+  await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
+  const article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
+  await page.goto(`/admin/posts/${article.id}/edit`);
+  const title = page.getByRole("textbox", { name: "文章标题", exact: true });
+  await title.dispatchEvent("compositionstart");
+  await title.fill("输入合成中的中文标题");
+  await page.getByRole("textbox", { name: "文章地址", exact: true }).fill(`ime-${randomUUID().slice(0, 8)}`);
+  // Condition-based browser waits keep the assertion observable without replacing persistence.
+  const compositionStarted = await page.evaluate(() => performance.now());
+  await page.waitForFunction(started => performance.now() - started > 1400, compositionStarted);
+  const held = await context.request.get(`/api/admin/posts/${article.id}`);
+  expect((await held.json()).version).toBe(article.version);
+  await title.dispatchEvent("compositionend");
+  await autosaved(page, context, article.id, draft => draft.title === "输入合成中的中文标题");
+});
+
+test("Markdown 格式工具、撤销重做、查找替换和专注模式使用真实草稿", async ({ page, context }) => {
+  const faults: string[] = [];
+  page.on("pageerror", error => faults.push(error.message));
+  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } })).status()).toBe(200);
+  let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
+  const initialMarkdown = "需要强调的文字";
+  article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "写作工具验证", slug: `tools-${randomUUID().slice(0, 8)}`, markdown: initialMarkdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
+  await page.goto(`/admin/posts/${article.id}/edit`);
+  const editor = page.locator(".cm-content");
+  await expect(editor).toHaveText(initialMarkdown);
+  expect(await editor.evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
+  // Ctrl/⌘ S still saves at once, wherever focus is (here usually a toolbar button).
+  async function savedSource() {
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite");
+    return (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.markdown as string;
+  }
+  await editor.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "加粗", exact: true }).click();
+  expect(await savedSource()).toBe(`**${initialMarkdown}**`);
+  await expect(page.locator(".preview-shell strong")).toHaveText(initialMarkdown);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  expect(await savedSource()).toBe(initialMarkdown);
+  await page.getByRole("button", { name: "重做", exact: true }).click();
+  expect(await savedSource()).toBe(`**${initialMarkdown}**`);
+  await page.getByRole("button", { name: "二级标题", exact: true }).click();
+  expect(await savedSource()).toBe(`## **${initialMarkdown}**`);
+  await expect(page.locator(".preview-shell h2 strong")).toHaveText(initialMarkdown);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await editor.press("ControlOrMeta+a");
+  await editor.press("ControlOrMeta+i");
+  expect(await savedSource()).toBe(`***${initialMarkdown}***`);
+  await page.getByRole("button", { name: "查找替换", exact: true }).click();
+  await page.getByRole("textbox", { name: "查找", exact: true }).fill("需要");
+  await page.getByRole("textbox", { name: "替换为", exact: true }).fill("值得");
+  // CodeMirror replaces the selected match; select the next match before committing a replacement.
+  await page.getByRole("button", { name: "下一个", exact: true }).click();
+  await page.getByRole("button", { name: "替换", exact: true }).click();
+  await page.getByRole("button", { name: "关闭查找", exact: true }).click();
+  expect(await savedSource()).toContain("值得强调的文字");
+  for (const [label, prefix] of [["引用", "> "], ["无序列表", "- "]]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    expect(await savedSource()).toMatch(new RegExp(`^${prefix}`));
+    await page.getByRole("button", { name: "撤销", exact: true }).click();
+  }
+  await editor.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "代码块", exact: true }).click();
+  expect(await savedSource()).toMatch(/^```\n[\s\S]+\n```$/);
+  await expect(page.locator(".preview-shell .code-block")).toHaveCount(1);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await editor.press("ControlOrMeta+a");
+  await editor.press("ControlOrMeta+k");
+  await editor.pressSequentially("https://example.test");
+  expect(await savedSource()).toContain("](https://example.test)");
+  const beforeFocus = await editor.innerText();
+  // The editor never shows the admin sidebar; focus mode additionally hides the command bar's tools.
+  await expect(page.locator(".admin-header")).not.toBeVisible();
+  await page.getByRole("button", { name: "专注", exact: true }).click();
+  await expect(page.getByRole("button", { name: "发布", exact: true })).not.toBeVisible();
+  await expect(page.locator(".article-properties")).toHaveCount(0);
+  expect(await editor.innerText()).toBe(beforeFocus);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "发布", exact: true })).toBeVisible();
+  await expect(page.locator(".article-properties")).toBeVisible();
+  await page.getByText("更多", { exact: true }).click();
+  await page.getByRole("button", { name: "版本历史", exact: true }).click();
+  await expect(page.getByRole("region", { name: "版本历史", exact: true })).toBeVisible();
+  await expect(page.locator(".revision-history li").first()).toContainText("写作工具验证");
+  expect(faults).toEqual([]);
+});
+
+test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文", async ({ page, context }) => {
+  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } })).status()).toBe(200);
+  let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
+  const markdown = "留一点空白，再开始写作。\n\n## 清晰的源码\n\nMarkdown 是唯一的正文来源，编辑和预览有各自的节奏。\n\n- 清晰的标题\n- 克制的颜色\n- 可以恢复的草稿\n\n```ts\nconst readingWidth = 720;\n```\n\n$$\n\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n}x_i\n$$";
+  article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "把注意力留给文字", slug: `layout-${randomUUID().slice(0, 8)}`, markdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(`/admin/posts/${article.id}/edit`);
+  await expect(page.locator(".preview-shell .prose")).toContainText("留一点空白");
+  const sourceBounds = await page.locator(".source-pane").boundingBox();
+  const previewBounds = await page.locator(".preview-pane").boundingBox();
+  expect(Math.abs(sourceBounds!.y - previewBounds!.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(sourceBounds!.height - previewBounds!.height)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: path.resolve(".test-data", "admin-editor-after-1440.png"), fullPage: true });
+  for (const [width, height] of [[1024, 900], [390, 844], [320, 700]]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".properties-drawer")).toHaveCount(0);
+    await expect(page.locator(".source-pane")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await page.getByRole("button", { name: "属性", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "文章属性", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "文章地址", exact: true })).toHaveValue(article.draft.slug);
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(page.getByRole("button", { name: "属性", exact: true })).toBeFocused();
+    if (width <= 640) {
+      await page.getByRole("button", { name: "预览", exact: true }).click();
+      await expect(page.locator(".preview-shell .prose")).toContainText("留一点空白");
+      await page.getByRole("button", { name: "编辑", exact: true }).click();
+    }
+    await page.screenshot({ path: path.resolve(".test-data", `admin-editor-after-${width}.png`), fullPage: true });
+  }
+  const unchanged = await (await context.request.get(`/api/admin/posts/${article.id}`)).json();
+  expect(unchanged.version).toBe(article.version);
+  expect(unchanged.draft.markdown).toBe(markdown);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/admin/posts");
+  await expect(page.locator(".admin-post-list")).toContainText("把注意力留给文字");
+  await page.screenshot({ path: path.resolve(".test-data", "admin-posts-after.png"), fullPage: true });
+});

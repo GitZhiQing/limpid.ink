@@ -1,0 +1,215 @@
+import { sql } from "drizzle-orm";
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+
+const createdAt = () => integer("created_at", { mode: "timestamp_ms" }).notNull();
+const updatedAt = () => integer("updated_at", { mode: "timestamp_ms" }).notNull();
+
+export const user = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  image: text("image"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+});
+
+export const session = sqliteTable("sessions", {
+  id: text("id").primaryKey(),
+  token: text("token").notNull().unique(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+}, table => [index("sessions_user_idx").on(table.userId)]);
+
+export const account = sqliteTable("accounts", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: integer("access_token_expires_at", { mode: "timestamp_ms" }),
+  refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+}, table => [index("accounts_user_idx").on(table.userId)]);
+
+export const verification = sqliteTable("verifications", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+}, table => [index("verifications_identifier_idx").on(table.identifier)]);
+
+export const adminOwner = sqliteTable("admin_owner", {
+  singleton: integer("singleton").primaryKey().default(1),
+  userId: text("user_id").notNull().unique().references(() => user.id, { onDelete: "restrict" }),
+  developmentOnly: integer("development_only", { mode: "boolean" }).notNull().default(false)
+}, table => [check("single_admin_only", sql`${table.singleton} = 1`)]);
+
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: integer("window_start").notNull(),
+  count: integer("count").notNull()
+});
+
+export const auditLog = sqliteTable("audit_log", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  action: text("action").notNull(),
+  resourceId: text("resource_id").notNull(),
+  details: text("details").notNull().default("{}"),
+  createdAt: createdAt()
+}, table => [index("audit_created_idx").on(table.createdAt)]);
+
+export const contentImports = sqliteTable("content_imports", {
+  id: text("id").primaryKey(), actorId: text("actor_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  state: text("state", { enum: ["prepared", "processing", "completed", "failed"] }).notNull(),
+  sourceHash: text("source_hash").notNull(), plan: text("plan").notNull(), result: text("result"), createdAt: createdAt()
+});
+
+export const integrityRuns = sqliteTable("integrity_runs", {
+  id: text("id").primaryKey(), actorId: text("actor_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  ok: integer("ok", { mode: "boolean" }).notNull(), code: text("code"), report: text("report").notNull(), createdAt: createdAt()
+}, table => [index("integrity_runs_created_idx").on(table.createdAt)]);
+
+export const categories = sqliteTable("categories", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  version: integer("version").notNull().default(1)
+});
+
+export const tags = sqliteTable("tags", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  version: integer("version").notNull().default(1)
+});
+
+export const articles = sqliteTable("articles", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  draftSlug: text("draft_slug").notNull().unique(),
+  draftRevisionId: text("draft_revision_id").references((): AnySQLiteColumn => articleRevisions.id, { onDelete: "restrict" }),
+  publishedRevisionId: text("published_revision_id").references((): AnySQLiteColumn => articleRevisions.id, { onDelete: "restrict" }),
+  version: integer("version").notNull().default(1),
+  firstPublishedAt: integer("first_published_at", { mode: "timestamp_ms" }),
+  publicUpdatedAt: integer("public_updated_at", { mode: "timestamp_ms" }),
+  publicContentHash: text("public_content_hash"),
+  pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+  // Set when moved to the recycle bin. Only unpublished articles can be recycled; nothing is erased.
+  deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  createdAt: createdAt()
+}, table => [
+  index("articles_published_time_idx").on(table.firstPublishedAt),
+  index("articles_deleted_idx").on(table.deletedAt),
+  index("articles_public_updated_idx").on(table.publicUpdatedAt),
+  check("article_positive_version", sql`${table.version} >= 1`),
+  check("article_publish_dates", sql`${table.publishedRevisionId} IS NULL OR (${table.firstPublishedAt} IS NOT NULL AND ${table.publicUpdatedAt} IS NOT NULL)`)
+]);
+
+export const articleRevisions = sqliteTable("article_revisions", {
+  id: text("id").primaryKey(),
+  articleId: text("article_id").notNull().references(() => articles.id, { onDelete: "restrict" }),
+  number: integer("number").notNull(),
+  title: text("title").notNull(),
+  slug: text("slug").notNull(),
+  markdown: text("markdown").notNull(),
+  searchText: text("search_text").notNull(),
+  categoryId: text("category_id").references(() => categories.id, { onDelete: "restrict" }),
+  pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+  publishedAt: integer("published_at", { mode: "timestamp_ms" }),
+  hash: text("hash").notNull(),
+  contentHash: text("content_hash").notNull(),
+  createdBy: text("created_by").notNull().references(() => user.id, { onDelete: "restrict" }),
+  createdAt: createdAt()
+}, table => [
+  uniqueIndex("revision_article_number_unique").on(table.articleId, table.number),
+  index("revision_article_idx").on(table.articleId),
+  check("revision_positive_number", sql`${table.number} >= 1`)
+]);
+
+export const revisionTags = sqliteTable("revision_tags", {
+  revisionId: text("revision_id").notNull().references(() => articleRevisions.id, { onDelete: "cascade" }),
+  tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "restrict" })
+}, table => [primaryKey({ columns: [table.revisionId, table.tagId] }), index("revision_tag_lookup_idx").on(table.tagId, table.revisionId)]);
+
+export const redirects = sqliteTable("redirects", {
+  fromSlug: text("from_slug").primaryKey(),
+  articleId: text("article_id").notNull().references(() => articles.id, { onDelete: "restrict" }),
+  createdAt: createdAt()
+});
+
+export const moments = sqliteTable("moments", {
+  id: text("id").primaryKey(),
+  text: text("text").notNull(),
+  publicText: text("public_text"),
+  publishedAt: integer("published_at", { mode: "timestamp_ms" }),
+  everPublished: integer("ever_published", { mode: "boolean" }).notNull().default(false),
+  version: integer("version").notNull().default(1),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`)
+}, table => [index("moments_cursor_idx").on(table.publishedAt, table.id)]);
+
+export const media = sqliteTable("media", {
+  id: text("id").primaryKey(),
+  originalName: text("original_name").notNull(),
+  originalPath: text("original_path").notNull(),
+  mime: text("mime").notNull(),
+  bytes: integer("bytes").notNull(),
+  storedBytes: integer("stored_bytes").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  hash: text("hash").notNull(),
+  variants: text("variants").notNull().default("[]"),
+  state: text("state", { enum: ["processing", "ready", "failed", "recycled"] }).notNull(),
+  alt: text("alt").notNull().default(""),
+  caption: text("caption").notNull().default(""),
+  source: text("source").notNull().default(""),
+  version: integer("version").notNull().default(1),
+  createdBy: text("created_by").notNull().references(() => user.id, { onDelete: "restrict" }),
+  createdAt: createdAt()
+}, table => [index("media_created_idx").on(table.createdAt), check("media_positive_size", sql`${table.bytes} > 0 AND ${table.storedBytes} >= ${table.bytes}`)]);
+
+export const mediaRepairs = sqliteTable("media_repairs", {
+  id: text("id").primaryKey(), mediaId: text("media_id").notNull().references(() => media.id, { onDelete: "restrict" }),
+  state: text("state", { enum: ["processing", "ready", "failed"] }).notNull(),
+  variants: text("variants").notNull(), reservedBytes: integer("reserved_bytes").notNull(),
+  errorCode: text("error_code"), actorId: text("actor_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  createdAt: createdAt(), updatedAt: updatedAt()
+}, table => [index("media_repairs_media_idx").on(table.mediaId)]);
+
+export const revisionMedia = sqliteTable("revision_media", {
+  revisionId: text("revision_id").notNull().references(() => articleRevisions.id, { onDelete: "restrict" }),
+  mediaId: text("media_id").notNull().references(() => media.id, { onDelete: "restrict" })
+}, table => [primaryKey({ columns: [table.revisionId, table.mediaId] }), index("revision_media_lookup").on(table.mediaId)]);
+
+export const momentMedia = sqliteTable("moment_media", {
+  momentId: text("moment_id").notNull().references(() => moments.id, { onDelete: "restrict" }),
+  mediaId: text("media_id").notNull().references(() => media.id, { onDelete: "restrict" }),
+  scope: text("scope", { enum: ["draft", "public"] }).notNull(),
+  position: integer("position").notNull(),
+  alt: text("alt").notNull(), caption: text("caption").notNull(), source: text("source").notNull()
+}, table => [primaryKey({ columns: [table.momentId, table.scope, table.position] }), index("moment_media_lookup").on(table.mediaId)]);
+
+export const settingsMedia = sqliteTable("settings_media", {
+  mediaId: text("media_id").primaryKey().references(() => media.id, { onDelete: "restrict" })
+});
+
+export const siteSettings = sqliteTable("site_settings", {
+  singleton: integer("singleton").primaryKey().default(1),
+  value: text("value").notNull(),
+  version: integer("version").notNull().default(1),
+  updatedAt: updatedAt()
+}, table => [check("single_settings_only", sql`${table.singleton} = 1`)]);
+

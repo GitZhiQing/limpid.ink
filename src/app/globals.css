@@ -1,0 +1,368 @@
+@import "tailwindcss";
+
+/* “”‘’…— are single code points shared by Chinese and Latin text. Without these faces they fall to
+   Georgia/Arial and render half-width; the vendored Noto Latin slice draws them full-width and centred.
+   ASCII " ' ... are outside this range and stay in the Latin fonts. */
+@font-face { font-family: "Limpid Punct Serif"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/serif-be8c3c315592fbeda0f6.woff2) format("woff2"); unicode-range: U+2014, U+2018-2019, U+201C-201D, U+2026; }
+@font-face { font-family: "Limpid Punct Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/sans-cf5346b0747cd71123c8.woff2) format("woff2"); unicode-range: U+2014, U+2018-2019, U+201C-201D, U+2026; }
+
+@theme {
+  --color-paper: #ffffff;
+  --color-surround: #e6e6e6;
+  --color-ink: #292925;
+  --color-muted: #77766e;
+  --color-line: #d9d7cf;
+  --color-wash: #f6f5f1;
+  --color-link: #1d4ed8;
+  --color-link-hover: #163da8;
+  --font-serif: "Limpid Punct Serif", Georgia, "Limpid Serif SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+  --font-sans: "Limpid Punct Sans", Arial, "Limpid Sans SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --font-mono: "Limpid Punct Sans", "Limpid Mono", "Limpid Sans SC", "Sarasa Mono SC", "Cascadia Code", "Noto Sans Mono CJK SC", Consolas, SimSun, monospace;
+}
+
+/* Design tokens. Pages reference these instead of restating control or type sizes. */
+:root {
+  color-scheme: light;
+  --page-width: 820px; --page-gap: 28px; --header-height: 72px;
+  --color-field: #f8f8f5;          /* input fill: the prototype's half wash */
+  --color-hairline: #ecece7;       /* moment separators */
+  --color-placeholder: #a3a39a;
+  --color-muted-strong: #66655e;   /* muted text on wash backgrounds */
+  --color-danger: #a12626;
+  --color-danger-hover: #861f1f;
+  --color-disabled-bg: #efeee9;
+  --color-disabled: #9a998f;
+  /* Type scale. Chinese text never goes below 12px; mono dates, slugs and paths may use 11px. */
+  --fs-xs: 12px; --fs-sm: 13px; --fs-base: 14px; --fs-md: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 26px;
+  /* Fields and buttons share one height; inline actions use the compact one. */
+  --control-sm: 28px; --control-md: 36px; --control-font: 14px; --radius: 2px;
+}
+/* Narrow and touch layouts: 44px targets and 16px field text (avoids iOS focus zoom). */
+@media (max-width: 640px), (pointer: coarse) {
+  :root { --control-sm: 44px; --control-md: 44px; --control-font: 16px; }
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--page-gap) + var(--header-height) + 24px); }
+body { margin: 0; color: var(--color-ink); background: var(--color-surround); font: 16px/1.7 var(--font-sans); }
+a { color: var(--color-link); text-decoration: none; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+a:visited { color: var(--color-link); }
+a:hover { color: var(--color-link-hover); text-decoration: underline; }
+a:focus-visible { outline: 2px solid var(--color-link); outline-offset: 4px; }
+h1, h2, h3, p { margin-top: 0; }
+h1, h2, h3 { font-weight: 500; }
+.muted { color: var(--color-muted); }
+.mono { font-family: var(--font-mono); }
+.error { color: var(--color-danger); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* ---------- Fields ----------
+   A barely-there fill and a reserved 2px transparent border. Focus only turns the border blue, so it
+   never moves text or resizes the control. Checkboxes, radios and file inputs keep native shapes. */
+:where(button, input, select, textarea) { font: inherit; }
+:where(button, select) { cursor: pointer; }
+:where(button) { border: 0; background: transparent; color: inherit; }
+:where(button:disabled) { cursor: not-allowed; opacity: .5; }
+:where(input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=hidden]), select, textarea) {
+  min-width: 0; border: 2px solid transparent; border-radius: var(--radius);
+  color: var(--color-ink); background: var(--color-field); font-size: var(--control-font);
+}
+:where(input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=hidden]), select) { height: var(--control-md); padding: 0 10px; line-height: 1.4; }
+:where(textarea) { display: block; padding: 8px 10px; line-height: 1.8; resize: vertical; }
+:where(input, select, textarea):focus { border-color: var(--color-link); outline: none; }
+:where(input, select, textarea):disabled { color: var(--color-disabled); cursor: not-allowed; }
+::placeholder { color: var(--color-placeholder); opacity: 1; }
+:where(input[type=checkbox], input[type=radio]) { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--color-link); }
+
+.form-field { display: grid; gap: 6px; min-width: 0; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.5; }
+:where(.form-field) :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) { width: 100%; }
+.form-error { margin: 0; color: var(--color-danger); font-size: var(--fs-xs); }
+.empty-state { color: var(--color-muted); font-size: var(--fs-base); }
+/* Width follows the expected content, not the column. */
+:is(input, select).w-num { width: 7rem; }
+:is(input, select).w-short { width: 16rem; max-width: 100%; }
+
+/* A native file input hidden over a button-shaped label. */
+.file-field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.file-field > span { min-width: 0; color: var(--color-muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.file-button { position: relative; overflow: hidden; }
+.file-button input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.file-button:focus-within { outline: 2px solid var(--color-link); outline-offset: 2px; }
+.file-button:has(input:disabled) { cursor: not-allowed; background: var(--color-disabled-bg); border-color: transparent; color: var(--color-disabled); }
+
+/* ---------- Buttons ----------
+   .btn-primary   advances the main flow; at most one per view
+   .btn-secondary sits beside a primary, or cancels
+   .btn-danger    confirms deletion, withdrawal or revocation
+   .text-button   low-emphasis inline action; .quiet for view tools; .danger for destructive inline actions */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--control-md); padding: 0 14px; border: 1px solid transparent; border-radius: var(--radius); font: 400 var(--fs-sm)/1.4 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer; }
+.btn:hover { text-decoration: none; }
+.btn:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
+.btn-sm { min-height: var(--control-sm); padding: 0 10px; font-size: var(--fs-xs); }
+.btn-primary, .btn-primary:visited { background: var(--color-link); border-color: var(--color-link); color: var(--color-paper); }
+.btn-primary:hover:not(:disabled) { background: var(--color-link-hover); border-color: var(--color-link-hover); color: var(--color-paper); }
+.btn-secondary, .btn-secondary:visited { background: var(--color-paper); border-color: var(--color-line); color: var(--color-ink); }
+.btn-secondary:hover:not(:disabled) { border-color: var(--color-link); color: var(--color-link); }
+.btn-danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-paper); }
+.btn-danger:hover:not(:disabled) { background: var(--color-danger-hover); border-color: var(--color-danger-hover); }
+.btn-danger:focus-visible { outline-color: var(--color-danger); }
+.btn:disabled { opacity: 1; cursor: not-allowed; background: var(--color-disabled-bg); border-color: transparent; color: var(--color-disabled); }
+
+.text-button { display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0; color: var(--color-link); font-size: var(--fs-sm); white-space: nowrap; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.text-button:hover:not(:disabled) { color: var(--color-link-hover); text-decoration: underline; }
+.text-button:focus-visible { outline: none; text-decoration: underline dotted; }
+.text-button.quiet { color: var(--color-muted); }
+.text-button.quiet:hover:not(:disabled), .text-button.quiet:focus-visible, .text-button.quiet[aria-pressed="true"], .text-button.quiet[aria-expanded="true"] { color: var(--color-link); }
+.text-button.danger { color: var(--color-danger); }
+.text-button.danger:hover:not(:disabled), .text-button.danger:focus-visible { color: var(--color-danger-hover); }
+.text-button:disabled { opacity: 1; color: var(--color-placeholder); }
+
+/* Page-level view switches: toggle buttons underlined like the reader navigation. */
+.view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.view-switch > button { min-height: var(--control-sm); padding: 0; color: var(--color-muted); font-size: var(--fs-sm); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.view-switch > button:hover { color: var(--color-link); }
+.view-switch > button[aria-pressed="true"] { color: var(--color-ink); text-decoration-color: color-mix(in srgb, var(--color-link) 45%, transparent); }
+.view-switch > button:focus-visible { outline: none; color: var(--color-link); text-decoration-color: currentColor; text-decoration-style: dotted; }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 24px; margin-top: 24px; font-size: var(--fs-sm); }
+.pager-status { color: var(--color-muted); font: var(--fs-xs) var(--font-mono); }
+.pager-gap { visibility: hidden; }
+
+/* ---------- Reader page frame ---------- */
+.sheet { width: calc(100% - 48px); max-width: var(--page-width); min-height: calc(100vh - var(--page-gap) * 2); margin: var(--page-gap) auto; background: var(--color-paper); }
+.site-header { position: fixed; top: var(--page-gap); left: 50%; z-index: 20; transform: translateX(-50%); width: calc(100% - 48px); max-width: var(--page-width); border-bottom: 1px solid var(--color-line); background: var(--color-paper); }
+.site-header::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--page-gap); background: var(--color-surround); }
+/* One row: brand on the left edge of the text column, navigation on the right. */
+.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: var(--header-height); padding: 0 40px; }
+.brand { display: flex; align-items: baseline; gap: 14px; min-width: 0; margin: 0; font-weight: 400; line-height: 1.3; white-space: nowrap; }
+.brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 28px/1.3 var(--font-serif); letter-spacing: -.35px; }
+/* The site name links home but keeps the masthead look: ink, no underline, no hover colour. */
+a.brand-name, a.brand-name:visited, a.brand-name:hover { color: var(--color-ink); text-decoration: none; }
+/* overflow: hidden (for long names) would clip an outline, so keyboard focus is shown as an underline. */
+a.brand-name:focus-visible { outline: none; text-decoration: underline dotted var(--color-link); text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.brand-description { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); font: 13px/1.3 var(--font-sans); }
+/* Navigation is site chrome, not body text: muted by default, ink for the current section.
+   Blue stays reserved for links inside the content. Hover and current share the 5px underline offset. */
+.navigation { display: flex; flex: none; gap: 28px; font: 13px/1.7 var(--font-sans); }
+.navigation a, .navigation a:visited { display: inline-flex; align-items: center; color: var(--color-muted); font-weight: 400; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.navigation a:hover { color: var(--color-link); text-decoration-color: transparent; }
+.navigation a[aria-current="page"] { color: var(--color-ink); text-decoration-color: color-mix(in srgb, var(--color-link) 50%, transparent); }
+.navigation a[aria-current="page"]:hover { color: var(--color-ink); text-decoration-color: var(--color-link); }
+.navigation a:focus-visible { outline: none; color: var(--color-link); text-decoration-color: currentColor; text-decoration-style: dotted; }
+.reader-main { padding: calc(var(--header-height) + 30px) 40px 56px; }
+.page-heading { margin-bottom: 20px; font: 500 var(--fs-xl)/1.7 var(--font-serif); }
+.home-more { margin-top: 24px; font-size: var(--fs-sm); }
+
+@media (max-width: 640px) {
+  :root { --page-gap: 12px; --header-height: 60px; }
+  .sheet, .site-header { width: calc(100% - 24px); }
+  .header-inner { gap: 12px; padding: 0 20px; }
+  /* The subtitle stays in the accessibility tree and the page title; there is no room for it on one row. */
+  .brand-description { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .brand-name { font-size: 22px; }
+  .navigation { gap: 18px; }
+  .navigation a { min-height: 44px; }
+  .reader-main { padding: calc(var(--header-height) + 24px) 20px 40px; }
+  .page-heading { font-size: 21px; }
+}
+/* Below ~350px the brand and four links no longer fit side by side; stack them instead of clipping. */
+@media (max-width: 350px) {
+  :root { --header-height: 96px; }
+  .header-inner { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+  .navigation a { min-height: 40px; }
+}
+
+/* ---------- Archive ---------- */
+.archive-search { margin-bottom: 14px; }
+.archive-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.archive-tags { margin: 0 0 14px; padding: 0; border: 0; }
+.archive-tags legend { margin-bottom: 8px; color: var(--color-muted); font-size: var(--fs-xs); }
+.archive-tags > span { display: inline-flex; }
+.archive-submit { display: flex; align-items: baseline; gap: 24px; margin-bottom: 14px; font-size: var(--fs-xs); }
+.results-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 8px 0 14px; font-size: var(--fs-xs); }
+.results-toolbar > .text-button, .results-toolbar > a { flex: 0 0 auto; font-size: var(--fs-xs); white-space: nowrap; }
+.archive-summary { flex: 1; min-width: 0; max-width: 100%; margin: 0; overflow-x: auto; color: var(--color-muted); font-size: var(--fs-xs); white-space: nowrap; scrollbar-width: thin; }
+.archive-summary:focus-visible { outline: none; color: var(--color-ink); }
+@media (max-width: 640px) {
+  .archive-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .archive-filters label:last-child { grid-column: 1 / -1; }
+}
+
+/* ---------- Tags ----------
+   Everywhere a tag is written "#name", with "#" tight against the name and a shade lighter at rest.
+   Interaction treats "#name" as one unit: colour and underline always cover both.
+   Link tags (article metadata): muted; hover turns blue with a continuous underline.
+   Toggle tags (archive filter, editor properties): unselected muted, hover blue without underline;
+   selected blue with a solid underline. The underline means "selected" and nothing else. */
+.tag-prefix { color: var(--color-placeholder); }
+.tag-list { display: flex; flex-wrap: wrap; margin: 0 -8px; }
+.tag-chip { display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0 8px; border: 0; background: transparent; color: var(--color-muted); font: var(--fs-sm)/1.6 var(--font-sans); white-space: nowrap; cursor: pointer; }
+.tag-text { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.tag-chip:hover { color: var(--color-link); }
+.tag-chip[aria-pressed="true"], .tag-chip:has(input:checked) { color: var(--color-link); }
+.tag-chip[aria-pressed="true"]:hover, .tag-chip:has(input:checked):hover { color: var(--color-link-hover); }
+.tag-chip[aria-pressed="true"] .tag-text, .tag-chip:has(input:checked) .tag-text { text-decoration-color: currentColor; }
+.tag-chip:focus-visible, .tag-chip:has(input:focus-visible) { outline: none; color: var(--color-link); }
+.tag-chip:focus-visible .tag-text, .tag-chip:has(input:focus-visible) .tag-text { text-decoration-color: currentColor; text-decoration-style: dotted; }
+.tag-chip:is(:hover, :focus-visible, [aria-pressed="true"], :has(input:checked), :has(input:focus-visible)) .tag-prefix { color: inherit; }
+.tag-chip:disabled { cursor: not-allowed; opacity: .5; }
+
+/* ---------- Lists ---------- */
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 6px 0; }
+.post-row time { color: var(--color-muted); font: 11px var(--font-mono); }
+.post-title { font: 16px/1.7 var(--font-serif); }
+.post-heading { min-width: 0; overflow-wrap: anywhere; }
+.pin-label { margin-right: 6px; color: var(--color-muted); font: 11px var(--font-sans); white-space: nowrap; }
+
+/* ---------- Moments ---------- */
+.moment { margin: 0; padding: 0; scroll-margin-top: calc(var(--page-gap) + var(--header-height) + 16px); }
+.moment + .moment { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--color-hairline); }
+.moment:focus { outline: none; }
+.moment:focus-visible time { text-decoration: underline dotted; text-underline-offset: 3px; }
+.moment time { font-size: 11px; }
+.moment p { margin: 12px 0 0; font: 16px/1.85 var(--font-sans); white-space: pre-line; }
+.feed-bottom { margin-top: 32px; color: var(--color-muted); font-size: var(--fs-xs); text-align: center; }
+.feed-bottom > p { margin: 8px 0 0; }
+.feed-bottom > p:focus { outline: none; }
+.feed-bottom > p:focus-visible { text-decoration: underline dotted; text-underline-offset: 3px; }
+.feed-sentinel { height: 1px; }
+
+/* ---------- Article ---------- */
+.reader { max-width: 736px; margin: 0 auto; }
+/* Article heading: title, then one muted metadata line. No back link above and no rule below,
+   so the title opens the page and the text follows directly. */
+.article-header { margin-bottom: 34px; }
+.article-title { margin: 0 0 8px; font: 500 var(--fs-2xl)/1.5 var(--font-serif); overflow-wrap: anywhere; }
+.article-meta { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; color: var(--color-muted); font: var(--fs-sm)/1.8 var(--font-sans); }
+.article-meta time { font: var(--fs-xs) var(--font-mono); }
+.meta-item + .meta-item::before { content: "/"; margin: 0 10px; color: var(--color-line); }
+/* Plain inline spacing: a flex gap would also apply after the "/" pseudo-element and leave a hole. */
+.meta-tags a + a { margin-left: 10px; }
+.article-meta a, .article-meta a:visited { color: var(--color-muted); text-decoration: none; }
+.article-meta a:hover { color: var(--color-link); text-decoration: underline; text-underline-offset: 4px; }
+.article-meta a:focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; text-underline-offset: 4px; }
+.article-meta a:is(:hover, :focus-visible) .tag-prefix { color: inherit; }
+/* The way back sits after the text, separated by a hairline like the end of a printed article. */
+.article-end { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--color-line); font-size: var(--fs-sm); }
+/* Arrow links ("← 返回首页", "← 上一页", "下一页 →") follow the tag rule: arrow and words are one unit,
+   and on hover a single continuous underline runs under both, at one height and one thickness.
+   The line is drawn by one inner span that holds the arrow, a real space and the words. A margin or flex
+   gap between separately decorated pieces breaks the line (the old gap under the space), and an
+   automatic thickness let the arrow's fallback font draw a segment of its own. */
+.arrow-link { display: inline-flex; align-items: center; text-decoration: none; }
+.arrow-link:is(:hover, :focus-visible) { text-decoration: none; }
+.arrow-link-label { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; word-spacing: .2em; white-space: nowrap; }
+.arrow-link:hover .arrow-link-label { text-decoration-color: currentColor; }
+.arrow-link:focus-visible { outline: none; }
+.arrow-link:focus-visible .arrow-link-label { text-decoration-color: currentColor; text-decoration-style: dotted; }
+.reading-return, .reading-return:visited { color: var(--color-muted); }
+.reading-return:is(:hover, :focus-visible) { color: var(--color-link); }
+.not-found p { margin-bottom: 20px; color: var(--color-muted); font-size: var(--fs-base); }
+
+/* Body 18px. Headings step down from the 26px title so an h2 never reads as a second title. */
+.prose { font: 18px/1.9 var(--font-serif); overflow-wrap: anywhere; }
+.prose p { margin-bottom: 23px; }
+.prose h1, .prose h2 { margin: 40px 0 14px; font: 500 21px/1.6 var(--font-serif); }
+.prose h3 { margin: 32px 0 12px; font: 500 19px/1.6 var(--font-serif); }
+.prose h4, .prose h5, .prose h6 { margin: 28px 0 10px; font: 500 18px/1.7 var(--font-serif); }
+.prose > :first-child { margin-top: 0; }
+.prose ul, .prose ol { margin-bottom: 23px; padding-left: 24px; list-style: revert; }
+.prose li { margin-bottom: 9px; }
+.prose li > p { margin: 0; }
+.prose a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-link) 45%, transparent); }
+.prose code { padding: 2px 5px; background: var(--color-wash); font: .85em var(--font-mono); }
+.prose blockquote { margin: 24px 0; padding-left: 18px; border-left: 2px solid var(--color-line); color: var(--color-muted); }
+.prose table { display: block; width: max-content; max-width: 100%; margin: 24px 0; border-collapse: collapse; overflow-x: auto; font-size: 15px; }
+.prose th, .prose td { padding: 8px 12px; border: 1px solid var(--color-line); text-align: left; }
+.prose th { background: var(--color-wash); font-weight: 500; }
+.code-block { min-width: 0; margin: 28px 0; border: 1px solid var(--color-line); background: var(--color-wash); }
+.code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--color-line); color: var(--color-muted-strong); font: 12px var(--font-mono); }
+.code-toolbar button { min-height: var(--control-sm); padding: 0; color: var(--color-muted-strong); font: var(--fs-xs) var(--font-sans); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.code-toolbar button:hover { color: var(--color-link); text-decoration: underline; }
+.code-toolbar button:focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; }
+.prose pre { max-width: 100%; margin: 0; padding: 19px 20px; overflow-x: auto; background: var(--color-wash) !important; font: 14px/1.8 var(--font-mono); white-space: pre; overflow-wrap: normal; }
+.prose pre code { padding: 0; background: none; font: inherit; }
+.prose .katex-display { max-width: 100%; margin: 26px 0; padding: 20px 12px; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); overflow-x: auto; overflow-y: hidden; }
+
+/* ---------- Images ---------- */
+.prose .figure { margin: 28px 0; }
+.prose img { display: block; width: 100%; max-width: 100%; height: auto; border: 1px solid var(--color-line); }
+.image-trigger { display: block; width: 100%; padding: 0; }
+.image-trigger:focus-visible { outline: 2px solid var(--color-link); outline-offset: 4px; }
+.prose figcaption { margin-top: 9px; color: var(--color-muted); font: 12px/1.7 var(--font-sans); }
+.prose .figure.portrait { max-width: 420px; margin-left: auto; margin-right: auto; }
+.prose .figure.screenshot { padding: 12px; border: 1px solid var(--color-line); background: var(--color-wash); }
+.prose .figure.screenshot img { border: 0; object-fit: contain; }
+.prose .figure.wide { margin-left: -16px; margin-right: -16px; }
+.image-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0; }
+.image-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.prose .image-grid > .figure, .moment .image-grid > .figure { min-width: 0; margin: 0; }
+.image-grid img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--color-line); }
+.moment-gallery { max-width: 520px; margin: 18px 0 0; }
+.moment-single { max-width: 480px; margin: 18px 0 0; }
+.moment-single .figure { margin: 0; }
+.moment-single img { display: block; width: auto; max-width: 100%; height: auto; max-height: 480px; object-fit: contain; border: 1px solid var(--color-line); }
+.moment-single .image-trigger { width: auto; max-width: 100%; }
+.moment figcaption { margin-top: 8px; color: var(--color-muted); font: 12px/1.8 var(--font-sans); overflow-wrap: anywhere; }
+figure[data-image-failed="true"]::after { content: "图片暂时无法加载"; display: block; padding: 10px 0; color: var(--color-muted); font: 12px/1.6 var(--font-sans); }
+/* ---------- Image viewer ----------
+   Full window on a dark backdrop; the image is centred and fitted. Placement is stated explicitly:
+   Tailwind's reset sets `margin: 0` on every element, which removes the browser's own centring of
+   modal dialogs (`margin: auto`) and pinned the old viewer to the top-left corner. */
+.image-viewer { position: fixed; inset: 0; display: none; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #121210; color: #f2f1ec; font: var(--fs-sm)/1.5 var(--font-sans); overscroll-behavior: contain; }
+/* The column is pinned to the window width, so a long title in the bar never widens the stage. */
+.image-viewer[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+.image-viewer::backdrop { background: rgba(18, 18, 16, .6); }
+.image-viewer-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 12px 8px 20px; background: linear-gradient(rgba(18, 18, 16, .85), rgba(18, 18, 16, 0)); }
+.image-viewer-title { min-width: 0; overflow: hidden; color: #d8d6ce; text-overflow: ellipsis; white-space: nowrap; }
+.image-viewer-count { margin-right: 12px; color: #f2f1ec; font: var(--fs-xs)/1 var(--font-mono); }
+.image-viewer-tools { display: flex; flex: none; align-items: center; gap: 2px; }
+.image-viewer-button, .image-viewer-zoom, .image-viewer-nav { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius); background: transparent; color: #f2f1ec; text-decoration: none; cursor: pointer; }
+.image-viewer-button { width: 36px; height: 36px; }
+.image-viewer-zoom { min-width: 52px; height: 36px; padding: 0 8px; font: var(--fs-xs)/1 var(--font-mono); }
+.image-viewer-zoom:disabled { color: #a8a69e; font-family: var(--font-sans); opacity: 1; cursor: default; }
+.image-viewer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+:is(.image-viewer-button, .image-viewer-zoom, .image-viewer-nav):hover:not(:disabled) { background: rgba(255, 255, 255, .12); color: #fff; text-decoration: none; }
+:is(.image-viewer-button, .image-viewer-zoom, .image-viewer-nav):focus-visible { outline: 2px solid #8fb0ff; outline-offset: 1px; }
+.image-viewer-button:disabled { opacity: .35; cursor: default; }
+.image-viewer-divider { width: 1px; height: 20px; margin: 0 6px; background: rgba(255, 255, 255, .2); }
+/* One definite cell, so the image's max-width/max-height of 100% fit it inside the window. */
+.image-viewer-stage { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-height: 0; overflow: hidden; padding: 8px 72px 24px; touch-action: none; user-select: none; }
+.image-viewer-stage img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; opacity: 0; transform-origin: center; box-shadow: 0 8px 40px rgba(0, 0, 0, .35); cursor: zoom-in; will-change: transform; -webkit-user-drag: none; }
+.image-viewer-stage img[data-loaded] { opacity: 1; transition: opacity .15s ease; }
+.image-viewer-stage[data-zoomed] img { cursor: grab; }
+.image-viewer-stage[data-zoomed]:active img { cursor: grabbing; }
+.image-viewer-status { position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; color: #c9c7bf; font-size: var(--fs-sm); }
+/* The page behind does not scroll while the viewer is open. */
+html:has(.image-viewer[open]) { overflow: hidden; }
+.image-viewer-status a { color: #a9c1ff; }
+.image-viewer-nav { position: absolute; top: 50%; width: 48px; height: 64px; transform: translateY(-50%); background: rgba(0, 0, 0, .25); }
+.image-viewer-nav svg { width: 26px; height: 26px; }
+.image-viewer-nav.previous { left: 12px; }
+.image-viewer-nav.next { right: 12px; }
+.image-viewer-caption { margin: 0; padding: 0 24px 18px; color: #c9c7bf; font-size: var(--fs-sm); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .image-viewer-stage img { transition: none; } }
+@media (max-width: 640px) {
+  .image-grid { gap: 8px; }
+  .image-grid.three { gap: 6px; }
+  .prose .figure.wide { margin-left: -8px; margin-right: -8px; }
+  .post-row { grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 4px 0; }
+  .post-row time { font-size: 10px; }
+  .post-title { font-size: 16px; line-height: 1.8; }
+  .post-heading .post-title { display: inline; padding: 9px 0; box-decoration-break: clone; }
+  .article-title { font-size: 25px; }
+  .prose pre { padding: 15px; font-size: 13px; }
+  .reading-return { display: inline-flex; align-items: center; min-height: 44px; }
+  .article-meta a { display: inline-flex; align-items: center; min-height: 32px; }
+  .article-header { margin-bottom: 26px; }
+  /* Phones: 44px touch targets; the side arrows shrink and the image uses the full width. */
+  .image-viewer-bar { padding: 4px 4px 4px 14px; }
+  .image-viewer-button { width: 44px; height: 44px; }
+  .image-viewer-zoom, .image-viewer-divider { display: none; }
+  .image-viewer-stage { padding: 4px 0 16px; }
+  .image-viewer-nav { width: 40px; height: 56px; }
+  .image-viewer-nav.previous { left: 4px; }
+  .image-viewer-nav.next { right: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

@@ -1,0 +1,196 @@
+import { createHash } from "node:crypto";
+import { performance } from "node:perf_hooks";
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import remarkDirective from "remark-directive";
+import remarkRehype from "remark-rehype";
+import rehypeKatex from "rehype-katex";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
+import rehypeStringify from "rehype-stringify";
+import { createHighlighter } from "shiki";
+import { visit, SKIP } from "unist-util-visit";
+import { toString as mdastToString } from "mdast-util-to-string";
+import type { Element, Root } from "hast";
+import type { Root as MarkdownRoot } from "mdast";
+import { AppError } from "./errors";
+import { markdownParser, validateImageSyntax, documentMediaIds, directiveAttributes, localMediaId } from "./image-syntax";
+import { imageRecordMap, assertMediaReady } from "./media";
+import { getDatabase, type DatabaseContext } from "./db";
+import { mediaUrl } from "@/lib/media";
+
+export const MARKDOWN_BYTE_LIMIT = 256 * 1024;
+const parser = markdownParser;
+
+export function validateMarkdown(source: string) {
+  if (Buffer.byteLength(source, "utf8") > MARKDOWN_BYTE_LIMIT) throw new AppError(413, "MARKDOWN_TOO_LARGE", "Markdown 正文最多 256KiB。");
+  if (source.split("\n").some(line => line.length > 20000)) throw new AppError(413, "MARKDOWN_LINE_TOO_LONG", "单行内容过长，请拆分后再试。");
+  const tree = parser.parse(source);
+  validateImageSyntax(tree);
+  let nodes = 0;
+  let math = 0;
+  visit(tree, node => {
+    nodes++;
+    if (node.type === "math" || node.type === "inlineMath") {
+      math++;
+      if ("value" in node && String(node.value).length > 10000) throw new AppError(413, "FORMULA_TOO_LARGE", "单个公式过长。");
+    }
+    if (nodes > 25000 || math > 100) throw new AppError(413, "MARKDOWN_TOO_COMPLEX", "正文结构或公式数量超出限制。");
+  });
+  return tree;
+}
+
+export function searchText(source: string) { return mdastToString(validateMarkdown(source)); }
+export function sourceHash(source: string) { return createHash("sha256").update(source).digest("hex"); }
+
+let highlighter: ReturnType<typeof createHighlighter> | undefined;
+function getHighlighter() {
+  highlighter ??= createHighlighter({ themes: ["github-light"], langs: ["typescript", "javascript", "json", "bash", "css", "html", "markdown", "python", "sql"] });
+  return highlighter;
+}
+
+function codePlugin() {
+  return async (tree: Root) => {
+    const highlight = await getHighlighter();
+    let blocks = 0;
+    visit(tree, "element", (node, index, parent) => {
+      if (node.tagName !== "pre" || !parent || index === undefined) return;
+      const code = node.children.find(child => child.type === "element" && child.tagName === "code") as Element | undefined;
+      if (!code) return;
+      const classes = Array.isArray(code.properties.className) ? code.properties.className.map(String) : [];
+      // remark-math represents display formulas as code nodes; leave them for KaTeX.
+      if (classes.some(name => name === "language-math" || name.startsWith("math-"))) return SKIP;
+      if (++blocks > 100) throw new AppError(413, "TOO_MANY_CODE_BLOCKS", "代码块数量超出限制。");
+      const label = (classes.find(name => name.startsWith("language-"))?.slice(9) ?? "text").slice(0, 50);
+      const language = highlight.getLoadedLanguages().includes(label) ? label : "text";
+      const text = code.children.map(child => child.type === "text" ? child.value : "").join("").replace(/\n$/, "");
+      const highlighted = highlight.codeToHast(text, { lang: language, theme: "github-light" });
+      visit(highlighted, "element", element => {
+        const value = element.properties.class;
+        if (typeof value === "string") {
+          element.properties.className = value.split(/\s+/).filter(Boolean);
+          delete element.properties.class;
+        }
+      });
+      const pre = highlighted.children.find(child => child.type === "element" && child.tagName === "pre") as Element;
+      const toolbar: Element = {
+        type: "element", tagName: "div", properties: { className: ["code-toolbar"] }, children: [
+          { type: "element", tagName: "span", properties: {}, children: [{ type: "text", value: label }] },
+          { type: "element", tagName: "button", properties: { type: "button", dataCodeCopy: "", ariaLabel: "复制代码" }, children: [{ type: "text", value: "复制" }] }
+        ]
+      };
+      parent.children[index] = { type: "element", tagName: "div", properties: { className: ["code-block"] }, children: [toolbar, pre] };
+      return SKIP;
+    });
+  };
+}
+
+function figurePlugin() {
+  return (tree: Root) => {
+    visit(tree, "element", node => {
+      if (node.tagName !== "p" || node.children.length !== 1) return;
+      const image = node.children[0];
+      if (image.type !== "element" || image.tagName !== "img") return;
+      const caption = typeof image.properties.title === "string" ? image.properties.title : "";
+      delete image.properties.title;
+      node.tagName = "figure";
+      node.properties = { className: ["figure"] };
+      image.properties.loading = "lazy";
+      image.properties.decoding = "async";
+      const button: Element = { type: "element", tagName: "button", properties: { type: "button", className: ["image-trigger"], dataImageView: "", dataFullSrc: image.properties.dataFullSrc ?? image.properties.src, ariaLabel: `查看完整图片：${String(image.properties.alt ?? "图片")}` }, children: [image] };
+      node.children = [button];
+      if (caption) node.children.push({ type: "element", tagName: "figcaption", properties: {}, children: [{ type: "text", value: caption }] });
+    });
+  };
+}
+
+const mathTags = ["math", "mrow", "mi", "mo", "mn", "msup", "msub", "mfrac", "mover", "munder", "munderover", "msubsup", "mroot", "msqrt", "mtext", "mtable", "mtr", "mtd", "semantics", "annotation", "mpadded", "mspace", "mstyle", "menclose", "mphantom", "mmultiscripts", "mprescripts", "none", "svg", "path"];
+const sanitizeSchema: typeof defaultSchema = {
+  ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), ...mathTags, "button", "figure", "figcaption"],
+  attributes: {
+    ...defaultSchema.attributes,
+    "*": [...(defaultSchema.attributes?.["*"] ?? []), "className", "ariaHidden", "ariaLabel"],
+    span: ["className", "style", "ariaHidden"],
+    pre: ["className", "style", "tabIndex"],
+    code: ["className"],
+    button: [["type", "button"], "className", "dataCodeCopy", "dataImageView", "dataFullSrc", "ariaLabel"],
+    img: ["src", "srcSet", "sizes", "alt", "width", "height", "loading", "decoding", "dataFullSrc"],
+    math: ["xmlns", "display"],
+    annotation: ["encoding"],
+    svg: ["width", "height", "viewBox", "xmlns", "preserveAspectRatio"],
+    path: ["d", "fill"],
+    mspace: ["width", "height", "depth"],
+    mstyle: ["displaystyle", "scriptlevel"],
+    mo: ["stretchy", "fence", "separator", "lspace", "rspace", "minsize", "maxsize"],
+    mtable: ["rowspacing", "columnspacing", "columnalign"],
+    mtd: ["columnalign"],
+    mpadded: ["width", "height", "depth", "lspace", "voffset"]
+  },
+  protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"], src: ["http", "https"] }
+};
+
+function mediaPlugin(records: ReturnType<typeof imageRecordMap>) {
+  function properties(src: string, square = false) {
+    const id = localMediaId(src), info = id ? records.get(id) : null;
+    if (!id || !info) return { src: /^(data|javascript|vbscript|file):/i.test(src) || src.startsWith("//") ? "" : src, loading: "lazy", decoding: "async" };
+    const widths = info.variants.filter(item => item.key !== "thumb").sort((a, b) => a.width - b.width);
+    return {
+      src: mediaUrl(id, square ? "thumb" : widths.at(-1)?.key),
+      srcSet: square ? undefined : widths.map(item => `${mediaUrl(id, item.key)} ${item.width}w`).join(", "),
+      sizes: "(max-width: 640px) calc(100vw - 64px), 740px",
+      width: square ? 320 : info.width, height: square ? 320 : info.height,
+      loading: "lazy", decoding: "async", dataFullSrc: mediaUrl(id)
+    };
+  }
+  return () => (tree: MarkdownRoot) => {
+    validateImageSyntax(tree);
+    visit(tree, (node, _index, parent) => {
+      if (node.type === "image") {
+        node.data ??= {}; node.data.hProperties = properties(node.url);
+      }
+      if (node.type === "containerDirective") {
+        node.data ??= {}; node.data.hName = "div"; node.data.hProperties = { className: ["image-grid", node.attributes?.columns === "3" ? "three" : "two"] };
+      }
+      if (node.type === "leafDirective") {
+        const attrs = directiveAttributes(node);
+        const square = parent?.type === "containerDirective";
+        const image: Element = { type: "element", tagName: "img", properties: { ...properties(attrs.src, square), alt: attrs.alt }, children: [] };
+        const button: Element = { type: "element", tagName: "button", properties: { type: "button", className: ["image-trigger"], dataImageView: "", dataFullSrc: image.properties.dataFullSrc ?? attrs.src, ariaLabel: `查看完整图片：${attrs.alt || "图片"}` }, children: [image] };
+        const children: Element[] = [button];
+        if (attrs.caption || attrs.source) children.push({ type: "element", tagName: "figcaption", properties: {}, children: [
+          { type: "text", value: attrs.caption },
+          ...(attrs.source ? [{ type: "text" as const, value: attrs.caption ? " · " : "" }, { type: "element" as const, tagName: "a", properties: { href: attrs.source }, children: [{ type: "text" as const, value: "来源" }] }] : [])
+        ] });
+        node.data ??= {}; node.data.hName = "figure"; node.data.hProperties = { className: ["figure", attrs.layout] }; node.data.hChildren = children;
+      }
+    });
+  };
+}
+let activeRenders = 0;
+export async function renderMarkdown(source: string, context?: DatabaseContext) {
+  const tree = validateMarkdown(source);
+  const ids = documentMediaIds(tree);
+  const database = ids.length ? context ?? getDatabase() : null;
+  if (database) assertMediaReady(database, ids, false);
+  const records = database ? imageRecordMap(database, ids) : new Map();
+  if (activeRenders >= 2) throw new AppError(429, "RENDER_BUSY", "预览正在处理，请稍后重试。");
+  activeRenders++;
+  const start = performance.now();
+  try {
+    // Raw HTML/JSX is never parsed into elements. Only the renderer creates styles and math nodes.
+    const result = await unified()
+      .use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
+      .use(mediaPlugin(records))
+      .use(remarkRehype, { allowDangerousHtml: false })
+      .use(codePlugin)
+      .use(rehypeKatex, { trust: false, strict: "ignore", maxExpand: 1000, maxSize: 10, output: "htmlAndMathml" })
+      .use(figurePlugin)
+      .use(rehypeSanitize, sanitizeSchema)
+      .use(rehypeStringify)
+      .process(source);
+    if (performance.now() - start > 5000) throw new AppError(413, "RENDER_BUDGET_EXCEEDED", "正文渲染耗时超限，请简化内容后重试。");
+    return { html: String(result), sourceHash: sourceHash(source) };
+  } finally { activeRenders--; }
+}
