@@ -4,7 +4,10 @@ import path from "node:path";
 import { readConfig } from "../src/server/config";
 import { applyMigrations, openDatabase } from "../src/server/db";
 import { backupService } from "../src/server/backups";
+import { runExclusively } from "./app-lock";
 
+// Schema changes must never run beside the live app.
+runExclusively("docker compose run --rm app node ops/migrate.mjs");
 const config = readConfig();
 const existed = existsSync(config.databasePath);
 const context = openDatabase(config.databasePath);

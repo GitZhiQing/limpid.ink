@@ -61,7 +61,10 @@ try {
   assert.equal(native.uid, 1000); assert.equal(native.platform, "linux"); assert.equal(native.wal, "wal"); assert.equal(native.users, 0); assert.ok(native.migrations >= 7);
   const readonly = exec("import fs from 'node:fs'; try { fs.writeFileSync('/app/not-writable','x'); console.log('writable'); } catch(error) { console.log(error.code); }"); assert.equal(readonly, "EROFS");
   compose(["run", "--rm", "--no-deps", "app"], 75);
-  passed("Debian 原生 SQLite/Sharp、WAL、非root、只读根目录、权限收缩及单实例内核锁；没有默认上线账号");
+  // Migration takes the same lock itself: refused beside the live app whether started by run or exec.
+  compose(["run", "--rm", "--no-deps", "app", "node", "ops/migrate.mjs"], 75);
+  compose(["exec", "-T", "app", "node", "ops/migrate.mjs"], 75);
+  passed("Debian 原生 SQLite/Sharp、WAL、非root、只读根目录、权限收缩及单实例内核锁（run 与 exec 的迁移命令同样被拒绝）；没有默认上线账号");
   // First start: every admin page leads to the account form; the first submission creates the owner.
   for (const route of ["/admin/posts", "/admin/login"]) { const page = await fetch(`${origin}${route}`, { redirect: "manual", headers: { Connection: "close" } }); assert.equal(page.status, 307); assert.equal(page.headers.get("location"), "/admin/setup"); }
   assert.equal((await request("/api/admin/setup", "POST", { email, password }, false)).status, 201);

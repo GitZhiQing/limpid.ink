@@ -17,7 +17,7 @@ FROM dependencies AS production-dependencies
 RUN npm prune --omit=dev --omit=peer --omit=optional --no-audit --no-fund
 
 FROM ${NODE_IMAGE} AS runner
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 LIMPID_LOCK_FILE=/app/data/.app.lock
 WORKDIR /app
 COPY --from=builder --chown=node:node /app/.next/standalone/server.js ./server.js
 COPY --from=builder --chown=node:node /app/.next/standalone/.next ./.next
