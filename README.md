@@ -78,6 +78,8 @@ docker compose --env-file deploy/compose.env -f compose.yaml up -d --build
 docker compose --env-file deploy/compose.env -f compose.yaml exec -it app node ops/admin.mjs init
 ```
 
+也可以不在服务器上构建，直接使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)（linux/amd64 与 linux/arm64）：在 `deploy/compose.env` 里设置 `LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:<版本>`，然后去掉 `--build` 启动。
+
 已有 Caddy 负责 TLS 时，再叠加 `compose.caddy.yaml`，并参考 `deploy/Caddyfile.example`。
 
 > [!IMPORTANT]

@@ -35,6 +35,17 @@ feat(editor): keep the cursor position after autosave
 fix(public): underline arrow links as one continuous line
 ```
 
+## 发版（维护者）
+
+```bash
+npm run release -- --dry-run    # 预览：下一个版本号和将要包含的提交
+npm run release                 # 本地检查 → 改版本号 → 提交 → 打标签 → 推送
+```
+
+版本号按上次发版以来的提交推断：有 `feat` 升次版本号，只有 `fix` 等升修订号，有 `!` 或 `BREAKING CHANGE` 升主版本号（1.0 之前升次版本号）。也可以直接指定，如 `npm run release -- 0.3.0`。
+
+推送 `vX.Y.Z` 标签会触发 GitHub 上的发版流程：重跑类型检查、单元测试和浏览器测试，构建 amd64 与 arm64 镜像并推送到 `ghcr.io/gitzhiqing/limpid.ink`，最后按约定式提交生成更新说明并发布 GitHub Release。任一步失败都不会发布。
+
 ## 许可
 
 提交的代码将以本仓库的 [MIT 许可](LICENSE) 发布。
