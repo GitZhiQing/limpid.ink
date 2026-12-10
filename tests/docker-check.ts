@@ -121,6 +121,12 @@ try {
   const rejected = spawnSync("wsl.exe", ["-d", "Debian", "--exec", "docker", "run", "--rm", "-e", `APP_URL=${origin}`, "-e", "DATABASE_PATH=/app/data/current-parked/blog.sqlite", "-e", "AUTH_SECRET_FILE=/run/secrets/auth_secret", "-v", `${project}_blog_data:/app/data`, "-v", `${root}/auth-secret:/run/secrets/auth_secret:ro`, guardImage], { encoding: "utf8", timeout: 30000 }); assert.notEqual(rejected.status, 0); assert.ok(rejected.stderr.includes("数据库比当前镜像更新"), rejected.stderr.slice(-1000));
   compose(["up", "--detach", "--no-build", "--wait", "--wait-timeout", "90"]); assert.equal((await request("/api/admin/session")).status, 200);
   passed("数据库比镜像新时启动被拒绝，不执行降级迁移；恢复配套镜像后继续读取旧内容");
+  environment({ LIMPID_ALLOW_INDEXING: "0" }); compose(["up", "--detach", "--no-build", "--wait", "--wait-timeout", "90"]);
+  const closedRobots = await (await request("/robots.txt", "GET", undefined, false)).text();
+  assert.match(closedRobots, /^Disallow: \/$/m); assert.ok(!closedRobots.includes("Sitemap"));
+  assert.match(await (await request("/posts/docker-proof", "GET", undefined, false)).text(), /<meta name="robots" content="noindex, nofollow"\s*\/?>/);
+  environment({ LIMPID_ALLOW_INDEXING: "1" });
+  passed("compose.env 设 LIMPID_ALLOW_INDEXING=0 后 robots.txt 全站禁止抓取、公开页 noindex");
   compose(["stop", "app"]);
   // Real Caddy in front: it owns TLS and certificate issuance, the app only sees HTTP.
   caddyNetwork = `limpid-gw-${randomUUID().slice(0, 8)}`; caddyName = `${project}-caddy`;

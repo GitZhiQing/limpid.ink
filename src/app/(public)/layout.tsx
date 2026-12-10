@@ -3,12 +3,13 @@ import Link from "next/link";
 import { Navigation } from "@/components/public/navigation";
 import { readSettings } from "@/server/settings";
 import { readConfig } from "@/server/config";
+import { publicRobots } from "@/server/public-robots";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export function generateMetadata(): Metadata {
   const { values } = readSettings();
-  return { metadataBase: new URL(readConfig().origin), title: { default: `${values.title} · ${values.subtitle}`, template: `%s · ${values.title}` }, description: values.description, alternates: { types: { "application/rss+xml": "/rss.xml" } } };
+  return { metadataBase: new URL(readConfig().origin), title: { default: `${values.title} · ${values.subtitle}`, template: `%s · ${values.title}` }, description: values.description, alternates: { types: { "application/rss+xml": "/rss.xml" } }, robots: publicRobots() };
 }
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   const { values } = readSettings();
