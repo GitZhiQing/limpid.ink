@@ -18,3 +18,4 @@ deploy/tls
 deploy/compose.env
 scripts/brand/node_modules
 scripts/brand/out
+.github

@@ -1,0 +1,49 @@
+name: 问题报告
+description: 某个功能没有按预期工作
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        安全问题请不要在这里提交，请按 [SECURITY.md](https://github.com/GitZhiQing/limpid.ink/blob/main/SECURITY.md) 私密报告。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你看到了什么，原本期望看到什么。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 /admin/posts
+        2. 点击……
+        3. 看到……
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 提交哈希或镜像标签。
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 运行方式
+      options:
+        - Docker
+        - npm run start
+        - 本机开发（npm run dev / preview:local）
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器与系统
+      placeholder: Edge 131 · Windows 11
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      description: 请先去掉其中的密钥、邮箱和私人内容。
+      render: text
