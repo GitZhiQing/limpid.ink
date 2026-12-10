@@ -8,7 +8,7 @@ import { LogoutButton } from "./logout-button";
 
 const groups = [
   { label: "写作", links: [["/admin/posts", "文章"], ["/admin/moments", "小记"], ["/admin/media", "媒体"], ["/admin/taxonomy", "分类标签"]] },
-  { label: "站点", links: [["/admin/settings", "设置"], ["/admin/maintenance", "维护"]] }
+  { label: "站点", links: [["/admin/settings", "设置"], ["/admin/account", "账号"], ["/admin/maintenance", "维护"]] }
 ] as const;
 
 function Brand() {

@@ -4,6 +4,8 @@ const labels: Record<string, string> = {
   "admin.initialize": "初始化管理员",
   "admin.initialize-development": "初始化本机开发管理员",
   "admin.password-reset": "重设密码",
+  "admin.password-change": "修改密码",
+  "admin.email-change": "修改登录邮箱",
   "auth.login": "登录",
   "auth.logout": "退出登录",
   "session.revoke": "让设备退出登录",

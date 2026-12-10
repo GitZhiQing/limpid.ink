@@ -70,5 +70,5 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   } finally { await withoutJS.close(); }
   expect((await context.request.get("/a-page-that-does-not-exist")).status()).toBe(404);
   // Reuses this session: an extra login per spec would exhaust the shared per-minute login limit.
-  await auditControls(page, ["/archive", `/posts/${slug}`, "/admin/posts", `/admin/posts/${article.id}/edit`, "/admin/moments", "/admin/media", "/admin/taxonomy", "/admin/settings", "/admin/maintenance"]);
+  await auditControls(page, ["/archive", `/posts/${slug}`, "/admin/posts", `/admin/posts/${article.id}/edit`, "/admin/moments", "/admin/media", "/admin/taxonomy", "/admin/settings", "/admin/account", "/admin/maintenance"]);
 });

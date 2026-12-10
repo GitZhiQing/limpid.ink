@@ -174,9 +174,38 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     expect((await reader.locator("meta[name=description]").getAttribute("content"))).toBe(updatedSettings.values.description);
     // Restore defaults in the isolated test DB so legacy visual checks use the same brand.
     expect((await context.request.put("/api/admin/settings", { headers: { Origin: origin }, data: { expectedVersion: updatedSettings.version, values: originalSettings.values } })).status()).toBe(200);
+
+    // Account page: changes need the current password; every change is reverted for later specs.
+    const ownerEmail = process.env.E2E_ADMIN_EMAIL!, ownerPassword = process.env.E2E_ADMIN_PASSWORD!;
+    expect((await anonymous.request.get(`${origin}/api/admin/account`)).status()).toBe(401);
+    await page.goto("/admin/account");
+    await expect(page.locator(".account-current")).toContainText(ownerEmail);
+    const emailSection = page.locator("form", { has: page.getByRole("heading", { name: "登录邮箱" }) });
+    await emailSection.getByRole("textbox", { name: "新邮箱", exact: true }).fill(`renamed-${suffix}@example.test`);
+    await emailSection.getByLabel("当前密码", { exact: true }).fill("not-the-current-password");
+    await emailSection.getByRole("button", { name: "修改邮箱", exact: true }).click();
+    await expect(page.locator(".management-error")).toContainText("当前密码不正确");
+    await emailSection.getByLabel("当前密码", { exact: true }).fill(ownerPassword);
+    await emailSection.getByRole("button", { name: "修改邮箱", exact: true }).click();
+    await expect(page.locator(".admin-notice")).toContainText(`登录邮箱已改为 renamed-${suffix}@example.test`);
+    await expect(page.locator(".account-current")).toContainText(`renamed-${suffix}@example.test`);
+    expect((await context.request.put("/api/admin/account", { headers: { Origin: origin }, data: { action: "email", email: ownerEmail, currentPassword: ownerPassword } })).status()).toBe(200);
+    const passwordSection = page.locator("form", { has: page.getByRole("heading", { name: "密码", exact: true }) });
+    const temporaryPassword = `temporary-${suffix}-password`;
+    await passwordSection.getByLabel("当前密码", { exact: true }).fill(ownerPassword);
+    await passwordSection.getByLabel("新密码", { exact: true }).fill(temporaryPassword);
+    await passwordSection.getByLabel("再次输入新密码", { exact: true }).fill(`${temporaryPassword}-typo`);
+    await passwordSection.getByRole("button", { name: "修改密码", exact: true }).click();
+    await expect(passwordSection.locator(".form-error")).toHaveText("两次输入的新密码不一致。");
+    await passwordSection.getByLabel("再次输入新密码", { exact: true }).fill(temporaryPassword);
+    await passwordSection.getByRole("button", { name: "修改密码", exact: true }).click();
+    await expect(page.locator(".admin-notice")).toContainText("密码已修改");
+    expect((await context.request.get("/api/admin/session")).status()).toBe(200);
+    expect((await context.request.put("/api/admin/account", { headers: { Origin: origin }, data: { action: "password", password: ownerPassword, currentPassword: temporaryPassword } })).status()).toBe(200);
+
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 850 });
-      for (const route of ["/admin/moments", "/admin/taxonomy", "/admin/settings"]) {
+      for (const route of ["/admin/moments", "/admin/taxonomy", "/admin/settings", "/admin/account"]) {
         await page.goto(route);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       }

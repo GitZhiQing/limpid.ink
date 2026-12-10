@@ -287,12 +287,16 @@ a.admin-post-title:focus-visible { outline: none; }
 .settings-section { margin-bottom: 16px; padding: 18px 20px 20px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); }
 .settings-section > h2 { margin-bottom: 14px; }
 .settings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+/* An error under one field must not push its neighbour's input down. */
+.settings-fields > .form-field { align-content: start; }
 .settings-full-field { grid-column: 1 / -1; }
 .settings-form .settings-markdown { font: var(--fs-sm)/1.8 var(--font-mono); }
 .settings-about-preview { margin-top: 16px; padding: 24px; border: 1px solid var(--admin-border); border-radius: var(--radius); }
 /* The form is short; the save row sits at its end in normal flow so it never covers a field. */
 .settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 0; padding-top: 8px; color: var(--admin-text-2); font-size: var(--fs-xs); }
 .settings-actions .management-save-status { color: var(--admin-text); }
+.account-current, .account-hint { margin: -6px 0 14px; color: var(--admin-text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.settings-actions code { font-family: var(--font-mono); }
 
 /* ---------- Taxonomy ---------- */
 .taxonomy-add-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 20px; padding: 16px 20px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); }

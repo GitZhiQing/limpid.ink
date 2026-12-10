@@ -59,6 +59,6 @@ export function SetupForm() {
       {error && <p className="login-error" role="alert">{error}</p>}
       <button className="btn btn-primary login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "创建中…" : "创建并登录"}</button>
     </form>
-    <p className="login-note">这是站点唯一的博主账号。创建后此页面关闭，以后从登录页进入后台。</p>
+    <p className="login-note">这是站点唯一的博主账号。创建后此页面关闭，以后从登录页进入后台；邮箱和密码可在后台「账号」里修改。</p>
   </>;
 }
