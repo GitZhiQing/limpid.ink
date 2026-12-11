@@ -31,7 +31,7 @@ export async function rssFeed(context: DatabaseContext = getDatabase(), config: 
   for (const entry of source) {
     const url = new URL(entry.kind === "post" ? `/posts/${entry.item.slug}` : `/moments/${entry.item.id}`, config.origin).href;
     const title = entry.kind === "post" ? entry.item.title : `小记 · ${entry.item.publicText!.slice(0, 40)}`;
-    const html = entry.kind === "post" ? absoluteHtml((await renderMarkdown(entry.item.markdown, context)).html, config.origin) : `<p>${xml(entry.item.publicText!).replaceAll("\n", "<br />")}</p>${entry.images.map(image => `<figure><img src="${config.origin}/media/${image.mediaId}" alt="${xml(image.alt)}" />${image.caption ? `<figcaption>${xml(image.caption)}</figcaption>` : ""}</figure>`).join("")}`;
+    const html = entry.kind === "post" ? absoluteHtml((await renderMarkdown(entry.item.markdown, context, { wait: true })).html, config.origin) : `<p>${xml(entry.item.publicText!).replaceAll("\n", "<br />")}</p>${entry.images.map(image => `<figure><img src="${config.origin}/media/${image.mediaId}" alt="${xml(image.alt)}" />${image.caption ? `<figcaption>${xml(image.caption)}</figcaption>` : ""}</figure>`).join("")}`;
     items.push(`<item><title>${xml(title)}</title><link>${xml(url)}</link><guid isPermaLink="true">${xml(url)}</guid><pubDate>${new Date(entry.time).toUTCString()}</pubDate><description>${xml(html)}</description></item>`);
   }
   const built = source.length ? `<lastBuildDate>${new Date(source[0].time).toUTCString()}</lastBuildDate>` : "";

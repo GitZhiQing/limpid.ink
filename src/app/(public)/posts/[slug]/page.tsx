@@ -16,6 +16,6 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const result = await read((await params).slug);
   if (result.redirect) permanentRedirect(`/posts/${result.redirect}`);
   const post = result.post!;
-  const rendered = await renderMarkdown(post.markdown);
+  const rendered = await renderMarkdown(post.markdown, undefined, { wait: true });
   return <ArticleFrame {...post} html={rendered.html} />;
 }

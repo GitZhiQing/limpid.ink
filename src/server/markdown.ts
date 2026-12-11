@@ -168,29 +168,83 @@ function mediaPlugin(records: ReturnType<typeof imageRecordMap>) {
     });
   };
 }
+// At most two renders run at once. Editor previews are refused when both are taken; public pages wait
+// their turn, since a reader (or a prefetch) asking for a page must get it, not an error.
+const RENDER_SLOTS = 2, RENDER_QUEUE = 32;
 let activeRenders = 0;
-export async function renderMarkdown(source: string, context?: DatabaseContext) {
-  const tree = validateMarkdown(source);
-  const ids = documentMediaIds(tree);
+const renderQueue: (() => void)[] = [];
+function takeSlot(wait: boolean): Promise<void> | void {
+  if (activeRenders < RENDER_SLOTS) { activeRenders++; return; }
+  if (!wait) throw new AppError(429, "RENDER_BUSY", "预览正在处理，请稍后重试。");
+  if (renderQueue.length >= RENDER_QUEUE) throw new AppError(503, "RENDER_BUSY", "页面正在生成，请稍后刷新。");
+  return new Promise(resolve => renderQueue.push(() => { activeRenders++; resolve(); }));
+}
+function releaseSlot() { activeRenders--; renderQueue.shift()?.(); }
+
+// Public pages render the same published Markdown over and over, and prefetching multiplies that. The
+// HTML depends only on the source and the image records it points to, so it is kept under both, least
+// recently used first out. Requests for a page that is still rendering share that render.
+const CACHE_CHARACTERS = 16 * 1024 * 1024, CACHE_ENTRIES = 500;
+type Rendered = { ids: string[]; records: string; html: string };
+const globalRenders = globalThis as typeof globalThis & { limpidRenders?: { cache: Map<string, Rendered>; size: number; running: Map<string, Promise<string>> } };
+const renders = globalRenders.limpidRenders ??= { cache: new Map(), size: 0, running: new Map() };
+function remember(hash: string, entry: Rendered) {
+  forget(hash);
+  if (entry.html.length > CACHE_CHARACTERS / 4) return;
+  renders.cache.set(hash, entry); renders.size += entry.html.length;
+  for (const [oldest, value] of renders.cache) {
+    if (renders.size <= CACHE_CHARACTERS && renders.cache.size <= CACHE_ENTRIES) break;
+    renders.cache.delete(oldest); renders.size -= value.html.length;
+  }
+}
+function forget(hash: string) {
+  const entry = renders.cache.get(hash);
+  if (entry) { renders.cache.delete(hash); renders.size -= entry.html.length; }
+}
+
+/** Render Markdown to sanitized HTML. `wait` queues the render when the renderer is busy (public
+ *  pages); without it a busy renderer refuses with 429 (editor previews). */
+export async function renderMarkdown(source: string, context?: DatabaseContext, { wait = false } = {}) {
+  const hash = sourceHash(source);
+  // A source rendered before already passed validation; only its image records need checking again.
+  const known = renders.cache.get(hash);
+  const ids = known?.ids ?? documentMediaIds(validateMarkdown(source));
   const database = ids.length ? context ?? getDatabase() : null;
   if (database) assertMediaReady(database, ids, false);
   const records = database ? imageRecordMap(database, ids) : new Map();
-  if (activeRenders >= 2) throw new AppError(429, "RENDER_BUSY", "预览正在处理，请稍后重试。");
-  activeRenders++;
+  const recordKey = JSON.stringify([...records].sort(([a], [b]) => a.localeCompare(b)));
+  const key = `${hash}:${sourceHash(recordKey)}`;
+  if (known && known.records === recordKey) {
+    renders.cache.delete(hash); renders.cache.set(hash, known);
+    return { html: known.html, sourceHash: hash };
+  }
+  const running = renders.running.get(key) ?? start();
+  function start() {
+    const slot = takeSlot(wait);
+    const task = (async () => {
+      await slot;
+      try { return await renderHtml(source, records); } finally { releaseSlot(); }
+    })();
+    renders.running.set(key, task);
+    void task.then(html => remember(hash, { ids, records: recordKey, html }), () => undefined).finally(() => renders.running.delete(key));
+    return task;
+  }
+  return { html: await running, sourceHash: hash };
+}
+
+async function renderHtml(source: string, records: ReturnType<typeof imageRecordMap>) {
   const start = performance.now();
-  try {
-    // Raw HTML/JSX is never parsed into elements. Only the renderer creates styles and math nodes.
-    const result = await unified()
-      .use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
-      .use(mediaPlugin(records))
-      .use(remarkRehype, { allowDangerousHtml: false })
-      .use(codePlugin)
-      .use(rehypeKatex, { trust: false, strict: "ignore", maxExpand: 1000, maxSize: 10, output: "htmlAndMathml" })
-      .use(figurePlugin)
-      .use(rehypeSanitize, sanitizeSchema)
-      .use(rehypeStringify)
-      .process(source);
-    if (performance.now() - start > 5000) throw new AppError(413, "RENDER_BUDGET_EXCEEDED", "正文渲染耗时超限，请简化内容后重试。");
-    return { html: String(result), sourceHash: sourceHash(source) };
-  } finally { activeRenders--; }
+  // Raw HTML/JSX is never parsed into elements. Only the renderer creates styles and math nodes.
+  const result = await unified()
+    .use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
+    .use(mediaPlugin(records))
+    .use(remarkRehype, { allowDangerousHtml: false })
+    .use(codePlugin)
+    .use(rehypeKatex, { trust: false, strict: "ignore", maxExpand: 1000, maxSize: 10, output: "htmlAndMathml" })
+    .use(figurePlugin)
+    .use(rehypeSanitize, sanitizeSchema)
+    .use(rehypeStringify)
+    .process(source);
+  if (performance.now() - start > 5000) throw new AppError(413, "RENDER_BUDGET_EXCEEDED", "正文渲染耗时超限，请简化内容后重试。");
+  return String(result);
 }
