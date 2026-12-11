@@ -24,6 +24,8 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   const composing = useRef(false);
   const summary = useRef<HTMLParagraphElement>(null);
   const sequence = useRef(0);
+  // The server rendered this exact list (and its page number held), so the first effect need not fetch it again.
+  const rendered = useRef(initial.page === initialFilters.page);
   const current = result.href === href ? result.value : null;
   useEffect(() => { setHydrated(true); }, []);
   useEffect(() => {
@@ -36,6 +38,7 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
     return () => { window.removeEventListener("popstate", pop); window.removeEventListener("pagehide", leave); };
   }, []);
   useEffect(() => {
+    if (rendered.current) { rendered.current = false; if (result.href === href) return; }
     const request = ++sequence.current;
     const controller = new AbortController();
     setError("");
