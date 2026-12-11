@@ -14,7 +14,7 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   let article;
   try { article = articleService().getAdminArticle(id.data); }
   catch (error) { if (error instanceof AppError && error.status === 404) notFound(); throw error; }
-  // A recycled article is read-only until restored; send the owner to the recycle bin instead.
-  if (article.deletedAt) redirect("/admin/posts?view=recycled");
+  // A recycled article is read-only until restored: open it in the recycle bin, where it can be restored.
+  if (article.deletedAt) redirect(`/admin/posts?view=recycled&item=post:${article.id}`);
   return <ArticleEditor initial={article} initialTaxonomy={listTaxonomy()} />;
 }

@@ -24,6 +24,7 @@ export function MediaRepairTools({ item, updated }: { item: MediaInfo; updated: 
     catch (failure) { setError(failure instanceof Error ? failure.message : "修复未确认成功。"); updated(); }
   }
   return <details className="media-repair-tools disclosure-section" open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary>文件检查与修复</summary>
+    <p className="muted">图片显示不出来、缩略图缺失时再用：先检查原图和各个尺寸是否完好，再决定重建还是隔离。</p>
     {query.data && <><p>{query.data.ok ? "当前原图与派生图完整。" : query.data.issues.join("；") || "图片未就绪。"}</p><p className="mono maintenance-path">原图 SHA-256：{query.data.originalHash}</p></>}
     <div className="management-form-actions"><button className="btn btn-secondary btn-sm" disabled={repair.isPending || recover.isPending} onClick={() => void run("repair")}>{item.state === "failed" || item.state === "processing" ? "恢复中断上传" : "重建派生图"}</button><button className="text-button danger" disabled={repair.isPending || recover.isPending || item.state === "failed"} onClick={() => void run("quarantine")}>隔离损坏媒体</button></div>
     <p className="muted">修复只更换派生图指针，旧文件保留。原图缺失或损坏时，只接受哈希完全相同的备份字节；另一张图片请新增上传。</p>

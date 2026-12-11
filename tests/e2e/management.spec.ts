@@ -13,11 +13,27 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     const reader = await anonymous.newPage();
     expect((await anonymous.request.get(`${origin}/api/admin/settings`)).status()).toBe(401);
     expect((await anonymous.request.post(`${origin}/api/admin/moments`, { headers: { Origin: origin }, data: { id: randomUUID(), text: "不应写入" } })).status()).toBe(401);
+    // New categories and tags are made in the drawer; the address name is checked as it is typed.
     await page.goto("/admin/taxonomy");
-    await page.getByRole("textbox", { name: "名称", exact: true }).fill("随笔管理测试");
-    await page.getByRole("textbox", { name: "网址名（英文）", exact: true }).fill(`essay-${suffix}`);
-    await page.getByRole("button", { name: "新增", exact: true }).click();
-    await expect(page.locator(".taxonomy-management-grid")).toContainText("随笔管理测试");
+    const add = page.getByRole("button", { name: "新增", exact: true });
+    await add.click();
+    const createDrawer = page.getByRole("complementary", { name: "新增分类" });
+    await expect(createDrawer).toBeVisible();
+    await expect(page).toHaveURL(/\?item=taxonomy%3Anew$/);
+    await createDrawer.getByRole("textbox", { name: "名称", exact: true }).fill("随笔管理测试");
+    const slugField = createDrawer.getByRole("textbox", { name: "网址名（英文）", exact: true });
+    await slugField.fill("Bad Slug");
+    await expect(createDrawer.locator(".checklist li").first()).not.toHaveAttribute("data-ok");
+    await expect(createDrawer.getByRole("button", { name: "创建分类", exact: true })).toBeDisabled();
+    await slugField.fill(`essay-${suffix}`);
+    await expect(createDrawer.locator(".checklist li[data-ok]")).toHaveCount(2);
+    await createDrawer.getByRole("button", { name: "创建分类", exact: true }).click();
+    // After creating, the drawer shows the new item and the table has it.
+    await expect(page.getByRole("complementary", { name: "分类“随笔管理测试”详情" })).toBeVisible();
+    await expect(page.locator(".admin-split")).toContainText("随笔管理测试");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".admin-drawer-panel")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/admin\/taxonomy$/);
     const category = (await (await context.request.get("/api/admin/taxonomy")).json()).categories.find((item: { slug: string }) => item.slug === `essay-${suffix}`);
     const tagA = await (await context.request.post("/api/admin/taxonomy", { headers: { Origin: origin }, data: { kind: "tag", name: "文字测试", slug: `text-${suffix}` } })).json();
     const tagB = await (await context.request.post("/api/admin/taxonomy", { headers: { Origin: origin }, data: { kind: "tag", name: "排版测试", slug: `type-${suffix}` } })).json();
@@ -30,9 +46,24 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     }
     const failedDelete = await context.request.delete(`/api/admin/taxonomy/${category.id}`, { headers: { Origin: origin }, data: { kind: "category", expectedVersion: category.version } });
     expect(failedDelete.status()).toBe(409);
-    const renamed = await context.request.patch(`/api/admin/taxonomy/${category.id}`, { headers: { Origin: origin }, data: { kind: "category", expectedVersion: category.version, name: "随笔新名称" } });
-    expect(renamed.status()).toBe(200);
-    expect((await renamed.json()).categories.find((item: { id: string }) => item.id === category.id).slug).toBe(`essay-${suffix}`);
+    // Rename in the drawer; the address name stays and the drawer lists the articles that use it.
+    await page.reload();
+    const categoryRow = page.locator(`tr[data-drawer-key="category:${category.id}"]`);
+    await categoryRow.locator("td").first().click();
+    const itemDrawer = page.getByRole("complementary", { name: "分类“随笔管理测试”详情" });
+    await expect(itemDrawer.locator(".plain-list li")).toHaveCount(3);
+    await expect(itemDrawer.locator(".plain-list")).toContainText("公开版");
+    await expect(itemDrawer.getByRole("button", { name: "删除（在用）", exact: true })).toBeDisabled();
+    await itemDrawer.getByRole("textbox", { name: "名称", exact: true }).fill("随笔新名称");
+    await itemDrawer.getByRole("button", { name: "改名", exact: true }).click();
+    // The drawer is named after the item, so it now carries the new name.
+    await expect(page.getByRole("complementary", { name: "分类“随笔新名称”详情" }).getByRole("status").filter({ hasText: "名称已修改" })).toBeVisible();
+    await expect(categoryRow).toContainText("随笔新名称");
+    const renamed = (await (await context.request.get("/api/admin/taxonomy?managed=1")).json()).categories.find((item: { id: string }) => item.id === category.id);
+    expect(renamed.slug).toBe(`essay-${suffix}`); expect(renamed.name).toBe("随笔新名称");
+    // Escape closes it and focus goes back to the row's button.
+    await page.keyboard.press("Escape");
+    await expect(categoryRow.locator("[data-drawer-trigger]")).toBeFocused();
 
     await reader.goto(`${origin}/archive?category=essay-${suffix}`);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(3);
@@ -94,10 +125,13 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(reader.locator(".archive-summary")).toContainText("0 /");
 
     // The small-note editor only submits real text. Editing never mutates the public snapshot.
+    // Writing happens in the drawer; the first save turns it into that moment's drawer.
     await page.goto("/admin/moments");
+    await page.getByRole("button", { name: "写小记", exact: true }).click();
+    await expect(page.getByRole("complementary", { name: "写一条小记" })).toBeVisible();
     await page.getByRole("textbox", { name: "小记文字", exact: true }).fill(`小记公开验证 ${suffix}`);
     await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".moment-compose-meta")).toContainText("已保存");
+    await expect(page.locator(".drawer-footer [role=status]")).toContainText("已保存");
     const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { text: string }) => item.text === `小记公开验证 ${suffix}`);
     expect((await (await anonymous.request.get(`${origin}/api/moments`)).json()).items.some((item: { id: string }) => item.id === moment.id)).toBe(false);
     await page.getByRole("button", { name: "发布小记", exact: true }).click();
@@ -110,11 +144,11 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await page.getByRole("button", { name: "保存草稿", exact: true }).click();
     await expect(page.locator(".moment-compose .management-error")).toBeVisible();
     await expect(page.getByRole("textbox", { name: "小记文字", exact: true })).toHaveValue("私人小记更新不能泄露");
-    await expect(page.locator(".moment-compose-meta")).toContainText("未确认保存");
+    await expect(page.locator(".drawer-footer [role=status]")).toContainText("未确认保存");
     expect((await (await context.request.get(`/api/admin/moments/${moment.id}`)).json()).text).toBe(`小记公开验证 ${suffix}`);
     await page.unroute(`**/api/admin/moments/${moment.id}`);
     await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".moment-compose-meta")).toContainText("已保存");
+    await expect(page.locator(".drawer-footer [role=status]")).toContainText("已保存");
     await reader.reload();
     await expect(reader.locator(".moment")).not.toContainText("私人小记更新");
     await page.getByRole("button", { name: "撤回", exact: true }).click();
@@ -163,8 +197,25 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
 
     const originalSettings = await (await context.request.get("/api/admin/settings")).json();
     await page.goto("/admin/settings");
+    // Nothing to save yet; the home counts are explained by what they produce, live.
+    await expect(page.getByRole("button", { name: "保存设置", exact: true })).toBeDisabled();
+    await page.getByRole("spinbutton", { name: "最近更新数量", exact: true }).fill("2");
+    await expect(page.locator(".home-sentence")).toContainText("最近更新的 2 篇");
+    await expect(page.locator(".save-bar [data-dirty]")).toHaveText("有未保存的修改");
+    await page.getByRole("button", { name: "撤销修改", exact: true }).click();
+    await expect(page.getByRole("button", { name: "保存设置", exact: true })).toBeDisabled();
+    // The preview drawer shows where a focused field appears: the description lives in search results.
+    await page.getByRole("button", { name: "前台预览", exact: true }).click();
+    await page.getByRole("textbox", { name: "站点描述", exact: true }).focus();
+    const preview = page.getByRole("complementary", { name: "前台预览" });
+    await expect(preview.getByRole("button", { name: "搜索结果", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(preview.locator(".serp-text[data-highlight]").first()).toBeVisible();
+    // Focusing the site name switches the preview to the home page and marks where the name shows.
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");
+    await expect(preview.getByRole("button", { name: "首页", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(preview.locator(".mini-home-brand[data-highlight]")).toHaveText("Limpid.Ink 测试");
     await page.getByRole("textbox", { name: "关于 Markdown", exact: true }).fill("关于的真实保存内容\n\n**不是示例替代存储**");
+    await expect(preview.locator(".settings-about-preview strong")).toHaveText("不是示例替代存储");
     await page.getByRole("button", { name: "保存设置", exact: true }).click();
     await expect(page.locator(".management-save-status")).toContainText("已保存");
     const updatedSettings = await (await context.request.get("/api/admin/settings")).json();
@@ -197,6 +248,9 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await passwordSection.getByLabel("当前密码", { exact: true }).fill(ownerPassword);
     await passwordSection.getByLabel("新密码", { exact: true }).fill(temporaryPassword);
     await passwordSection.getByLabel("再次输入新密码", { exact: true }).fill(`${temporaryPassword}-typo`);
+    // The rules tick as they are met.
+    await expect(passwordSection.locator(".checklist li").first()).toHaveAttribute("data-ok", "true");
+    await expect(passwordSection.locator(".checklist li").nth(1)).not.toHaveAttribute("data-ok");
     await passwordSection.getByRole("button", { name: "修改密码", exact: true }).click();
     await expect(passwordSection.locator(".form-error")).toHaveText("两次输入的新密码不一致。");
     await passwordSection.getByLabel("再次输入新密码", { exact: true }).fill(temporaryPassword);

@@ -207,6 +207,6 @@ test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文",
   expect(unchanged.draft.markdown).toBe(markdown);
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/admin/posts");
-  await expect(page.locator(".admin-post-list")).toContainText("把注意力留给文字");
+  await expect(page.locator(".post-table")).toContainText("把注意力留给文字");
   await page.screenshot({ path: path.resolve(".test-data", "admin-posts-after.png"), fullPage: true });
 });

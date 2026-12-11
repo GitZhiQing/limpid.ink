@@ -70,35 +70,39 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   await expect(page.getByRole("heading", { name: "备份完成，已核对文件完好", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const row = page.locator(`.backup-table tr[data-backup-id="${created.item.id}"]`);
-  const menu = row.getByRole("button", { name: `备份操作 ${created.item.id}`, exact: true });
-  const menuItem = async (name: string) => { await menu.click(); await page.getByRole("menuitem", { name, exact: true }).click(); };
+  const opener = row.getByRole("button", { name: `备份操作 ${created.item.id}`, exact: true });
+  const backupDrawer = page.locator(".admin-drawer-panel[data-drawer-kind=备份]");
+  // Each backup's actions live in its drawer, in the order of a recovery: check, make a copy, switch.
+  const step = async (name: string) => { if (!(await backupDrawer.count())) await opener.click(); await backupDrawer.getByRole("button", { name, exact: true }).click(); };
   // A new backup is verified as part of creating it, and the list remembers that across reloads.
   await expect(row.locator(".status-badge")).toHaveText("已核对");
   await page.reload(); await expect(row.locator(".status-badge")).toHaveText("已核对");
-  // The row menu opens from the keyboard and closes with Escape, returning focus to its button.
-  await menu.focus(); await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "核对是否完好", exact: true })).toBeFocused();
-  await page.keyboard.press("Escape"); await expect(page.getByRole("menu")).toHaveCount(0); await expect(menu).toBeFocused();
+  // The drawer opens from the keyboard and closes with Escape, returning focus to the row's button.
+  await opener.focus(); await page.keyboard.press("Enter");
+  await expect(backupDrawer).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`\\?item=backup%3A${created.item.id}$`));
+  await expect(backupDrawer).toContainText("现在的站点不会有任何变化");
+  await page.keyboard.press("Escape"); await expect(backupDrawer).toHaveCount(0); await expect(opener).toBeFocused();
   const checking = page.waitForResponse(response => response.url().endsWith("/api/admin/backups") && response.request().method() === "POST");
-  await menuItem("核对是否完好");
+  await step("核对是否完好");
   expect((await checking).status()).toBe(200); await expect(page.getByRole("heading", { name: "这份备份完好", exact: true })).toBeVisible();
   // Damage only this newly-created test backup, never the original media or development data.
   const thumbnail = path.join(created.root, "data", "uploads", media.id, "thumb.webp"), parked = path.join(path.dirname(process.env.E2E_DATABASE_PATH!), `parked-backup-thumb-${randomUUID()}.webp`);
   renameSync(thumbnail, parked);
   try {
-    await menuItem("核对是否完好");
+    await step("核对是否完好");
     await expect(page.locator(".maintenance-workspace .management-error[role=alert]")).toContainText("校验未通过");
     await expect(page.getByRole("heading", { name: "这份备份完好", exact: true })).toHaveCount(0);
     await expect(row.locator(".status-badge")).toHaveText("核对未通过");
-    await menuItem("生成恢复副本…");
+    await step("生成恢复副本…");
     await expect(page.getByRole("dialog", { name: "生成恢复副本" })).toContainText("不会");
-    await page.getByRole("button", { name: "生成恢复副本", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "生成恢复副本", exact: true }).click();
     await expect(page.locator(".maintenance-workspace .management-error[role=alert]")).toContainText("校验未通过");
   } finally { renameSync(parked, thumbnail); }
   post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft: { ...draft, markdown: "备份之后继续写作" } } })).json();
-  await menuItem("生成恢复副本…");
+  await step("生成恢复副本…");
   const restoring = page.waitForResponse(response => response.url().endsWith("/api/admin/backups") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "生成恢复副本", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "生成恢复副本", exact: true }).click();
   const restoredResponse = await restoring; expect(restoredResponse.status()).toBe(200); const restored = await restoredResponse.json();
   await expect(page.getByRole("heading", { name: "恢复副本已生成，现在的站点没有变化", exact: true })).toBeVisible();
   await expect(page.locator(".maintenance-next-steps")).toContainText(`restore:preview -- --id ${restored.id}`);
@@ -109,8 +113,12 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   expect(readFileSync(path.join(path.dirname(restored.databasePath), "uploads", media.id, "original.png")).equals(image)).toBe(true);
   expect((await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown).toBe("备份之后继续写作");
   expect((await context.request.get("/api/admin/session")).status()).toBe(200);
-  // Retention is stated in the side card directly; nothing is ever deleted from this page.
-  await expect(page.locator(".maintenance-aside")).toContainText("建议保留范围内");
+  // Retention is stated in the "关于备份" drawer; nothing is ever deleted from this page. On this narrow
+  // window the backup's drawer fills the screen, so close it first.
+  await page.keyboard.press("Escape"); await expect(page.locator(".admin-drawer-panel")).toHaveCount(0);
+  await page.getByRole("button", { name: "关于备份", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "关于备份" })).toContainText("建议保留范围内");
+  await page.keyboard.press("Escape");
   // The activity log names what each entry is about and leaves sign-ins out unless asked.
   await page.getByRole("tab", { name: /^操作记录/ }).click();
   await expect(page.locator(".audit-table")).toContainText("生成恢复副本");

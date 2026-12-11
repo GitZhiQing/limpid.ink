@@ -51,21 +51,27 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
   await expect(page.locator(".media-repair-tools")).toContainText("缺失或大小不匹配");
   await page.getByRole("button", { name: "重建派生图", exact: true }).click(); await expect(page.locator(".media-repair-tools [role=status]")).toContainText("已修复");
   expect(readFileSync(parked).length).toBeGreaterThan(0); expect(createHash("sha256").update(await (await context.request.get(`/media/${media.id}`)).body()).digest("hex")).toBe(createHash("sha256").update(image).digest("hex"));
-  await page.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.locator(".admin-drawer-panel").getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(page.locator(".admin-drawer-panel")).toHaveCount(0);
   let post = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const draft = { title: `打包文章-${suffix}`, slug: `package-${suffix}`, markdown: `公开配图\n\n![历史图注](/media/${media.id} "独立图注")`, categoryId: null, tagIds: [], pinned: false, publishedAt: null };
   post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft } })).json();
   post = await (await context.request.post(`/api/admin/posts/${post.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: post.version, revisionId: post.draft.id } })).json();
-  // "导入与导出" sits beside "新建文章" and opens a card above the list, not below it.
+  // "导入与导出" sits beside "新建文章" and opens a drawer beside the list; the list stays where it is.
   await page.goto("/admin/posts"); const transferToggle = page.getByRole("button", { name: "导入与导出", exact: true });
-  await expect(transferToggle).toHaveAttribute("aria-expanded", "false"); await expect(page.locator(".content-transfer")).toBeHidden();
+  await expect(transferToggle).toHaveAttribute("aria-expanded", "false"); await expect(page.locator(".content-transfer")).toHaveCount(0);
+  const listTop = (await page.locator(".post-table").boundingBox())!.y;
   await transferToggle.click(); await expect(page.locator(".content-transfer")).toBeVisible();
-  expect((await page.locator(".content-transfer").boundingBox())!.y).toBeLessThan((await page.locator(".admin-list-filters").boundingBox())!.y);
+  await expect(transferToggle).toHaveAttribute("aria-expanded", "true");
+  expect((await page.locator(".post-table").boundingBox())!.y).toBe(listTop);
   await page.locator(".content-transfer details").first().locator("summary").click(); await page.locator(".content-transfer").getByLabel(draft.title, { exact: true }).check();
   const download = page.waitForEvent("download"); await page.getByRole("button", { name: "导出公开文章＋配图", exact: true }).click(); const archive = await download; const bytes = readFileSync((await archive.path())!);
   await page.getByLabel("导入 Markdown 与配图或 tar.gz 文件", { exact: true }).setInputFiles({ name: "roundtrip.tar.gz", mimeType: "application/gzip", buffer: bytes });
   await page.getByRole("button", { name: "检查导入内容", exact: true }).click(); await expect(page.locator(".import-plan")).toContainText("1 篇文章、1 张配图"); await expect(page.locator(".import-plan")).toContainText("同名已避让");
   await page.getByRole("button", { name: "确认仅导入为草稿", exact: true }).click(); await expect(page.locator(".content-transfer [role=status]")).toContainText("已导入 1 篇新草稿");
+  // Closing keeps the import result; reopening shows it again.
+  await page.keyboard.press("Escape"); await expect(page.locator(".content-transfer")).toHaveCount(0); await expect(transferToggle).toBeFocused();
+  await transferToggle.click(); await expect(page.locator(".content-transfer [role=status]")).toContainText("已导入 1 篇新草稿");
   const articles = (await (await context.request.get("/api/admin/posts")).json()).items; const imported = articles.find((item: { title: string; id: string }) => item.title === draft.title && item.id !== post.id); expect(imported.status).toBe("draft");
   await page.goto(`/posts/${draft.slug}`); await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${origin}/posts/${draft.slug}`); expect((await (await context.request.get("/rss.xml")).text())).toContain("公开配图"); expect((await (await context.request.get("/sitemap.xml")).text())).toContain(`/posts/${draft.slug}`);
   let note = await (await context.request.post("/api/admin/moments", { headers: { Origin: origin }, data: { id: randomUUID(), text: "永久地址公开小记", images: [{ mediaId: media.id, alt: "公开描述", caption: "公开图注", source: "" }] } })).json();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -8,6 +8,8 @@ import { apiRequest } from "@/lib/api-client";
 import { bytesLabel } from "@/lib/media";
 import { MaintenanceAudit, MaintenanceChecks, MaintenanceSessions } from "./maintenance-records";
 import { Pager } from "./pager";
+import { Card, PageHeading } from "./admin-page";
+import { Drawer, DrawerButton, DrawerHead, DrawerProvider, DrawerSection, useDrawer, useDrawerRow } from "./admin-drawer";
 import type { BackupList, BackupSummary, IntegrityReport, RecoveryResult, RetentionPlan, VerificationResult } from "@/lib/backup";
 import type { MaintenanceOverview, SessionList } from "@/lib/maintenance";
 
@@ -29,45 +31,20 @@ export type Tab = typeof tabs[number][0];
 type Pending = { action: "create" } | { action: "restore"; item: BackupSummary };
 type Created = { item: BackupSummary; verified: true; auditRecorded: boolean; root: string; verification: VerificationResult };
 type Result = { title: string; report?: IntegrityReport; recovery?: RecoveryResult; root?: string; warning?: string };
+const ABOUT = "about-backups";
 
 export function IntegrityDetails({ report }: { report: IntegrityReport }) {
   return <><p>数据库结构、文章与图片的对应关系、公开内容都正常；{report.originals} 张原图和 {report.mediaFiles} 个图片文件都已逐一核对。</p><p className="muted">公开文章 {report.inventory.publicPosts} 篇 · 公开小记 {report.inventory.publicMoments} 条 · 公开图片 {report.inventory.publicMedia.length} 张</p>{report.warnings.map(text => <p key={text} className="muted">{text}</p>)}</>;
 }
 
-/** One menu per backup row: the actions are there when needed and out of the way otherwise. */
-function RowMenu({ item, disabled, verify, restore, copied }: { item: BackupSummary; disabled: boolean; verify: () => void; restore: (trigger: HTMLButtonElement) => void; copied: () => void }) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => { if (!menu.current?.contains(event.target as Node) && event.target !== button.current) setOpen(false); };
-    document.addEventListener("pointerdown", close);
-    menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
-  function keys(event: React.KeyboardEvent) {
-    const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.key === "Escape") { event.preventDefault(); setOpen(false); button.current?.focus(); }
-    else if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length]?.focus(); }
-    else if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length]?.focus(); }
-    else if (event.key === "Tab") setOpen(false);
-  }
-  const usable = item.status === "complete";
-  const choose = (action: () => void) => { setOpen(false); action(); };
-  return <div className="row-menu" onKeyDown={keys}>
-    <button ref={button} className="btn-row row-menu-button" aria-haspopup="menu" aria-expanded={open} aria-label={`备份操作 ${item.id}`} disabled={disabled} onClick={() => setOpen(value => !value)}><span aria-hidden="true">⋯</span></button>
-    {open && <div ref={menu} className="row-menu-list" role="menu" aria-label="备份操作">
-      <button role="menuitem" disabled={!usable} onClick={() => choose(verify)}>核对是否完好</button>
-      <button role="menuitem" disabled={!usable} onClick={() => choose(() => restore(button.current!))}>生成恢复副本…</button>
-      <button role="menuitem" onClick={() => choose(copied)}>复制备份编号</button>
-    </div>}
-  </div>;
+type Props = { initial: BackupList; retention: RetentionPlan; overview: MaintenanceOverview; initialItem: string | null };
+export function MaintenanceWorkspace(props: Props) {
+  return <DrawerProvider initial={props.initialItem}><Maintenance {...props} /></DrawerProvider>;
 }
 
-export function MaintenanceWorkspace({ initial, retention: initialRetention, overview: initialOverview }: { initial: BackupList; retention: RetentionPlan; overview: MaintenanceOverview }) {
+function Maintenance({ initial, retention: initialRetention, overview: initialOverview }: Props) {
   const client = useQueryClient();
+  const drawer = useDrawer();
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const requested = params.get("tab");
   const [tab, setTab] = useState<Tab>(tabs.some(([value]) => value === requested) ? requested as Tab : "backups");
@@ -88,10 +65,14 @@ export function MaintenanceWorkspace({ initial, retention: initialRetention, ove
   const latest = (page === 1 ? query.data?.items : initial.items)?.find(item => item.status === "complete");
   const status = overview.data;
   const checks = status.checks;
+  const row = useDrawerRow();
+  const items = query.data?.items ?? [];
+  const openBackup = drawer.open?.startsWith("backup:") ? items.find(item => `backup:${item.id}` === drawer.open) ?? null : null;
+  const local = initial.mode === "development" ? "--local " : "";
 
   function choose(next: Tab, focus = false) {
     setTab(next); setResult(null); setError(""); setNotice("");
-    const search = new URLSearchParams(params.toString());
+    const search = new URLSearchParams(window.location.search);
     if (next === "backups") search.delete("tab"); else search.set("tab", next);
     router.replace(`${pathname}${search.size ? `?${search}` : ""}`, { scroll: false });
     if (focus) tabRefs.current[next]?.focus();
@@ -126,27 +107,15 @@ export function MaintenanceWorkspace({ initial, retention: initialRetention, ove
       setError(message); setPending(null);
     } finally { refresh(); }
   }
+  function badge(item: BackupSummary) {
+    const check = checks[item.id], problem = failed[item.id];
+    return item.status !== "complete" ? <span className="status-badge" data-status="withdrawn">不能使用</span>
+      : problem ? <span className="status-badge" data-status="failed" title={problem}>核对未通过</span>
+      : check ? <span className="status-badge" data-status="published" title={`核对于 ${day(check.at)}`}>已核对</span>
+      : <span className="status-badge" data-status="draft">未核对</span>;
+  }
 
-  const otherSessions = status.otherSessions;
-  const facts = [
-    latest?.createdAt ? <span key="b">最近备份 {relative(latest.createdAt)}</span> : <span key="b" className="warn">还没有备份</span>,
-    status.lastCheck ? <span key="c" className={status.lastCheck.ok ? undefined : "warn"}>{status.lastCheck.ok ? `数据检查正常（${relative(status.lastCheck.at)}）` : "上次数据检查发现问题"}</span> : <span key="c" className="warn">数据还没检查过</span>,
-    otherSessions ? <span key="s" className="warn">另有 {otherSessions} 个设备登录中</span> : <span key="s">只有当前设备登录</span>
-  ];
-  // Only the backup count helps; the devices tab is flagged instead, matching the heading's wording.
-  const counts: Partial<Record<Tab, number>> = { backups: total };
-
-  return <section className="management-workspace maintenance-workspace">
-    <div className="admin-page-heading"><div><h1>维护</h1><p className="admin-page-description maintenance-status">{facts.reduce<React.ReactNode[]>((list, item, index) => index ? [...list, <span key={`d${index}`} aria-hidden="true"> · </span>, item] : [item], [])}</p></div>
-      <button className="btn btn-primary" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "create" }); }}>立即备份</button></div>
-
-    <div className="maintenance-tabs" role="tablist" aria-label="维护内容" onKeyDown={tabKeys}>
-      {tabs.map(([value, label]) => <button key={value} ref={node => { tabRefs.current[value] = node; }} id={`maintenance-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls={`maintenance-panel-${value}`} tabIndex={tab === value ? 0 : -1} onClick={() => choose(value)}>
-        {label}{counts[value] !== undefined && <span className="maintenance-tab-count">{counts[value]}</span>}
-        {((value === "checks" && (!status.lastCheck || !status.lastCheck.ok)) || (value === "sessions" && otherSessions > 0)) && <span className="maintenance-tab-flag" aria-label="需要留意" />}
-      </button>)}
-    </div>
-
+  const feedback = <>
     {(error || query.error) && <div className="management-error" role="alert"><p>{error || query.error?.message}</p><span>现在的数据、媒体和配置没有被覆盖或删除。</span></div>}
     {notice && <p className="admin-notice" role="status">{notice}</p>}
     {result && <section className="maintenance-result" aria-label={result.title}>
@@ -157,51 +126,86 @@ export function MaintenanceWorkspace({ initial, retention: initialRetention, ove
       {result.recovery && <>
         <p>副本放在一个新的独立目录里。复制过去的 {result.recovery.sessionsRevoked} 个登录都已失效，预览副本时需要重新登录。现在的数据库、图片和配置都没有改动。</p>
         <ol className="maintenance-next-steps">
-          <li>在服务器上预览副本（只能从本机访问）：<code className="mono">npm run restore:preview -- {initial.mode === "development" ? "--local " : ""}--id {result.recovery.id}</code></li>
-          <li>确认没问题后，查看切换步骤：<code className="mono">npm run restore:plan -- {initial.mode === "development" ? "--local " : ""}--id {result.recovery.id}</code></li>
+          <li>在服务器上预览副本（只能从本机访问）：<code className="mono">npm run restore:preview -- {local}--id {result.recovery.id}</code></li>
+          <li>确认没问题后，查看切换步骤：<code className="mono">npm run restore:plan -- {local}--id {result.recovery.id}</code></li>
         </ol>
         <details className="disclosure"><summary>副本位置</summary><p className="mono maintenance-path">{result.recovery.databasePath}</p></details>
       </>}
     </section>}
+  </>;
+  const otherSessions = status.otherSessions;
+  const checkOk = !!status.lastCheck?.ok;
+  const summary = [latest?.createdAt ? `最近备份 ${relative(latest.createdAt)}` : "还没有备份", status.lastCheck ? (status.lastCheck.ok ? `数据检查正常（${relative(status.lastCheck.at)}）` : "上次数据检查发现问题") : "数据还没检查过", otherSessions ? `另有 ${otherSessions} 个设备登录中` : "只有当前设备登录"];
 
-    {tab === "backups" && <div id="maintenance-panel-backups" role="tabpanel" aria-labelledby="maintenance-tab-backups" className="maintenance-panel maintenance-backups">
-      <section className="admin-card maintenance-table-card" aria-label="备份列表">
-        {!!query.data?.items.length && <table className="maintenance-table backup-table">
-          <thead><tr><th scope="col">时间</th><th scope="col">内容</th><th scope="col">大小</th><th scope="col">状态</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
-          <tbody>{query.data?.items.map(item => {
-            const check = checks[item.id], problem = failed[item.id];
-            return <tr key={item.id} data-backup-id={item.id}>
-              <td><strong>{item.createdAt ? day(item.createdAt) : "未完成的备份"}</strong>{item.createdAt && <span className="muted">{relative(item.createdAt)}</span>}</td>
-              <td>{item.status === "complete" ? <>{`${item.articles} 篇文章 · ${item.revisions} 个版本 · ${item.media} 张图片`}<span className="backup-size-inline"> · {bytesLabel(item.bytes)}</span></> : <span className="muted">{item.warnings.join(" ")}</span>}</td>
-              <td className="mono">{item.status === "complete" ? bytesLabel(item.bytes) : "—"}</td>
-              <td>{item.status !== "complete" ? <span className="status-badge" data-status="withdrawn">不能使用</span>
-                : problem ? <span className="status-badge" data-status="failed" title={problem}>核对未通过</span>
-                : check ? <span className="status-badge" data-status="published" title={`核对于 ${day(check.at)}`}>已核对</span>
-                : <span className="status-badge" data-status="draft">未核对</span>}</td>
-              <td className="maintenance-row-actions"><RowMenu item={item} disabled={busy} verify={() => void run({ action: "verify", id: item.id })} restore={trigger => { returnFocus.current = trigger; setPending({ action: "restore", item }); }} copied={() => { void navigator.clipboard?.writeText(item.id).then(() => setNotice(`已复制备份编号 ${item.id}`), () => setNotice(item.id)); }} /></td>
-            </tr>;
-          })}</tbody>
+  return <section className="management-workspace maintenance-workspace">
+    <PageHeading title="维护" summary={<span className="maintenance-status">{summary.join(" · ")}</span>}>
+      <button className="btn btn-secondary" aria-expanded={drawer.open === ABOUT} onClick={event => drawer.open === ABOUT ? drawer.close() : drawer.show(ABOUT, event.currentTarget)}>关于备份</button>
+      <button className="btn btn-primary" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "create" }); }}>立即备份</button>
+    </PageHeading>
+
+    {/* Status card: each part either fine (a tick) or worth a look, with the way to act on it. */}
+    <section className="admin-card health-card" aria-label="站点状态">
+      <div data-state={latest ? "ok" : "attention"}><span className="health-icon" aria-hidden="true">{latest ? "✓" : "!"}</span><div><b>{latest?.createdAt ? "备份" : "还没有备份"}</b><p>{latest?.createdAt ? `最近一次 ${relative(latest.createdAt)} · 共 ${total} 份` : "点“立即备份”创建第一份"}</p></div></div>
+      <div data-state={checkOk ? "ok" : "attention"}><span className="health-icon" aria-hidden="true">{checkOk ? "✓" : "!"}</span><div><b>{status.lastCheck ? (status.lastCheck.ok ? "数据检查正常" : "上次检查发现问题") : "数据还没检查过"}</b><p>{status.lastCheck ? (status.lastCheck.ok ? relative(status.lastCheck.at) : "到“数据检查”查看是哪一项") : "核对数据库和每一张图片，只读不改"}</p></div>{!checkOk && <button className="btn btn-secondary btn-sm" onClick={() => choose("checks")}>{status.lastCheck ? "查看" : "检查"}</button>}</div>
+      <div data-state={otherSessions ? "attention" : "ok"}><span className="health-icon" aria-hidden="true">{otherSessions ? "!" : "✓"}</span><div><b>{otherSessions ? `另有 ${otherSessions} 个设备登录中` : "只有当前设备登录"}</b><p>{otherSessions ? "不认识的设备请让它退出" : "没有其他设备保持登录"}</p></div>{otherSessions > 0 && <button className="btn btn-secondary btn-sm" onClick={() => choose("sessions")}>查看</button>}</div>
+    </section>
+
+    <div className="maintenance-tabs" role="tablist" aria-label="维护内容" onKeyDown={tabKeys}>
+      {tabs.map(([value, label]) => <button key={value} ref={node => { tabRefs.current[value] = node; }} id={`maintenance-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls={`maintenance-panel-${value}`} tabIndex={tab === value ? 0 : -1} onClick={() => choose(value)}>
+        {label}{value === "backups" && <span className="maintenance-tab-count">{total}</span>}
+        {((value === "checks" && !checkOk) || (value === "sessions" && otherSessions > 0)) && <span className="maintenance-tab-flag" aria-label="需要留意" />}
+      </button>)}
+    </div>
+
+    {/* Feedback appears where the action was taken: in the backup's drawer while it is open (on a phone
+        the drawer covers the page), otherwise here under the tabs. */}
+    {!openBackup && feedback}
+
+    {tab === "backups" && <div id="maintenance-panel-backups" role="tabpanel" aria-labelledby="maintenance-tab-backups" className="maintenance-panel">
+      <Card className="table-card" label="备份列表">
+        {!!items.length && <table className="data-table backup-table">
+          <thead><tr><th scope="col">时间</th><th scope="col">内容</th><th scope="col" className="cell-number">大小</th><th scope="col">核对</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
+          <tbody>{items.map(item => <tr key={item.id} data-backup-id={item.id} {...row(`backup:${item.id}`)}>
+            <td className="cell-nowrap"><strong className="backup-when">{item.createdAt ? day(item.createdAt) : "未完成的备份"}</strong>{item.createdAt && <span className="backup-ago">{relative(item.createdAt)}</span>}</td>
+            <td className="cell-fill">{item.status === "complete" ? `${item.articles} 篇文章 · ${item.revisions} 个版本 · ${item.media} 张图片` : <span className="muted">{item.warnings.join(" ")}</span>}</td>
+            <td className="cell-number">{item.status === "complete" ? bytesLabel(item.bytes) : "—"}</td>
+            <td className="cell-nowrap">{badge(item)}</td>
+            <td className="cell-actions"><DrawerButton drawerKey={`backup:${item.id}`} label={`备份操作 ${item.id}`}>恢复…<span aria-hidden="true"> ›</span></DrawerButton></td>
+          </tr>)}</tbody>
         </table>}
-        {!query.isFetching && !query.data?.items.length && <p className="empty-state">还没有备份。点“立即备份”创建第一份。</p>}
-        {query.data && <Pager page={query.data.page} pages={query.data.pages} go={setPage} disabled={busy} label="备份分页" />}
+        {!query.isFetching && !items.length && <p className="data-table-empty">还没有备份。点“立即备份”创建第一份。</p>}
+        {query.data && query.data.pages > 1 && <div className="card-footer"><span>共 {total} 份</span><Pager page={query.data.page} pages={query.data.pages} go={setPage} disabled={busy} label="备份分页" /></div>}
         {busy && <p className="muted maintenance-busy" role="status">正在逐一核对文件，请等它完成…</p>}
-      </section>
-      <aside className="admin-card maintenance-aside" aria-label="关于备份">
-        <h3>备份里有什么</h3>
-        <p>文章（含草稿和全部历史版本）、小记、全部图片原图、站点设置，以及登录账号信息。回收站里的内容也在。</p>
-        <h3>存在哪里</h3>
-        <p className="mono maintenance-path">{query.data?.root ?? initial.root}</p>
-        <p className="maintenance-warning">与网站在同一块磁盘上，磁盘损坏会一起丢失。建议定期复制到别处：</p>
-        <p className="mono maintenance-path">npm run backup:export -- {initial.mode === "development" ? "--local " : ""}--id 备份编号 --to "新目录"</p>
-        <h3>旧备份</h3>
-        <p>{retention.data.candidates.length ? `可以清理 ${retention.data.candidates.length} 份，共 ${bytesLabel(retention.data.reclaimableBytes)}。不会自动删除，清理前会列出文件再确认。` : `${total} 份都在建议保留范围内。`}<span className="muted"> 保留最近 7 份，以及每周、每月各一份代表。</span></p>
-        <h3>怎么恢复</h3>
-        <p>先“生成恢复副本”，在另一个目录里预览；确认没问题后，再在服务器上切换过去。生成副本不会动现在的站点。</p>
-      </aside>
+      </Card>
     </div>}
     {tab === "checks" && <div id="maintenance-panel-checks" role="tabpanel" aria-labelledby="maintenance-tab-checks" className="maintenance-panel"><MaintenanceChecks lastCheck={status.lastCheck} onResult={setResult} onError={setError} /></div>}
     {tab === "sessions" && <div id="maintenance-panel-sessions" role="tabpanel" aria-labelledby="maintenance-tab-sessions" className="maintenance-panel"><MaintenanceSessions /></div>}
     {tab === "audit" && <div id="maintenance-panel-audit" role="tabpanel" aria-labelledby="maintenance-tab-audit" className="maintenance-panel"><MaintenanceAudit /></div>}
+
+    {drawer.open === ABOUT && <Drawer kind="维护" label="关于备份">
+      <DrawerHead title="关于备份" />
+      <DrawerSection title="备份里有什么"><p>文章（含草稿和全部历史版本）、小记、全部图片原图、站点设置，以及登录账号信息。回收站里的内容也在。</p></DrawerSection>
+      <DrawerSection title="存在哪里"><span className="command">{query.data?.root ?? initial.root}</span><p className="warn-text">与网站在同一块磁盘上，磁盘损坏会一起丢失。建议定期复制到别处：</p><span className="command">npm run backup:export -- {local}--id 备份编号 --to &quot;新目录&quot;</span></DrawerSection>
+      <DrawerSection title="旧备份"><p className="maintenance-retention">{retention.data.candidates.length ? `可以清理 ${retention.data.candidates.length} 份，共 ${bytesLabel(retention.data.reclaimableBytes)}。不会自动删除，清理前会列出文件再确认。` : `${total} 份都在建议保留范围内。`}保留最近 7 份，以及每周、每月各一份代表。</p></DrawerSection>
+      <DrawerSection title="怎么恢复"><p>在列表里点一份备份，按抽屉里的三步走：先核对，再生成恢复副本（在另一个目录里预览，不动现在的站点），确认没问题后在服务器上切换。</p></DrawerSection>
+    </Drawer>}
+    {openBackup && <Drawer kind="备份" label={`${openBackup.createdAt ? day(openBackup.createdAt) : "未完成"} 的备份`} steps={items.map(item => `backup:${item.id}`)}>
+      <DrawerHead eyebrow={badge(openBackup)} title={openBackup.createdAt ? `${day(openBackup.createdAt)} 的备份` : "未完成的备份"} sub={openBackup.id} />
+      {(error || notice || result || query.error) && <DrawerSection label="操作结果"><div className="drawer-feedback">{feedback}</div></DrawerSection>}
+      <DrawerSection title="内容">
+        <dl className="facts">
+          <dt>包括</dt><dd>{openBackup.status === "complete" ? `${openBackup.articles} 篇文章 · ${openBackup.revisions} 个版本 · ${openBackup.media} 张图片 · 小记 · 设置 · 账号` : openBackup.warnings.join(" ")}</dd>
+          <dt>大小</dt><dd className="mono">{bytesLabel(openBackup.bytes)}</dd>
+          <dt>位置</dt><dd><span className="command">{query.data?.root ?? initial.root}</span></dd>
+        </dl>
+      </DrawerSection>
+      {openBackup.status === "complete" ? <>
+        <DrawerSection title="① 核对是否完好"><p>逐一校验文件，确认这份备份能用。只读，不改任何东西。</p><button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void run({ action: "verify", id: openBackup.id })}>{busy ? "正在核对…" : "核对是否完好"}</button></DrawerSection>
+        <DrawerSection title="② 生成恢复副本"><p>把这份备份复制到一个新目录供你预览。<b>现在的站点不会有任何变化</b>；副本里的登录全部失效。</p><button className="btn btn-secondary btn-sm" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "restore", item: openBackup }); }}>生成恢复副本…</button></DrawerSection>
+        <DrawerSection title="③ 在服务器上切换"><p>预览确认没问题后，在服务器上查看切换步骤（后台不能直接切换）：</p><span className="command">npm run restore:plan -- {local}--id 恢复副本编号</span></DrawerSection>
+        <DrawerSection title="复制到别处"><p>备份和网站在同一块磁盘上，建议定期导出：</p><span className="command">npm run backup:export -- {local}--id {openBackup.id} --to &quot;新目录&quot;</span><button className="text-button" onClick={() => { void navigator.clipboard?.writeText(openBackup.id).then(() => setNotice(`已复制备份编号 ${openBackup.id}`), () => setNotice(openBackup.id)); }}>复制备份编号</button></DrawerSection>
+      </> : <DrawerSection title="不能使用"><p>这份备份没有完成或已损坏，不能用来恢复。</p></DrawerSection>}
+    </Drawer>}
 
     <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !busy) setPending(null); }}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog" onCloseAutoFocus={event => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }}>
       <Dialog.Title>{pending?.action === "restore" ? "生成恢复副本" : "立即备份"}</Dialog.Title>

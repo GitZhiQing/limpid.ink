@@ -114,6 +114,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   // 5. Moments: paste a screenshot into the text box and drop a photo onto the composer. Both show
   //    progress in the image list, saving waits for them, and they save in the order they were added.
   await page.goto("/admin/moments");
+  await page.getByRole("button", { name: "写小记", exact: true }).click();
   const note = page.getByRole("textbox", { name: "小记文字", exact: true });
   await note.fill(`粘贴图片的小记 ${suffix}`);
   let releaseMoment!: () => void;
@@ -130,7 +131,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   await expect(page.locator(".moment-image-edit:not(.moment-image-pending)")).toHaveCount(2, { timeout: 20000 });
   await page.getByRole("textbox", { name: "第2张描述", exact: true }).fill("拖进来的照片");
   await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-  await expect(page.locator(".moment-compose-meta")).toContainText("已保存");
+  await expect(page.locator(".drawer-footer [role=status]")).toContainText("已保存");
   const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { text: string }) => item.text === `粘贴图片的小记 ${suffix}`);
   expect(moment.images).toHaveLength(2);
   expect(moment.images[1].alt).toBe("拖进来的照片");
@@ -152,10 +153,12 @@ test("一次粘贴超过 9 张时，小记只收前 9 张并说明原因", async
   const files = await Promise.all(Array.from({ length: 10 }, (_, index) => payload(`批量-${index}.png`, "image/png", Buffer.concat([tiny]))));
   await page.goto("/admin/moments");
   await page.route("**/api/admin/media", route => route.request().method() === "POST" ? route.abort("failed") : route.continue());
-  await paste(page.getByRole("textbox", { name: "小记文字", exact: true }), files);
+  // Pasting images on the page itself (not in a field) opens a new moment with them.
+  await paste(page.locator("body"), files);
+  await expect(page.getByRole("complementary", { name: "写一条小记" })).toBeVisible();
   await expect(page.locator(".moment-image-pending")).toHaveCount(9);
   await expect(page.locator(".moment-image-notice")).toContainText("已忽略多出的 1 张");
-  await expect(page.locator(".moment-compose-meta")).toContainText("有图片上传失败", { timeout: 20000 });
+  await expect(page.locator(".drawer-footer [role=status]")).toContainText("有图片上传失败", { timeout: 20000 });
 });
 
 

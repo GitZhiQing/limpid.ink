@@ -132,6 +132,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     expect((await anonymous.request.get(`${origin}/media/${wide.id}`)).status()).toBe(404);
 
     await page.goto("/admin/moments");
+    await page.getByRole("button", { name: "写小记", exact: true }).click();
     await page.getByRole("button", { name: "添加图片", exact: true }).click();
     await page.getByRole("button", { name: `选择 横图-${suffix}.png`, exact: true }).click();
     await page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).click();
@@ -139,7 +140,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await page.getByRole("button", { name: "上移第2张", exact: true }).click();
     await page.getByRole("textbox", { name: "第1张图注", exact: true }).fill("小记独立图注");
     await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".moment-compose-meta")).toContainText("已保存");
+    await expect(page.locator(".drawer-footer [role=status]")).toContainText("已保存");
     const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { images: { mediaId: string }[] }) => item.images[0]?.mediaId === tall.id);
     expect(moment.images.map((item: { mediaId: string }) => item.mediaId)).toEqual([tall.id, wide.id]);
     await page.getByRole("button", { name: "发布小记", exact: true }).click();
@@ -156,12 +157,22 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await page.getByLabel("上传图片", { exact: true }).setInputFiles({ name: `未引用-${suffix}.png`, mimeType: "image/png", buffer: horizontal });
     const unused = await (await unusedUpload).json();
     const unusedCard = page.locator(".media-card").filter({ hasText: `未引用-${suffix}.png` });
-    await unusedCard.getByRole("button", { name: "回收", exact: true }).click();
+    // "未被使用" lists exactly the images that can be recycled; the drawer replaces the details dialog.
+    await page.getByRole("button", { name: /^未被使用/ }).click();
+    await expect(unusedCard).toBeVisible();
+    await expect(page.locator(".media-card").filter({ hasText: `横图-${suffix}.png` })).toHaveCount(0);
+    await unusedCard.getByRole("button", { name: `查看 未引用-${suffix}.png`, exact: true }).click();
+    const mediaDrawer = page.getByRole("complementary", { name: `未引用-${suffix}.png 详情` });
+    await expect(page).toHaveURL(new RegExp(`\\?item=media%3A${unused.id}$`));
+    await expect(mediaDrawer.locator("[aria-label=引用位置]")).toContainText("可以回收");
+    await mediaDrawer.getByRole("button", { name: "回收图片…", exact: true }).click();
     await page.getByRole("button", { name: "确认", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator(".admin-drawer-panel")).toHaveCount(0);
     expect((await context.request.get(`/media/${unused.id}`)).status()).toBe(404);
-    await page.getByRole("button", { name: "回收站", exact: true }).click();
-    await unusedCard.getByRole("button", { name: "恢复", exact: true }).click();
+    await page.getByRole("button", { name: /^回收站/ }).click();
+    await unusedCard.getByRole("button", { name: `查看 未引用-${suffix}.png`, exact: true }).click();
+    await mediaDrawer.getByRole("button", { name: "恢复图片…", exact: true }).click();
     await page.getByRole("button", { name: "确认", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const recovered = await context.request.get(`/media/${unused.id}`);
