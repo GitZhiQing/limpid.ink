@@ -149,6 +149,11 @@ a.brand-name:focus-visible { outline: none; text-decoration: underline dotted va
 .navigation a[aria-current="page"] { color: var(--color-ink); text-decoration-color: color-mix(in srgb, var(--color-link) 50%, transparent); }
 .navigation a[aria-current="page"]:hover { color: var(--color-ink); text-decoration-color: var(--color-link); }
 .navigation a:focus-visible { outline: none; color: var(--color-link); text-decoration-color: currentColor; text-decoration-style: dotted; }
+/* A switch still waiting on the server shows on the clicked link: its label pulses. The delay keeps a
+   prefetched, instant switch from flickering. */
+[data-link-pending] { animation: link-pending 1.2s ease-in-out .15s infinite; }
+@keyframes link-pending { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { [data-link-pending] { animation: none; opacity: .6; } }
 .reader-main { padding: calc(var(--header-height) + 30px) 40px 56px; }
 .page-heading { margin-bottom: 20px; font: 500 var(--fs-xl)/1.7 var(--font-serif); }
 .home-more { margin-top: 24px; font-size: var(--fs-sm); }

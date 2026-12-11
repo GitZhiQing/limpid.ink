@@ -14,7 +14,7 @@ export function generateMetadata(): Metadata {
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   const { values } = readSettings();
   return <div className="sheet"><header className="site-header"><div className="header-inner">
-    <div className="brand"><Link href="/" className="brand-name">{values.title}</Link><span className="brand-description">{values.subtitle}</span></div>
+    <div className="brand"><Link href="/" prefetch className="brand-name">{values.title}</Link><span className="brand-description">{values.subtitle}</span></div>
     <Navigation />
   </div></header><main className="reader-main" id="main-content">{children}</main></div>;
 }

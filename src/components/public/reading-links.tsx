@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { archiveHref, parseArchive } from "@/lib/archive";
+import { LinkLabel, PageLink } from "./links";
 
 const key = "limpid:reading-return";
 function validSource(value: string) {
@@ -14,12 +15,12 @@ function validSource(value: string) {
   }
   return "/archive";
 }
-export function ReadingLink({ slug, children, className }: { slug: string; children: React.ReactNode; className?: string }) {
-  return <Link href={`/posts/${slug}`} className={className} onClick={() => {
+export function ReadingLink({ slug, children, className, eager = false }: { slug: string; children: React.ReactNode; className?: string; eager?: boolean }) {
+  return <PageLink href={`/posts/${slug}`} className={className} eager={eager} onClick={() => {
     if (location.pathname !== "/" && location.pathname !== "/archive") return;
     try { sessionStorage.setItem(key, JSON.stringify({ target: `/posts/${slug}`, href: validSource(location.pathname + location.search), y: window.scrollY })); }
     catch { /* Navigation and SSR reading still work without storage. */ }
-  }}>{children}</Link>;
+  }}><LinkLabel>{children}</LinkLabel></PageLink>;
 }
 export function ReadingReturn() {
   const router = useRouter();
@@ -32,7 +33,8 @@ export function ReadingReturn() {
       }
     } catch { /* Direct links return to archive. */ }
   }, []);
-  return <Link href={source.href} scroll={false} className="reading-return arrow-link" onClick={event => {
+  // The list the reader came from is fetched whole in advance, so going back is instant.
+  return <Link href={source.href} prefetch scroll={false} className="reading-return arrow-link" onClick={event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     try { sessionStorage.setItem("limpid:restore-scroll", JSON.stringify(source)); } catch { /* optional */ }
