@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { alias } from "drizzle-orm/sqlite-core";
 import { documentMediaIds, validateImageSource } from "./image-syntax";
 import { assertMediaReady, setRevisionMedia } from "./media";
-import { draftSchema, draftSignature, draftValues, type ArticleData, type ArticleListItem, type DraftInput, type PublicPost, type RevisionData, type RevisionSummary } from "@/lib/content";
+import { draftSchema, draftSignature, draftValues, type ArticleData, type ArticleListItem, type DraftInput, type HomeCandidate, type PublicPost, type RevisionData, type RevisionSummary } from "@/lib/content";
 import { type ArchiveFilters } from "@/lib/archive";
 import { getDatabase, type DatabaseContext } from "./db";
 import { adminOwner, articles, articleRevisions, auditLog, categories, redirects, revisionTags, tags } from "./db/schema";
@@ -284,6 +284,16 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     const items = publicRows(conditions).orderBy(order, asc(articles.id)).limit(pageSize).offset((page - 1) * pageSize).all().map(toPublic);
     return { items, matched, total, page, pages };
   }
+  /** What the settings page needs to show the home page for any pair of counts: public articles newest
+   *  first (enough to fill the largest counts) with their pin flag. The client applies homePosts' rule. */
+  function homeCandidates(): HomeCandidate[] {
+    const rows = publicRows().orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(40).all();
+    const pinnedRows = publicRows([eq(articles.pinned, true)]).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(10).all();
+    const seen = new Set<string>();
+    return [...pinnedRows, ...rows].filter(({ row }) => !seen.has(row.id) && !!seen.add(row.id))
+      .map(({ row, revision }) => ({ id: row.id, title: revision.title, pinned: row.pinned, updatedAt: row.publicUpdatedAt!.toISOString() }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+  }
   function homePosts(pinnedLimit = 1, recentLimit = 5) {
     const pinned = publicRows([eq(articles.pinned, true)]).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(pinnedLimit).all().map(toPublic);
     const conditions: SQL[] = pinned.length ? [sql`${articles.slug} NOT IN (${sql.join(pinned.map(post => sql`${post.slug}`), sql`, `)})`] : [];
@@ -310,5 +320,5 @@ export function articleService(context: DatabaseContext = getDatabase()) {
   function mergeSave(id: string, baseRevisionId: string, draft: unknown, expectedVersion: number, actor: string) {
     return db.transaction(() => { assertOwner(actor); if (revision(baseRevisionId).articleId !== id) throw missing(); const result = saveDraft(id, draft, expectedVersion, actor); log(actor, "article.merge", id, { fromRevisionId: baseRevisionId, toRevisionId: result.draft.id }); return result; }, { behavior: "immediate" });
   }
-  return { getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, publicTaxonomy, compare, mergePreview, mergeSave };
+  return { getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, homeCandidates, publicTaxonomy, compare, mergePreview, mergeSave };
 }

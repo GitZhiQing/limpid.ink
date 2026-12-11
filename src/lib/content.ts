@@ -48,6 +48,16 @@ export type PublicPost = {
   category: TaxonomyItem | null;
   tags: TaxonomyItem[];
 };
+/** A public article as the home page settings preview needs it. */
+export type HomeCandidate = { id: string; title: string; pinned: boolean; updatedAt: string };
+/** The home page rule (articleService().homePosts): the newest pinned articles up to the pinned count,
+ *  then the newest of the rest up to the recent count. `candidates` must be newest first. */
+export function homeSelection(candidates: HomeCandidate[], pinnedCount: number, recentCount: number) {
+  const allPinned = candidates.filter(item => item.pinned);
+  const pinned = allPinned.slice(0, Math.max(0, pinnedCount));
+  const recent = candidates.filter(item => !pinned.includes(item)).slice(0, Math.max(0, recentCount));
+  return { pinned, recent, allPinned };
+}
 export type RevisionSummary = { id: string; number: number; title: string; slug: string; createdAt: string; published: boolean };
 
 export function draftSignature(draft: DraftInput) {

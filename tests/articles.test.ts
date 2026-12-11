@@ -8,7 +8,7 @@ import { initializeAdmin } from "../src/server/admin-account";
 import { articleService } from "../src/server/articles";
 import { createTaxonomy } from "../src/server/taxonomy";
 import { parseArchive } from "../src/lib/archive";
-import { draftValues } from "../src/lib/content";
+import { draftValues, homeSelection } from "../src/lib/content";
 
 let context: DatabaseContext;
 let owner: string;
@@ -90,6 +90,21 @@ describe("真实 SQLite 文章版本与发布", () => {
     expect(row.tags).toEqual([]); expect(row.pinned).toBe(true); expect(row.status).toBe("changed");
     expect(service.listPublicPosts(parseArchive(new URLSearchParams("tag=markdown&tag=typography"))).matched).toBe(1);
     expect(service.publicTaxonomy().tags.some(tag => tag.slug === "markdown")).toBe(true);
+  });
+  it("设置页的首页预览与真实首页取同样的文章", () => {
+    // Three more public articles, one pinned, so the counts have something to cut.
+    for (const [index, pinned] of [false, true, false].entries()) {
+      let post = service.createArticle(owner);
+      post = service.saveDraft(post.id, { ...draftValues(post.draft), title: `首页候选 ${index}`, markdown: "正文", pinned }, post.version, owner);
+      service.publish(post.id, post.draft.id, post.version, owner);
+    }
+    const candidates = service.homeCandidates();
+    for (const [pinned, recent] of [[0, 1], [1, 2], [2, 5], [10, 30]]) {
+      const real = service.homePosts(pinned, recent);
+      const shown = homeSelection(candidates, pinned, recent);
+      expect(shown.pinned.map(item => item.title)).toEqual(real.pinned.map(item => item.title));
+      expect(shown.recent.map(item => item.title)).toEqual(real.recent.map(item => item.title));
+    }
   });
   it("标题改名保持地址；显式改 slug 在发布时登记安全重定向", () => {
     let current = service.createArticle(owner);
