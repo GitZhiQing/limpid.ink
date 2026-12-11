@@ -17,6 +17,9 @@ export function imageFiles(data: DataTransfer | null): File[] {
   const files = data.files.length ? Array.from(data.files) : Array.from(data.items).filter(item => item.kind === "file").map(item => item.getAsFile()).filter((file): file is File => !!file);
   return files.filter(file => file.type.startsWith("image/") || (!file.type && IMAGE_NAME.test(file.name)));
 }
+// Files that came from a paste, wherever they are pasted. The upload says so and the server stores them
+// as WebP (see mediaService().upload); dropped and chosen files keep their format.
+const pasted = new WeakSet<File>();
 /** Images to upload from a paste. When the clipboard also carries text (Word, Excel, web pages), the
  *  text wins: those apps add a rendered picture of the selection that the writer did not mean to paste.
  *  A copied file whose only text is its own name (Finder, some file managers) still counts as an image. */
@@ -24,7 +27,9 @@ export function pastedImages(data: DataTransfer | null): File[] {
   const files = imageFiles(data);
   if (!files.length) return [];
   const text = data?.getData("text/plain").trim() ?? "";
-  return !text || files.some(file => file.name && text.endsWith(file.name)) ? files : [];
+  const images = !text || files.some(file => file.name && text.endsWith(file.name)) ? files : [];
+  for (const file of images) pasted.add(file);
+  return images;
 }
 /** Whether a drag carries files, checked before the drop when file contents are not readable yet. */
 export function draggingFiles(data: DataTransfer | null | undefined) {
@@ -55,6 +60,11 @@ const withExtension = (name: string, extension: string) => `${name.replace(/\.[a
 /** Make a file the server accepts: JPEG, PNG or WebP of at most 10 MiB. Other formats the browser can
  *  read (AVIF, BMP, HEIC in Safari…) and oversized images are re-encoded, preferring WebP. */
 export async function prepareImage(file: File, name = file.name): Promise<File> {
+  const prepared = await prepare(file, name);
+  if (pasted.has(file)) pasted.add(prepared);
+  return prepared;
+}
+async function prepare(file: File, name: string): Promise<File> {
   const type = file.type || EXTENSION_TYPES[extensionOf(file.name)] || "";
   if (type === "image/gif") throw new ApiError(400, `「${name}」是 GIF，暂不支持动图。请转为 JPEG、PNG 或 WebP 后再上传。`);
   if (!file.size) throw new ApiError(400, `「${name}」是空文件。`);
@@ -84,6 +94,7 @@ export function sendImage(file: File, options: { id?: string; signal?: AbortSign
     request.setRequestHeader("Content-Type", file.type || "application/octet-stream");
     request.setRequestHeader("X-Upload-Id", options.id ?? crypto.randomUUID());
     request.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
+    request.setRequestHeader("X-Upload-Source", pasted.has(file) ? "paste" : "file");
     request.upload.onprogress = event => { if (event.lengthComputable) options.onProgress?.(Math.round(event.loaded / event.total * 100), false); };
     request.upload.onload = () => options.onProgress?.(100, true);
     request.onerror = () => reject(new ApiError(0, "上传连接中断，请重试。未确认成功的图片不会插入正文。"));

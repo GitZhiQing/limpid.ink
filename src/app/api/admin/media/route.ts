@@ -36,7 +36,8 @@ export async function POST(request: Request) {
     try {
       while (true) { const part = await reader.read(); if (part.done) break; length += part.value.byteLength; if (length > MAX_UPLOAD_BYTES) { await reader.cancel(); throw new AppError(413, "IMAGE_TOO_LARGE", "单张图片最多10MiB。"); } chunks.push(part.value); }
     } finally { reader.releaseLock(); }
-    const item = await mediaService().upload({ id, name, type: request.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream", bytes: Buffer.concat(chunks) }, actor.user.id);
+    const source = request.headers.get("x-upload-source") === "paste" ? "paste" : "file";
+    const item = await mediaService().upload({ id, name, type: request.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream", bytes: Buffer.concat(chunks), source }, actor.user.id);
     return json(item, 201);
   } catch (error) { return errorResponse(error); }
   finally { if (transferring) activeTransfers--; }

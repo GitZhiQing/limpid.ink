@@ -85,6 +85,67 @@ describe("真实图片上传与文件保存", () => {
   });
 });
 
+describe("粘贴的图片统一存为 WebP", () => {
+  const pixels = async (bytes: Buffer) => (await sharp(bytes).ensureAlpha().raw().toBuffer()).toString("base64");
+  const paste = (name: string, type: string, bytes: Buffer, id: string = randomUUID()) => mediaService(context).upload({ id, name, type, bytes, source: "paste" }, actor);
+  // A screenshot: flat areas, sharp coloured text-like strokes, a transparent corner.
+  async function screenshot() {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700"><rect width="1200" height="700" fill="#f6f8fa"/><rect width="220" height="700" fill="#24292f"/><rect x="0" y="0" width="60" height="60" fill="none"/>${Array.from({ length: 24 }, (_, row) => `<text x="250" y="${40 + row * 26}" font-size="16" font-family="monospace" fill="${["#cf222e", "#0550ae", "#116329", "#8250df"][row % 4]}">const value${row} = renderMarkdown(source, context);</text>`).join("")}</svg>`;
+    return sharp(Buffer.from(svg)).png().toBuffer();
+  }
+  // A photograph: smooth gradients with fine grain, which lossless coding cannot squeeze.
+  async function photograph(width = 900, height = 600) {
+    const raw = Buffer.alloc(width * height * 3); let seed = 42;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 3; seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; const grain = (seed % 23) - 11;
+      raw[i] = 90 + Math.sin(x / 40) * 50 + grain; raw[i + 1] = 120 + Math.cos(y / 35) * 50 + grain; raw[i + 2] = 110 + Math.sin((x + y) / 60) * 40 + grain;
+    }
+    return sharp(raw, { raw: { width, height, channels: 3 } });
+  }
+  it("截图转为无损 WebP：像素逐一相同、体积更小、文件名改为 .webp", async () => {
+    const png = await screenshot();
+    const item = await paste("粘贴图片-20261211-030000.png", "image/png", png);
+    expect(item.mime).toBe("image/webp"); expect(item.originalName).toBe("粘贴图片-20261211-030000.webp");
+    expect(item.width).toBe(1200); expect(item.height).toBe(700); expect(item.bytes).toBeLessThan(png.length);
+    const stored = (await mediaService(context).file(item.id)).data;
+    expect((await sharp(stored).metadata()).format).toBe("webp");
+    expect(await pixels(stored)).toBe(await pixels(png));
+  });
+  it("照片类 PNG 转为高质量有损 WebP，远小于原图", async () => {
+    const png = await (await photograph()).png().toBuffer();
+    const item = await paste("复制的照片.png", "image/png", png);
+    expect(item.mime).toBe("image/webp");
+    expect(item.bytes).toBeLessThan(png.length / 3);
+    const lossless = await sharp(png).webp({ lossless: true }).toBuffer();
+    expect(item.bytes * 2.5).toBeLessThan(lossless.length);
+  });
+  it("粘贴的 JPEG 转为不大于原文件的 WebP，并按拍摄方向摆正", async () => {
+    const jpeg = await (await photograph(600, 400)).withMetadata({ orientation: 6 }).jpeg({ quality: 80 }).toBuffer();
+    const item = await paste("手机照片.jpg", "image/jpeg", jpeg);
+    expect(item.mime).toBe("image/webp"); expect(item.bytes).toBeLessThanOrEqual(jpeg.length);
+    expect(item.width).toBe(400); expect(item.height).toBe(600);
+    const metadata = await sharp((await mediaService(context).file(item.id)).data).metadata();
+    expect(metadata.width).toBe(400); expect(metadata.orientation ?? 1).toBe(1);
+  });
+  it("保留颜色配置；粘贴的 WebP 原样保存；非粘贴上传保持原格式", async () => {
+    const wide = await sharp(await screenshot()).withIccProfile("p3").png().toBuffer();
+    const profiled = await paste("广色域截图.png", "image/png", wide);
+    expect((await sharp((await mediaService(context).file(profiled.id)).data).metadata()).hasProfile).toBe(true);
+    const webp = await sharp(original).webp({ quality: 70 }).toBuffer();
+    const kept = await paste("已是webp.webp", "image/webp", webp);
+    expect(digest((await mediaService(context).file(kept.id)).data)).toBe(digest(webp));
+    const file = await mediaService(context).upload({ id: randomUUID(), name: "选择的文件.png", type: "image/png", bytes: original, source: "file" }, actor);
+    expect(file.mime).toBe("image/png");
+  });
+  it("粘贴上传重试时转码结果一致，被识别为同一张图片", async () => {
+    const png = await screenshot(), id = randomUUID();
+    const first = await paste("重试.png", "image/png", png, id);
+    const count = mediaService(context).list().total;
+    const again = await paste("重试.png", "image/png", png, id);
+    expect(again.id).toBe(first.id); expect(mediaService(context).list().total).toBe(count);
+  });
+});
+
 describe("Markdown图像排版与公开权限", () => {
   it("普通、竖图、截图、宽图与图组使用白名单，保持尺寸比例", async () => {
     const source = [imagesMarkdown([use(first)]), imageDirective(use(second), "portrait"), imageDirective(use(first), "screenshot"), imageDirective(use(first), "wide"), imagesMarkdown([use(first), use(second)], "gallery", 2)].join("\n\n");

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, open, readFile } from "node:fs/promises";
 import path from "node:path";
-import sharp from "sharp";
+import sharp, { type WebpOptions } from "sharp";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { MAX_UPLOAD_BYTES, DEFAULT_MEDIA_QUOTA_BYTES, mediaDescriptionSchema, mediaIdSchema, mediaUsesSchema, type MediaInfo, type MediaUse, type MediaVariant, type MediaReference } from "@/lib/media";
@@ -112,10 +112,46 @@ export function imageRecordMap(context: DatabaseContext, ids: string[]) {
   return new Map(rows.filter(row => row.state === "ready").map(row => [row.id, { width: row.width, height: row.height, variants: variantsOf(row) }]));
 }
 
+const SHARP_INPUT = { limitInputPixels: 40_000_000, failOn: "warning" } as const;
+async function imageMetadata(bytes: Buffer) {
+  const metadata = await sharp(bytes, SHARP_INPUT).metadata();
+  if (metadata.format !== formatOf(bytes).format || !metadata.width || !metadata.height || (metadata.pages ?? 1) > 1 || metadata.width > 16000 || metadata.height > 16000) throw new AppError(400, "INVALID_IMAGE", "图片尺寸或内容不受支持，不接受动画图片。");
+  return metadata;
+}
+
+// Lossless WebP may cost up to this many times the bytes of the high-quality lossy encoding and still be
+// chosen. Screenshots and diagrams stay well under it (lossless is often the smaller of the two, and
+// lossy blurs coloured text); photographs run three to five times and go lossy.
+const LOSSLESS_ALLOWANCE = 2.5;
+/** A pasted image is stored as WebP, keeping as much of the pasted picture as is sensible:
+ *  - PNG (screenshots, copied pictures) becomes lossless WebP, the same pixels in roughly two thirds
+ *    of the bytes, unless it is photographic; then WebP at quality 92, which looks the same.
+ *  - JPEG becomes the highest-quality WebP that is no larger than the JPEG, so nothing grows.
+ *  - WebP stays as it is.
+ *  Orientation is applied to the pixels and the colour profile is kept. Encoding is deterministic, so a
+ *  retried upload produces the same bytes and is recognised. */
+export async function pastedAsWebp(bytes: Buffer) {
+  const { format } = formatOf(bytes);
+  if (format === "webp") return bytes;
+  await imageMetadata(bytes);
+  const encode = (options: WebpOptions) => sharp(bytes, SHARP_INPUT).rotate().keepIccProfile().webp(options).timeout({ seconds: 60 }).toBuffer();
+  if (format === "png") {
+    const lossy = await encode({ quality: 92, smartSubsample: true });
+    // Lossless WebP comes to roughly half to two thirds of the PNG. When even half would be over the
+    // allowance, the picture is photographic and the slow lossless pass is skipped.
+    if (bytes.length / 2 > lossy.length * LOSSLESS_ALLOWANCE) return lossy;
+    const lossless = await encode({ lossless: true });
+    return lossless.length <= lossy.length * LOSSLESS_ALLOWANCE ? lossless : lossy;
+  }
+  for (const quality of [92, 86, 80]) {
+    const output = await encode({ quality, smartSubsample: true });
+    if (output.length <= bytes.length) return output;
+  }
+  return encode({ quality: 75, smartSubsample: true });
+}
+
 async function derivedImages(bytes: Buffer, id: string, directory = id) {
-  const actual = formatOf(bytes);
-  const metadata = await sharp(bytes, { limitInputPixels: 40_000_000, failOn: "warning" }).metadata();
-  if (metadata.format !== actual.format || !metadata.width || !metadata.height || (metadata.pages ?? 1) > 1 || metadata.width > 16000 || metadata.height > 16000) throw new AppError(400, "INVALID_IMAGE", "图片尺寸或内容不受支持，不接受动画图片。");
+  const metadata = await imageMetadata(bytes);
   const rotated = (metadata.orientation ?? 1) >= 5;
   const width = rotated ? metadata.height : metadata.width, height = rotated ? metadata.width : metadata.height;
   const outputs: { variant: MediaVariant; data: Buffer }[] = [];
@@ -133,7 +169,8 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
   const quotaBytes = z.number().int().positive().max(100 * 1024 ** 3).parse(quota);
   function used() { return db.select({ bytes: sql<number>`coalesce(sum(${media.storedBytes}), 0)` }).from(media).get()?.bytes ?? 0; }
   function log(actor: string, action: string, id: string) { db.insert(auditLog).values({ id: randomUUID(), actorId: actor, action, resourceId: id, createdAt: new Date() }).run(); }
-  async function upload(input: { id: string; name: string; type: string; bytes: Buffer }, actor: string) {
+  /** `source: "paste"` stores the image as WebP (see pastedAsWebp); files keep their own format. */
+  async function upload(input: { id: string; name: string; type: string; bytes: Buffer; source?: "paste" | "file" }, actor: string) {
     const id = mediaIdSchema.parse(input.id); owner(context, actor);
     if (storageOperations.snapshots.has(context.filename)) throw new AppError(503, "STORAGE_BUSY", "媒体正在备份，图片尚未上传，请稍后重试。");
     if (!input.name || input.name.length > 200 || /[\/\\\x00-\x1f\x7f]/.test(input.name) || input.name === "." || input.name === "..") throw new AppError(400, "INVALID_FILENAME", "文件名无效，不允许路径或控制字符。");
@@ -149,7 +186,14 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
       }
     }
     if (input.type !== actual.mime && input.type !== "application/octet-stream") throw new AppError(400, "IMAGE_TYPE_MISMATCH", "文件实际格式与声明不一致。");
-    const digest = hash(input.bytes);
+    // From here on a pasted image is its WebP: the hash, name, sizes and stored original all describe it.
+    let bytes = input.bytes, name = input.name, stored = actual;
+    if (input.source === "paste" && actual.format !== "webp") {
+      try { bytes = await pastedAsWebp(input.bytes); }
+      catch (error) { if (error instanceof AppError) throw error; throw new AppError(400, "IMAGE_UPLOAD_FAILED", "无法解码图片，请检查图片是否完整以及尺寸是否过大。"); }
+      stored = formatOf(bytes); name = `${name.replace(/\.[a-z0-9]+$/i, "").slice(0, 195)}.webp`;
+    }
+    const digest = hash(bytes);
     const before = db.select().from(media).where(eq(media.id, id)).get();
     if (before) {
       if (before.hash !== digest || before.createdBy !== actor) throw conflict("上传ID已被另一张图片使用。");
@@ -160,18 +204,18 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
     activeUploads.set(id, context.filename);
     let reserved = false;
     try {
-      const { width, height, outputs } = await derivedImages(input.bytes, id);
-      const total = input.bytes.length + outputs.reduce((sum, file) => sum + file.data.length, 0);
+      const { width, height, outputs } = await derivedImages(bytes, id);
+      const total = bytes.length + outputs.reduce((sum, file) => sum + file.data.length, 0);
       db.transaction(tx => {
         if (used() + total > quotaBytes) throw new AppError(413, "MEDIA_QUOTA_EXCEEDED", "媒体总额度已满（包含原图、派生图和回收站），未保存此图片。");
-        tx.insert(media).values({ id, originalName: input.name, originalPath: `${id}/original.${actual.extension}`, mime: actual.mime, bytes: input.bytes.length, storedBytes: total, width, height, hash: digest, variants: JSON.stringify(outputs.map(file => file.variant)), state: "processing", createdBy: actor, createdAt: new Date() }).run();
+        tx.insert(media).values({ id, originalName: name, originalPath: `${id}/original.${stored.extension}`, mime: stored.mime, bytes: bytes.length, storedBytes: total, width, height, hash: digest, variants: JSON.stringify(outputs.map(file => file.variant)), state: "processing", createdBy: actor, createdAt: new Date() }).run();
       }, { behavior: "immediate" });
       reserved = true;
       const root = uploadsRoot(context);
       await mkdir(root, { recursive: true });
       if (lstatSync(root).isSymbolicLink()) throw new Error("storage");
       await mkdir(path.join(root, id));
-      const files = [{ path: `${id}/original.${actual.extension}`, data: input.bytes }, ...outputs.map(file => ({ path: file.variant.path, data: file.data }))];
+      const files = [{ path: `${id}/original.${stored.extension}`, data: bytes }, ...outputs.map(file => ({ path: file.variant.path, data: file.data }))];
       for (const file of files) {
         const handle = await open(safeMediaPath(context, file.path), "wx", 0o600);
         try { await handle.writeFile(file.data); await handle.sync(); } finally { await handle.close(); }

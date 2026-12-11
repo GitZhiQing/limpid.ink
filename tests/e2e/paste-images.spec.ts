@@ -76,7 +76,9 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   await expect(page.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
   await expect(page.locator(".preview-shell .prose img")).toHaveCount(1);
   const pasted = (await (await context.request.get("/api/admin/media?q=粘贴图片")).json()).items[0];
-  expect(pasted.originalName).toMatch(/^粘贴图片-\d{8}-\d{6}\.png$/);
+  // A pasted image is stored as WebP; dropped files (below) keep their own format.
+  expect(pasted.originalName).toMatch(/^粘贴图片-\d{8}-\d{6}\.webp$/);
+  expect(pasted.mime).toBe("image/webp");
 
   // 2. Text copied from Word or a web page (text plus a rendered picture) pastes as text, not an upload.
   await page.keyboard.press("ControlOrMeta+End");
