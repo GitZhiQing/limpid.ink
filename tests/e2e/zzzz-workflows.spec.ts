@@ -71,7 +71,7 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
   let note = await (await context.request.post("/api/admin/moments", { headers: { Origin: origin }, data: { id: randomUUID(), text: "永久地址公开小记", images: [{ mediaId: media.id, alt: "公开描述", caption: "公开图注", source: "" }] } })).json();
   note = await (await context.request.post(`/api/admin/moments/${note.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: note.version } })).json();
   note = await (await context.request.put(`/api/admin/moments/${note.id}`, { headers: { Origin: origin }, data: { expectedVersion: note.version, text: "永久地址私人草稿", images: [] } })).json();
-  await page.goto(`/moments/${note.id}`); await expect(page.locator(".moment")).toContainText("永久地址公开小记"); await expect(page.locator(".moment")).not.toContainText("私人草稿"); await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${origin}/moments/${note.id}`);
+  await page.goto(`/moments/${note.id}`); await expect(page.locator(".moment")).toContainText("永久地址公开小记"); await expect(page.locator(".article-end .reading-return")).toHaveText("← 返回小记"); await expect(page.locator(".moment")).not.toContainText("私人草稿"); await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${origin}/moments/${note.id}`);
   expect((await (await context.request.get("/rss.xml")).text())).toContain(`/moments/${note.id}`);
   await context.request.post(`/api/admin/moments/${note.id}/unpublish`, { headers: { Origin: origin }, data: { expectedVersion: note.version } }); expect((await context.request.get(`/moments/${note.id}`)).status()).toBe(404);
   // Data check: the tab runs it and the heading and the tab marker update to the result.

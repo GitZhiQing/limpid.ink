@@ -2,13 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type MomentPage, type PublicMoment } from "@/lib/management";
-import { MediaGallery } from "./media-gallery";
+import { type MomentPage } from "@/lib/management";
+import { MomentEntry } from "./moment-entry";
 
-function Moment({ item }: { item: PublicMoment }) {
-  const label = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(item.publishedAt)).replaceAll("/", ".");
-  return <article className="moment" id={`moment-${item.id}`} tabIndex={-1} aria-label={`小记 ${label}`}><time className="mono muted" dateTime={item.publishedAt}>{label}</time>{item.text && <p>{item.text}</p>}<MediaGallery images={item.images ?? []} /></article>;
-}
 export function MomentFeed({ initial }: { initial: MomentPage }) {
   const [items, setItems] = useState(initial.items);
   const [cursor, setCursor] = useState(initial.nextCursor);
@@ -60,7 +56,7 @@ export function MomentFeed({ initial }: { initial: MomentPage }) {
     return () => observer.disconnect();
   }, [hydrated, cursor, hasMore, error]);
   return <section><h1 className="page-heading">小记</h1>
-    <div aria-busy={busy}>{items.map(item => <Moment key={item.id} item={item} />)}</div>
+    <div className="moment-feed" aria-busy={busy}>{items.map(item => <MomentEntry key={item.id} item={item} linked />)}</div>
     {!items.length && <p className="empty-state">暂无小记。</p>}
     <div className="feed-bottom">
       {hydrated && hasMore && <button className="text-button" ref={button} disabled={busy} onClick={() => void load(true)}>{busy ? "正在加载…" : error ? "重试加载" : "加载更早的小记"}</button>}

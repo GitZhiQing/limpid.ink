@@ -141,6 +141,8 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     expect(await reader.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
     const visibleIds = await reader.locator(".moment").evaluateAll(elements => elements.map(element => element.id));
     expect(new Set(visibleIds).size).toBe(14);
+    // Each moment's time opens that moment's own page.
+    await expect(reader.locator(`#${visibleIds[0]} a.moment-time`)).toHaveAttribute("href", `/moments/${visibleIds[0].replace("moment-", "")}`);
     await reader.goto(`${origin}/moments`);
     await reader.locator(".feed-sentinel").scrollIntoViewIfNeeded();
     await expect(reader.locator(".moment")).toHaveCount(12);
