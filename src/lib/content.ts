@@ -31,7 +31,13 @@ export type ArticleData = {
   /** Set while the article is in the recycle bin. */
   deletedAt: string | null;
 };
-export type ArticleListItem = Omit<ArticleData, "draft"> & { title: string; draftSlug: string; savedAt: string; excerpt: string };
+/** One row of the admin article list. Category, tags, pin and length describe the current draft, so a
+ *  wide list and the drawer can show them without loading the article. `characters` counts the draft's
+ *  plain text, whitespace excluded. */
+export type ArticleListItem = Omit<ArticleData, "draft"> & {
+  title: string; draftSlug: string; savedAt: string; excerpt: string;
+  draftNumber: number; category: TaxonomyItem | null; tags: TaxonomyItem[]; pinned: boolean; characters: number;
+};
 export type PublicPost = {
   slug: string;
   title: string;

@@ -79,7 +79,15 @@ describe("真实 SQLite 文章版本与发布", () => {
     expect(service.listPublicPosts(parseArchive(new URLSearchParams("q=%25"))).matched).toBe(1);
     expect(service.listPublicPosts(parseArchive(new URLSearchParams("q=a_b"))).matched).toBe(1);
     expect(service.listPublicPosts(parseArchive(new URLSearchParams("q=中文短词"))).matched).toBe(1);
-    current = service.saveDraft(current.id, { ...draftValues(current.draft), tagIds: [] }, current.version, owner);
+    // The admin list describes the current draft: its category, tags in slug order, and plain-text length.
+    let row = service.listAdminArticles("归档测试").find(item => item.id === current.id)!;
+    expect(row.category?.slug).toBe("design");
+    expect(row.tags.map(tag => tag.slug)).toEqual(["markdown", "typography"]);
+    expect(row.draftNumber).toBe(current.draft.number);
+    expect(row.characters).toBe("正文100%与a_b中文短词。".length);
+    current = service.saveDraft(current.id, { ...draftValues(current.draft), tagIds: [], pinned: true }, current.version, owner);
+    row = service.listAdminArticles("归档测试").find(item => item.id === current.id)!;
+    expect(row.tags).toEqual([]); expect(row.pinned).toBe(true); expect(row.status).toBe("changed");
     expect(service.listPublicPosts(parseArchive(new URLSearchParams("tag=markdown&tag=typography"))).matched).toBe(1);
     expect(service.publicTaxonomy().tags.some(tag => tag.slug === "markdown")).toBe(true);
   });

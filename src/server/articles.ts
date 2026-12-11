@@ -222,11 +222,21 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     if (keyword.trim()) conditions.push(sql`${articleRevisions.title} LIKE ${`%${escapeLike(keyword.trim().slice(0, 100))}%`} ESCAPE '\\'`);
     // Only the head of the draft is read: enough to recognise an untitled draft in the list.
     const head = sql<string>`substr(${articleRevisions.markdown}, 1, 160)`;
-    const rows = db.select({ row: articles, title: articleRevisions.title, hash: articleRevisions.hash, draftSlug: articleRevisions.slug, savedAt: articleRevisions.createdAt, publicHash: published.hash, head }).from(articles).innerJoin(articleRevisions, eq(articles.draftRevisionId, articleRevisions.id)).leftJoin(published, eq(articles.publishedRevisionId, published.id)).where(and(...conditions)).orderBy(desc(articleRevisions.createdAt), asc(articles.id)).all();
-    return rows.map(({ row, title, hash, publicHash, draftSlug, savedAt, head }): ArticleListItem => ({
+    // Length of the draft's plain text without whitespace, counted in SQLite so the text never leaves it.
+    const characters = sql<number>`length(replace(replace(replace(replace(${articleRevisions.searchText}, ' ', ''), char(10), ''), char(13), ''), char(9), ''))`;
+    const rows = db.select({ row: articles, title: articleRevisions.title, hash: articleRevisions.hash, draftSlug: articleRevisions.slug, savedAt: articleRevisions.createdAt, publicHash: published.hash, head, draftId: articleRevisions.id, draftNumber: articleRevisions.number, categoryId: articleRevisions.categoryId, pinned: articleRevisions.pinned, characters }).from(articles).innerJoin(articleRevisions, eq(articles.draftRevisionId, articleRevisions.id)).leftJoin(published, eq(articles.publishedRevisionId, published.id)).where(and(...conditions)).orderBy(desc(articleRevisions.createdAt), asc(articles.id)).all();
+    // Two lookups for the whole page instead of one per row.
+    const categoryNames = new Map(db.select({ id: categories.id, name: categories.name, slug: categories.slug }).from(categories).all().map(item => [item.id, item]));
+    const tagRows = rows.length ? db.select({ revisionId: revisionTags.revisionId, id: tags.id, name: tags.name, slug: tags.slug }).from(revisionTags).innerJoin(tags, eq(revisionTags.tagId, tags.id)).where(inArray(revisionTags.revisionId, rows.map(item => item.draftId))).orderBy(asc(tags.slug)).all() : [];
+    const tagsByRevision = new Map<string, typeof tagRows>();
+    for (const item of tagRows) tagsByRevision.set(item.revisionId, [...(tagsByRevision.get(item.revisionId) ?? []), item]);
+    return rows.map(({ row, title, hash, publicHash, draftSlug, savedAt, head, draftId, draftNumber, categoryId, pinned, characters }): ArticleListItem => ({
       id: row.id, version: row.version, slug: row.slug, title, draftSlug, savedAt: savedAt.toISOString(), excerpt: plainExcerpt(head ?? ""),
       firstPublishedAt: iso(row.firstPublishedAt), publicUpdatedAt: iso(row.publicUpdatedAt), publishedRevisionId: row.publishedRevisionId, deletedAt: iso(row.deletedAt),
-      status: publicHash ? hash === publicHash ? "published" : "changed" : row.firstPublishedAt ? "withdrawn" : "draft"
+      status: publicHash ? hash === publicHash ? "published" : "changed" : row.firstPublishedAt ? "withdrawn" : "draft",
+      draftNumber, pinned, characters: Number(characters) || 0,
+      category: categoryId ? categoryNames.get(categoryId) ?? null : null,
+      tags: (tagsByRevision.get(draftId) ?? []).map(({ id, name, slug }) => ({ id, name, slug }))
     })).filter(item => status === "all" || status === "recycled" || item.status === status);
   }
 
