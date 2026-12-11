@@ -27,3 +27,4 @@ export type PublicMoment = { id: string; text: string; publishedAt: string; imag
 export type MomentPage = { items: PublicMoment[]; nextCursor: string | null; hasMore: boolean };
 export type ManagedTaxonomyItem = { id: string; name: string; slug: string; version: number; references: number; publishedReferences: number };
 export type ManagedTaxonomy = { categories: ManagedTaxonomyItem[]; tags: ManagedTaxonomyItem[] };
+export type TaxonomyUsage = { id: string; title: string; scope: "公开版" | "草稿" | "仅历史版本" | "回收站"; revisions: number; savedAt: string };
