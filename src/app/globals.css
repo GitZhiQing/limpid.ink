@@ -158,12 +158,15 @@ a.brand-name:focus-visible { outline: none; text-decoration: underline dotted va
    grows to hold them; the paper and header keep their own layout, only a few pixels lower. */
 :root:has(.owner-bar) { --page-gap: 36px; }
 .owner-bar { position: fixed; top: 0; left: 50%; z-index: 21; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 16px; width: calc(100% - 48px); max-width: var(--page-width); height: var(--page-gap); padding: 0 40px; font: var(--fs-xs)/1 var(--font-sans); white-space: nowrap; }
-.owner-bar-links { display: flex; align-items: center; gap: 18px; min-width: 0; overflow: hidden; }
-.owner-bar-label { color: var(--color-muted); }
-.owner-bar a, .owner-bar a:visited { display: inline-flex; align-items: center; height: 100%; color: var(--color-muted-strong); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; }
+/* Stretched to the band's height so every link is a full-height target (44px on touch screens). */
+.owner-bar-links { --owner-bar-gap: 18px; display: flex; align-self: stretch; align-items: center; gap: var(--owner-bar-gap); min-width: 0; overflow: hidden; }
+/* "后台" names the row and is not a link: grey, with a short rule after it. The links are ink, so
+   what can be clicked never looks like the label. */
+.owner-bar-label { display: inline-flex; flex: none; align-items: center; gap: var(--owner-bar-gap); color: var(--color-muted); }
+.owner-bar-label::after { content: ""; width: 1px; height: 1em; background: var(--color-placeholder); }
+.owner-bar a, .owner-bar a:visited { display: inline-flex; align-items: center; height: 100%; color: var(--color-ink); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; }
 .owner-bar a:hover { color: var(--color-link); text-decoration-color: currentColor; }
 .owner-bar a:focus-visible { outline: none; color: var(--color-link); text-decoration-color: currentColor; text-decoration-style: dotted; }
-.owner-bar .owner-bar-edit, .owner-bar .owner-bar-edit:visited { color: var(--color-ink); }
 .reader-main { padding: calc(var(--header-height) + 30px) 40px 56px; }
 .page-heading { margin-bottom: 20px; font: 500 var(--fs-xl)/1.7 var(--font-serif); }
 .home-more { margin-top: 24px; font-size: var(--fs-sm); }
@@ -178,7 +181,7 @@ a.brand-name:focus-visible { outline: none; text-decoration: underline dotted va
   .navigation { gap: 18px; }
   .navigation a { min-height: 44px; }
   .owner-bar { width: calc(100% - 24px); gap: 12px; padding: 0 20px; }
-  .owner-bar-links { gap: 14px; }
+  .owner-bar-links { --owner-bar-gap: 14px; }
   .reader-main { padding: calc(var(--header-height) + 24px) 20px 40px; }
   .page-heading { font-size: 21px; }
 }
@@ -190,6 +193,7 @@ a.brand-name:focus-visible { outline: none; text-decoration: underline dotted va
 /* Below ~350px the brand and four links no longer fit side by side; stack them instead of clipping. */
 @media (max-width: 350px) {
   :root { --header-height: 96px; }
+  .owner-bar-links { --owner-bar-gap: 10px; }
   .header-inner { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
   .navigation a { min-height: 40px; }
 }

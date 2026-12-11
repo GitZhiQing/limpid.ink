@@ -82,6 +82,10 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
       const bar = page.getByRole("navigation", { name: "后台导航" });
       await expect(bar).toBeVisible();
       await expect(bar.getByRole("link", { name: "文章", exact: true })).toHaveAttribute("href", "/admin/posts");
+      // "后台" names the row: it is not a link and must not share the links' colour.
+      await expect(bar.getByRole("link", { name: "后台", exact: true })).toHaveCount(0);
+      const colours = await page.evaluate(() => [".owner-bar-label", ".owner-bar a"].map(selector => getComputedStyle(document.querySelector(selector)!).color));
+      expect(colours[0], `${route} ${width}px label vs link colour`).not.toBe(colours[1]);
       const geometry = await page.evaluate(() => ({ bar: document.querySelector(".owner-bar")!.getBoundingClientRect().bottom, header: document.querySelector(".site-header")!.getBoundingClientRect().top, overflow: document.documentElement.scrollWidth - innerWidth }));
       expect(geometry.bar, `${route} ${width}px owner bar above the header`).toBeLessThanOrEqual(geometry.header);
       expect(geometry.overflow, `${route} ${width}px horizontal overflow`).toBeLessThanOrEqual(1);

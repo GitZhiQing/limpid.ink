@@ -23,6 +23,6 @@ export function OwnerBar() {
       <span className="owner-bar-label" aria-hidden="true">后台</span>
       {links.map(([href, label]) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
     </div>
-    {target && <Link href={target.href} prefetch={false} className="owner-bar-edit">{target.label}</Link>}
+    {target && <Link href={target.href} prefetch={false}>{target.label}</Link>}
   </nav>;
 }
