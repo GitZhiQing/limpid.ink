@@ -21,7 +21,8 @@ export type MediaInfo = {
   state: "processing" | "ready" | "failed" | "recycled"; version: number; alt: string; caption: string; source: string; createdAt: string;
   references: number; publishedReferences: number;
 };
-export type MediaList = { items: MediaInfo[]; total: number; page: number; pages: number; usedBytes: number; quotaBytes: number };
+export type MediaView = "all" | "unused" | "recycled";
+export type MediaList = { items: MediaInfo[]; total: number; page: number; pages: number; usedBytes: number; quotaBytes: number; counts: Record<MediaView, number> };
 export type MediaReference = { kind: "article" | "moment" | "about"; id: string; title: string; scope: string; revision?: number };
 export const mediaUrl = (id: string, variant?: string) => `/media/${id}${variant ? `?variant=${encodeURIComponent(variant)}` : ""}`;
 export const bytesLabel = (bytes: number) => bytes >= 1024 * 1024 * 1024 ? `${(bytes / 1024 ** 3).toFixed(1)} GiB` : bytes >= 1024 * 1024 ? `${(bytes / 1024 ** 2).toFixed(1)} MiB` : `${Math.ceil(bytes / 1024)} KiB`;

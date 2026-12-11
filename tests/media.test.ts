@@ -213,7 +213,17 @@ describe("Markdown图像排版与公开权限", () => {
   it("没有引用的图片可回收恢复但原图不删除", async () => {
     let unused = await mediaService(context).upload({ id: randomUUID(), name: "未使用.png", type: "image/png", bytes: original }, actor);
     const source = path.join(uploadsRoot(context), unused.id, "original.png");
+    // The "未被使用" view lists exactly what recycling would accept; the counts cover every view.
+    const views = mediaService(context).list(1, "unused");
+    expect(views.items.map(item => item.id)).toContain(unused.id);
+    expect(views.items.every(item => item.references === 0)).toBe(true);
+    expect(mediaService(context).list(1, "unused").items.some(item => item.id === first.id)).toBe(false);
+    expect(views.counts.all).toBe(mediaService(context).list(1, "all").total);
+    const recycledBefore = views.counts.recycled;
     mediaService(context).recycle(unused.id, unused.version, actor);
+    const after = mediaService(context).list(1, "recycled");
+    expect(after.counts.recycled).toBe(recycledBefore + 1); expect(after.items.map(item => item.id)).toContain(unused.id);
+    expect(mediaService(context).list(1, "unused").items.some(item => item.id === unused.id)).toBe(false);
     expect(existsSync(source)).toBe(true);
     await expect(mediaService(context).file(unused.id)).rejects.toMatchObject({ status: 404 });
     unused = mediaService(context).get(unused.id).item;

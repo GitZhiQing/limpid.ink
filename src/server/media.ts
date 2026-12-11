@@ -3,9 +3,9 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, open, readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp, { type WebpOptions } from "sharp";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { MAX_UPLOAD_BYTES, DEFAULT_MEDIA_QUOTA_BYTES, mediaDescriptionSchema, mediaIdSchema, mediaUsesSchema, type MediaInfo, type MediaUse, type MediaVariant, type MediaReference } from "@/lib/media";
+import { MAX_UPLOAD_BYTES, DEFAULT_MEDIA_QUOTA_BYTES, mediaDescriptionSchema, mediaIdSchema, mediaUsesSchema, type MediaInfo, type MediaView, type MediaUse, type MediaVariant, type MediaReference } from "@/lib/media";
 import { getDatabase, type DatabaseContext } from "./db";
 import { adminOwner, articles, articleRevisions, auditLog, media, mediaRepairs, momentMedia, moments, revisionMedia, settingsMedia } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
@@ -228,13 +228,21 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
       throw new AppError(reserved ? 503 : 400, "IMAGE_UPLOAD_FAILED", reserved ? "文件写入失败，图片未就绪。请检查媒体库中的失败记录，原文件不自动删除。" : "无法解码图片，请检查图片是否完整以及尺寸是否过大。");
     } finally { activeUploads.delete(id); }
   }
-  function list(page = 1, recycled = false, keyword = "") {
+  /** `view` picks the library ("all"), the images nothing refers to yet ("unused"), or the recycle bin.
+   *  `counts` gives the size of each view for the filter labels, regardless of the keyword. */
+  function list(page = 1, view: MediaView | boolean = "all", keyword = "") {
+    const chosen: MediaView = view === true ? "recycled" : view === false ? "all" : view;
     const size = 24;
     const term = `%${keyword.trim().slice(0, 100).replace(/[\\%_]/g, "\\$&")}%`;
-    const filter = and(recycled ? eq(media.state, "recycled") : ne(media.state, "recycled"), sql`${media.originalName} LIKE ${term} ESCAPE '\\'`);
+    // Unused: no article revision, moment or the about page refers to it — the same rule recycling checks.
+    const unreferenced = sql`NOT EXISTS (SELECT 1 FROM revision_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM moment_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM settings_media WHERE media_id = ${media.id})`;
+    const scopes = { all: ne(media.state, "recycled"), unused: and(ne(media.state, "recycled"), unreferenced), recycled: eq(media.state, "recycled") };
+    const filter = and(scopes[chosen], sql`${media.originalName} LIKE ${term} ESCAPE '\\'`);
     const total = db.select({ count: sql<number>`count(*)` }).from(media).where(filter).get()?.count ?? 0;
     const pages = Math.max(1, Math.ceil(total / size)); const current = Math.min(pages, Math.max(1, page));
-    return { items: db.select().from(media).where(filter).orderBy(desc(media.createdAt), asc(media.id)).limit(size).offset((current - 1) * size).all().map(row => mediaInfo(context, row)), total, page: current, pages, usedBytes: used(), quotaBytes };
+    const count = (where: SQL | undefined) => db.select({ count: sql<number>`count(*)` }).from(media).where(where).get()?.count ?? 0;
+    const counts = { all: count(scopes.all), unused: count(scopes.unused), recycled: count(scopes.recycled) };
+    return { items: db.select().from(media).where(filter).orderBy(desc(media.createdAt), asc(media.id)).limit(size).offset((current - 1) * size).all().map(row => mediaInfo(context, row)), total, page: current, pages, usedBytes: used(), quotaBytes, counts };
   }
   function update(id: string, expectedVersion: number, input: unknown, actor: string) {
     const values = mediaDescriptionSchema.strict().parse(input);

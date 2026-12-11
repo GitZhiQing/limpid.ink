@@ -15,7 +15,9 @@ export async function GET(request: Request) {
   return adminRead(request, () => {
     const parameters = new URL(request.url).searchParams;
     const page = parameters.has("page") ? z.coerce.number().int().positive().parse(parameters.get("page")) : 1;
-    return mediaService().list(page, parameters.get("recycled") === "1", parameters.get("q") ?? "");
+    // `view` is all, unused or recycled; the older `recycled=1` still selects the recycle bin.
+    const view = z.enum(["all", "unused", "recycled"]).catch("all").parse(parameters.get("view") ?? (parameters.get("recycled") === "1" ? "recycled" : "all"));
+    return mediaService().list(page, view, parameters.get("q") ?? "");
   });
 }
 export async function POST(request: Request) {
