@@ -125,6 +125,13 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   await expect(page.locator(".audit-table")).toContainText(`《${draft.title}》`);
   await expect(page.locator(".audit-table")).not.toContainText("登录");
   await page.getByLabel("包括登录记录").check(); await expect(page.locator(".audit-table")).toContainText("登录");
+  // "详情" unfolds the full record under its own row, and folds it back.
+  const firstDetails = page.locator(".audit-table").getByRole("button", { name: "详情", exact: true }).first();
+  await firstDetails.click();
+  await expect(page.locator(".audit-details-row")).toHaveCount(1);
+  await expect(page.locator(".audit-details-row")).toContainText("操作代码");
+  await page.locator(".audit-table").getByRole("button", { name: "收起", exact: true }).click();
+  await expect(page.locator(".audit-details-row")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   expect(faults).toEqual([]);
 });

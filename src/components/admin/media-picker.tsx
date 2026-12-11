@@ -71,26 +71,46 @@ export function MediaPicker({ open, onOpenChange, onSelect, gallery = true }: {
 }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState("");
   const [items, setItems] = useState<(MediaInfo & MediaUse)[]>([]);
   const [layout, setLayout] = useState<ImageLayout | "gallery">("normal");
   const [columns, setColumns] = useState<2 | 3>(2);
   const [dropping, setDropping] = useState(false);
-  const query = useQuery({ queryKey: ["media", "picker", page], queryFn: () => apiRequest<MediaList>(`/api/admin/media?page=${page}`), enabled: open });
+  // The same library as the media page, newest first; only ready images can be chosen.
+  const query = useQuery({ queryKey: ["media", "picker", page, keyword], queryFn: () => apiRequest<MediaList>(`/api/admin/media?page=${page}&q=${encodeURIComponent(keyword)}`), enabled: open, placeholderData: previous => previous });
   function choose(item: MediaInfo) {
     setItems(value => value.some(entry => entry.id === item.id) ? value.filter(entry => entry.id !== item.id) : value.length < 9 ? [...value, { ...item, mediaId: item.id }] : value);
   }
   // A new upload is selected straight away (never toggled off if it was already chosen).
-  const uploader = useUploadFiles(item => { setItems(value => value.some(entry => entry.id === item.id) || value.length >= 9 ? value : [...value, { ...item, mediaId: item.id }]); setPage(1); void client.invalidateQueries({ queryKey: ["media"] }); });
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="media-picker-dialog" data-dropping={dropping || undefined} data-drop-hint="松开即可上传并选中" {...dropZone(uploader, setDropping)}><div className="media-dialog-heading"><Dialog.Title>选择图片</Dialog.Title><Dialog.Close asChild><button className="text-button quiet">关闭</button></Dialog.Close></div><Dialog.Description className="sr-only">上传真实图片，选择后设置本次使用的描述和图注。媒体库默认说明不会改写已有文章。</Dialog.Description>
-    <UploadControl uploader={uploader} />
-    {query.error && <p className="error" role="alert">{query.error.message}</p>}
-    {query.isPending && <p className="muted" role="status">读取媒体库…</p>}
-    <div className="media-picker-grid">{query.data?.items.filter(item => item.state === "ready").map(item => <button className="media-picker-item" type="button" key={item.id} aria-label={`选择 ${item.originalName}`} aria-pressed={items.some(entry => entry.id === item.id)} onClick={() => choose(item)}><img src={mediaUrl(item.id, "thumb")} alt={item.alt || item.originalName} width={320} height={320} /><span>{item.originalName}</span><small>{item.width} × {item.height}</small></button>)}</div>
-    {query.data && !query.data.items.length && <p className="empty-state">还没有图片，请先上传。</p>}
-    {query.data && <Pager page={page} pages={query.data.pages} go={setPage} />}
-    {items.length > 0 && <div className="media-selection"><div className="media-layout-options">{gallery && <label className="form-field">排版<select value={items.length > 1 ? "gallery" : layout} onChange={event => setLayout(event.target.value as ImageLayout | "gallery")}><option value="normal">普通单图</option><option value="portrait">竖图居中</option><option value="screenshot">截图</option><option value="wide">宽图</option><option value="gallery" disabled={items.length < 2}>图组</option></select></label>}{items.length > 1 && gallery && <label className="form-field">图组列数<select value={columns} onChange={event => setColumns(Number(event.target.value) as 2 | 3)}><option value={2}>两列</option><option value={3}>三列</option></select></label>}</div>
-      {items.map((item, index) => <div className="selected-media" key={item.id}><img src={mediaUrl(item.id, "thumb")} width={80} height={80} alt="" /><div><span className="selected-media-name">{index + 1}. {item.originalName}</span>{(["alt", "caption", "source"] as const).map((field, fieldIndex) => <label className="form-field" key={field}>{["图片描述", "图注", "来源链接"][fieldIndex]}<input value={item[field]} maxLength={field === "alt" ? 300 : 500} onChange={event => setItems(value => value.map(entry => entry.id === item.id ? { ...entry, [field]: event.target.value } : entry))} /></label>)}</div><button className="text-button quiet" aria-label={`取消 ${item.originalName}`} onClick={() => setItems(value => value.filter(entry => entry.id !== item.id))}>移除</button></div>)}
-    </div>}
-    <div className="media-picker-footer"><span>{items.length ? `已选 ${items.length} 张，按选择顺序插入` : "选择图片后插入正文"}</span><button className="btn btn-primary" disabled={!items.length || !mediaUsesSchema.safeParse(items.map(({ mediaId, alt, caption, source }) => ({ mediaId, alt, caption, source }))).success} onClick={() => { onSelect(items.map(({ mediaId, alt, caption, source }) => ({ mediaId, alt, caption, source })), items.length > 1 ? "gallery" : layout, columns); setItems([]); onOpenChange(false); }}>插入图片</button></div>
+  const uploader = useUploadFiles(item => { setItems(value => value.some(entry => entry.id === item.id) || value.length >= 9 ? value : [...value, { ...item, mediaId: item.id }]); setPage(1); setKeyword(""); void client.invalidateQueries({ queryKey: ["media"] }); });
+  const ready = query.data?.items.filter(item => item.state === "ready") ?? [];
+  const valid = items.length > 0 && mediaUsesSchema.safeParse(items.map(({ mediaId, alt, caption, source }) => ({ mediaId, alt, caption, source }))).success;
+  return <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="media-picker-dialog" data-dropping={dropping || undefined} data-drop-hint="松开即可上传并选中" {...dropZone(uploader, setDropping)}>
+    <div className="media-dialog-heading"><Dialog.Title>选择图片</Dialog.Title><Dialog.Close asChild><button className="drawer-icon" aria-label="关闭" title="关闭（Esc）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button></Dialog.Close></div>
+    <Dialog.Description className="sr-only">上传真实图片，选择后设置本次使用的描述和图注。媒体库默认说明不会改写已有文章。</Dialog.Description>
+    <div className="media-picker-body">
+      <div className="admin-toolbar media-picker-toolbar">
+        <label className="sr-only" htmlFor="picker-search">搜索文件名</label>
+        <input id="picker-search" type="search" placeholder="搜索文件名" value={keyword} onChange={event => { setKeyword(event.target.value); setPage(1); }} />
+        <UploadControl uploader={uploader} className="in-toolbar" />
+      </div>
+      {query.error && <p className="error" role="alert">{query.error.message}</p>}
+      {query.isPending && <p className="muted" role="status">读取媒体库…</p>}
+      <div className="media-library-grid media-picker-grid">{ready.map(item => {
+        const order = items.findIndex(entry => entry.id === item.id);
+        return <button className="media-card media-picker-item" type="button" key={item.id} aria-label={`选择 ${item.originalName}`} aria-pressed={order >= 0} onClick={() => choose(item)}>
+          <span className="media-card-preview"><img src={mediaUrl(item.id, "thumb")} alt={item.alt || item.originalName} width={320} height={320} loading="lazy" />{order >= 0 && <span className="media-pick-order" aria-hidden="true">{order + 1}</span>}</span>
+          <span className="media-card-info"><span className="media-card-name">{item.originalName}</span><span className="media-card-meta">{item.width} × {item.height}</span></span>
+        </button>;
+      })}</div>
+      {query.data && !ready.length && <p className="admin-empty-card">{keyword ? "没有匹配的图片。" : "还没有图片。上传、粘贴或拖入一张开始。"}</p>}
+      {query.data && query.data.pages > 1 && <div className="media-pager"><Pager page={query.data.page} pages={query.data.pages} go={setPage} label="选择图片分页" /></div>}
+      {items.length > 0 && <section className="media-selection" aria-label="已选图片">
+        <div className="media-selection-heading"><h3>已选 {items.length} 张 · 本次使用的说明</h3><span>只用于这一处，不会改写媒体库的默认说明</span></div>
+        {gallery && <div className="media-layout-options"><label className="form-field">排版<select value={items.length > 1 ? "gallery" : layout} onChange={event => setLayout(event.target.value as ImageLayout | "gallery")}><option value="normal">普通单图</option><option value="portrait">竖图居中</option><option value="screenshot">截图</option><option value="wide">宽图</option><option value="gallery" disabled={items.length < 2}>图组</option></select></label>{items.length > 1 && <label className="form-field">图组列数<select value={columns} onChange={event => setColumns(Number(event.target.value) as 2 | 3)}><option value={2}>两列</option><option value={3}>三列</option></select></label>}</div>}
+        {items.map((item, index) => <div className="selected-media" key={item.id}><img src={mediaUrl(item.id, "thumb")} width={80} height={80} alt="" /><div><span className="selected-media-name"><span className="media-pick-order" aria-hidden="true">{index + 1}</span>{item.originalName}</span><div className="selected-media-fields">{(["alt", "caption", "source"] as const).map((field, fieldIndex) => <label className="form-field" key={field}>{["图片描述", "图注", "来源链接"][fieldIndex]}<input value={item[field]} maxLength={field === "alt" ? 300 : 500} placeholder={["给看不到图片的读者", "显示在图片下方，可留空", "https://"][fieldIndex]} onChange={event => setItems(value => value.map(entry => entry.id === item.id ? { ...entry, [field]: event.target.value } : entry))} /></label>)}</div></div><button className="text-button quiet" aria-label={`取消 ${item.originalName}`} onClick={() => setItems(value => value.filter(entry => entry.id !== item.id))}>移除</button></div>)}
+      </section>}
+    </div>
+    <div className="media-picker-footer"><span>{items.length ? `已选 ${items.length} 张，按选择顺序插入${items.length >= 9 ? "（最多 9 张）" : ""}` : "点图片选择，可以多选；也可以直接粘贴或拖入"}</span><div className="media-picker-actions"><Dialog.Close asChild><button className="btn btn-secondary">取消</button></Dialog.Close><button className="btn btn-primary" disabled={!valid} onClick={() => { onSelect(items.map(({ mediaId, alt, caption, source }) => ({ mediaId, alt, caption, source })), items.length > 1 ? "gallery" : layout, columns); setItems([]); onOpenChange(false); }}>插入图片</button></div></div>
   </Dialog.Content></Dialog.Portal></Dialog.Root>;
 }

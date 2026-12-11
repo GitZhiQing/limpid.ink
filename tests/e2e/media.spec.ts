@@ -62,8 +62,13 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     const saved = await (await context.request.get(`/api/admin/posts/${post.id}`)).json();
     await expect(page.locator(".preview-shell .figure.portrait img")).toHaveAttribute("height", "1000");
     await page.getByRole("button", { name: "插入图片", exact: true }).click();
+    // The picker uses the library's cards; each chosen card shows its place in the insertion order.
+    await page.getByRole("searchbox", { name: "搜索文件名" }).fill(suffix);
     await page.getByRole("button", { name: `选择 横图-${suffix}.png`, exact: true }).click();
     await page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).click();
+    await expect(page.getByRole("button", { name: `选择 横图-${suffix}.png`, exact: true }).locator(".media-pick-order")).toHaveText("1");
+    await expect(page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).locator(".media-pick-order")).toHaveText("2");
+    await expect(page.locator(".media-selection-heading")).toContainText("已选 2 张");
     await page.getByRole("combobox", { name: "图组列数", exact: true }).selectOption("2");
     await page.getByRole("button", { name: "插入图片", exact: true }).last().click();
     await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain("columns=");
