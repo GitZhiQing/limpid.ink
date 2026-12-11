@@ -24,7 +24,7 @@
 :root {
   color-scheme: light;
   --page-width: 820px; --page-gap: 28px; --header-height: 72px;
-  --color-field: #f8f8f5;          /* input fill: the prototype's half wash */
+  --color-field: #f8f8f5;          /* input fill: half of the wash */
   --color-hairline: #ecece7;       /* faint row separators */
   --color-placeholder: #a3a39a;
   --color-muted-strong: #66655e;   /* muted text on wash backgrounds */
