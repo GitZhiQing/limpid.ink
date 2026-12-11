@@ -1,4 +1,11 @@
 import type { NextConfig } from "next";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// fonts.css keeps its name; pages ask for it with this content version so it can be cached for good.
+const fontsVersion = createHash("sha256").update(readFileSync(path.resolve("public/fonts/fonts.css"))).digest("hex").slice(0, 12);
+const forever = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
 
 const nextConfig: NextConfig = {
   // End-to-end builds must not rename or rewrite a running development server's cache.
@@ -6,6 +13,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["better-sqlite3", "drizzle-orm", "sharp"],
   output: process.env.LIMPID_DOCKER === "1" ? "standalone" : undefined,
   poweredByHeader: false,
+  env: { LIMPID_FONTS_VERSION: fontsVersion },
   async headers() {
     return [
       {
@@ -18,6 +26,10 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" }
         ]
       },
+      // Font slices are named by their content hash and never change. Without this every page load
+      // asks the server again for each one, a round trip apiece.
+      { source: "/fonts/:file([a-z]+-[0-9a-f]{20}\\.woff2)", headers: forever },
+      { source: "/fonts/fonts.css", has: [{ type: "query", key: "v", value: fontsVersion }], headers: forever },
       {
         source: "/admin/:path*",
         headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }]
