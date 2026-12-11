@@ -300,20 +300,20 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 .reading-return:is(:hover, :focus-visible) { color: var(--color-link); }
 .not-found p { margin-bottom: 20px; color: var(--color-muted); font-size: var(--fs-base); }
 
-/* Body 18px. Headings step down from the 26px title so an h2 never reads as a second title. */
-.prose { font: 18px/1.9 var(--font-serif); overflow-wrap: anywhere; }
-.prose p { margin-bottom: 23px; }
-.prose h1, .prose h2 { margin: 40px 0 14px; font: 500 21px/1.6 var(--font-serif); }
-.prose h3 { margin: 32px 0 12px; font: 500 19px/1.6 var(--font-serif); }
-.prose h4, .prose h5, .prose h6 { margin: 28px 0 10px; font: 500 18px/1.7 var(--font-serif); }
+/* Body 16px. Headings step down from the 26px title so an h2 never reads as a second title. */
+.prose { font: 16px/1.9 var(--font-serif); overflow-wrap: anywhere; }
+.prose p { margin-bottom: 21px; }
+.prose h1, .prose h2 { margin: 40px 0 14px; font: 500 19px/1.6 var(--font-serif); }
+.prose h3 { margin: 32px 0 12px; font: 500 17px/1.6 var(--font-serif); }
+.prose h4, .prose h5, .prose h6 { margin: 28px 0 10px; font: 500 16px/1.7 var(--font-serif); }
 .prose > :first-child { margin-top: 0; }
-.prose ul, .prose ol { margin-bottom: 23px; padding-left: 24px; list-style: revert; }
+.prose ul, .prose ol { margin-bottom: 21px; padding-left: 24px; list-style: revert; }
 .prose li { margin-bottom: 9px; }
 .prose li > p { margin: 0; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-link) 45%, transparent); }
 .prose code { padding: 2px 5px; background: var(--color-wash); font: .85em var(--font-mono); }
 .prose blockquote { margin: 24px 0; padding-left: 18px; border-left: 2px solid var(--color-line); color: var(--color-muted); }
-.prose table { display: block; width: max-content; max-width: 100%; margin: 24px 0; border-collapse: collapse; overflow-x: auto; font-size: 15px; }
+.prose table { display: block; width: max-content; max-width: 100%; margin: 24px 0; border-collapse: collapse; overflow-x: auto; font-size: 14px; }
 .prose th, .prose td { padding: 8px 12px; border: 1px solid var(--color-line); text-align: left; }
 .prose th { background: var(--color-wash); font-weight: 500; }
 .code-block { min-width: 0; margin: 28px 0; border: 1px solid var(--color-line); background: var(--color-wash); }

@@ -37,6 +37,8 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
     await expect(page.locator(".prose")).toContainText("版式验证内容由真实接口写入 SQLite");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(await page.locator(".article-title").evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(width <= 640 ? 25 : 26);
+    // Article body 16px at every width (spec §2).
+    expect(await page.locator(".prose").evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
     await page.screenshot({ path: path.resolve("test-results", `reading-${width}.png`), fullPage: true });
     // Like a tag, "← 返回归档" is one unit: on hover a single underline, drawn by one element, runs under
     // the arrow, the space and the words. No other element in the link draws a line of its own.
