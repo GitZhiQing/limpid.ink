@@ -124,7 +124,7 @@ scripts/            初始化、迁移、账号、备份等命令行工具；scr
 tests/              Vitest 测试；tests/e2e/ 为 Playwright 测试
 deploy/             容器入口、密钥初始化与反向代理示例
 public/fonts/       自托管的 Noto 字体子集（OFL 许可）
-docs/               规格、视觉原型、品牌规范与历史记录
+docs/               规格、部署文档与品牌规范
 ```
 
 </details>
@@ -135,8 +135,6 @@ docs/               规格、视觉原型、品牌规范与历史记录
 - [技术与后台规格](docs/technical-and-admin.md)：数据模型、后台工作流、发布与版本、安全与部署。
 - [部署与运维](docs/deployment.md)：资源需求、配置项、反向代理、升级迁移与版本确认。
 - [品牌规范](docs/brand/README.md)：字标、图标、色彩、字体与横幅。
-- [视觉原型](docs/prototype/index.html)：前台的静态视觉基准，直接用浏览器打开。
-- [历史记录](docs/archive/)：开工交接和界面审查记录。
 
 ## 参与
 

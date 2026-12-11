@@ -1,11 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { auditControls } from "./control-audit";
-
-// The approved static prototype is the visual reference for the reading pages.
-const prototype = pathToFileURL(path.resolve("docs", "prototype", "index.html")).href;
 
 const origin = "http://127.0.0.1:3100";
 test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ page, context, browser }) => {
@@ -17,11 +13,6 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "中文 English 123 · 版式验证", slug, markdown, categoryId: null, tagIds: [], pinned: true, publishedAt: null } } })).json();
   const publish = await context.request.post(`/api/admin/posts/${article.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: article.version, revisionId: article.draft.id } });
   expect(publish.status()).toBe(200);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(prototype);
-  // The live paper column matches the prototype's at desktop width.
-  const baseline = await page.evaluate(() => document.querySelector(".sheet")!.getBoundingClientRect().width);
-  await page.screenshot({ path: path.resolve("test-results", "reference-1280.png"), fullPage: false });
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const titlePositions: number[] = [];
@@ -34,7 +25,8 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
         return { sheetWidth: sheet.getBoundingClientRect().width, background: getComputedStyle(sheet).backgroundColor, headerPosition: getComputedStyle(header).position, headingX: heading.x, overflow: document.documentElement.scrollWidth - innerWidth, brandSize: getComputedStyle(document.querySelector(".brand-name")!).fontSize, navSize: getComputedStyle(document.querySelector(".navigation")!).fontSize, navY: document.querySelector(".navigation")!.getBoundingClientRect().y };
       });
       expect(geometry.sheetWidth).toBeLessThanOrEqual(820);
-      if (width === 1280) expect(Math.abs(geometry.sheetWidth - baseline), `${route} paper width vs prototype`).toBeLessThanOrEqual(1);
+      // Desktop: the paper reaches its full 820px (spec §2); narrower windows leave the grey margin.
+      if (width === 1280) expect(geometry.sheetWidth, `${route} paper width`).toBe(820);
       expect(geometry.background).toBe("rgb(255, 255, 255)");
       expect(geometry.headerPosition).toBe("fixed");
       expect(geometry.overflow).toBeLessThanOrEqual(1);
