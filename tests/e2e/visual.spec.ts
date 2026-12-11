@@ -71,4 +71,35 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   expect((await context.request.get("/a-page-that-does-not-exist")).status()).toBe(404);
   // Reuses this session: an extra login per spec would exhaust the shared per-minute login limit.
   await auditControls(page, ["/archive", `/posts/${slug}`, "/admin/posts", `/admin/posts/${article.id}/edit`, "/admin/moments", "/admin/media", "/admin/taxonomy", "/admin/settings", "/admin/account", "/admin/maintenance"]);
+
+  // The signed-in owner gets a row of admin shortcuts above the paper; readers get no trace of it.
+  const reader = await browser.newContext();
+  try {
+    const anonymous = await reader.newPage();
+    await anonymous.goto(`${origin}/posts/${slug}`);
+    await expect(anonymous.locator(".prose")).toContainText("版式验证内容");
+    await expect(anonymous.locator(".owner-bar")).toHaveCount(0);
+    expect(await anonymous.content()).not.toMatch(/owner-bar|aria-label="后台导航"|\/admin\/posts/);
+    expect(await anonymous.locator(".site-header").evaluate(element => element.getBoundingClientRect().top)).toBe(28);
+    expect((await reader.request.get(`${origin}/admin/posts/by-slug/${slug}`, { maxRedirects: 0 })).headers().location).toBe("/admin/login");
+  } finally { await reader.close(); }
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of ["/", "/archive", "/moments", "/about", `/posts/${slug}`]) {
+      await page.goto(route);
+      const bar = page.getByRole("navigation", { name: "后台导航" });
+      await expect(bar).toBeVisible();
+      await expect(bar.getByRole("link", { name: "文章", exact: true })).toHaveAttribute("href", "/admin/posts");
+      const geometry = await page.evaluate(() => ({ bar: document.querySelector(".owner-bar")!.getBoundingClientRect().bottom, header: document.querySelector(".site-header")!.getBoundingClientRect().top, overflow: document.documentElement.scrollWidth - innerWidth }));
+      expect(geometry.bar, `${route} ${width}px owner bar above the header`).toBeLessThanOrEqual(geometry.header);
+      expect(geometry.overflow, `${route} ${width}px horizontal overflow`).toBeLessThanOrEqual(1);
+    }
+  }
+  await auditControls(page, ["/", `/posts/${slug}`], [1280, 390]);
+  await page.goto("/about");
+  await expect(page.getByRole("link", { name: "编辑关于" })).toHaveAttribute("href", "/admin/settings");
+  await page.goto(`/posts/${slug}`);
+  await page.getByRole("link", { name: "编辑本文" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/posts/${article.id}/edit$`));
+  expect((await context.request.get("/admin/posts/by-slug/no-such-article")).status()).toBe(404);
 });

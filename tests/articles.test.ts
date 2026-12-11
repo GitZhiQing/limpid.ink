@@ -94,8 +94,13 @@ describe("真实 SQLite 文章版本与发布", () => {
     expect(() => service.getPublicPost("new-address")).toThrow();
     current = service.publish(current.id, current.draft.id, current.version, owner);
     expect(service.getPublicPost("old-address").redirect).toBe("new-address");
+    // "编辑本文" on the public page finds the article by either address.
+    expect(service.articleIdForSlug("new-address")).toBe(current.id);
+    expect(service.articleIdForSlug("old-address")).toBe(current.id);
+    expect(service.articleIdForSlug("no-such-address")).toBe(null);
     current = service.unpublish(current.id, current.version, owner);
     expect(() => service.getPublicPost("old-address")).toThrow();
+    expect(service.articleIdForSlug("new-address")).toBe(current.id);
   });
   it("重复发布幂等；不接受过期确认对象、未完成媒体或未来定时发布", () => {
     let current = service.createArticle(owner);

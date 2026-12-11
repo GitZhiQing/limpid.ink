@@ -249,6 +249,12 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     }
     throw missing("文章不存在或尚未公开。");
   }
+  /** The article at a public address, current or retired, published or not; null when there is none. */
+  function articleIdForSlug(slug: string) {
+    const current = db.select({ id: articles.id }).from(articles).where(eq(articles.slug, slug)).get();
+    if (current) return current.id;
+    return db.select({ id: redirects.articleId }).from(redirects).where(eq(redirects.fromSlug, slug)).get()?.id ?? null;
+  }
   function listPublicPosts(filters: ArchiveFilters, limit = 30) {
     const conditions: SQL[] = [];
     if (filters.category) conditions.push(sql`EXISTS (SELECT 1 FROM ${categories} WHERE ${categories.id} = ${articleRevisions.categoryId} AND ${categories.slug} = ${filters.category})`);
@@ -294,5 +300,5 @@ export function articleService(context: DatabaseContext = getDatabase()) {
   function mergeSave(id: string, baseRevisionId: string, draft: unknown, expectedVersion: number, actor: string) {
     return db.transaction(() => { assertOwner(actor); if (revision(baseRevisionId).articleId !== id) throw missing(); const result = saveDraft(id, draft, expectedVersion, actor); log(actor, "article.merge", id, { fromRevisionId: baseRevisionId, toRevisionId: result.draft.id }); return result; }, { behavior: "immediate" });
   }
-  return { getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, listPublicPosts, homePosts, publicTaxonomy, compare, mergePreview, mergeSave };
+  return { getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, publicTaxonomy, compare, mergePreview, mergeSave };
 }
