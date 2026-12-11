@@ -1,6 +1,6 @@
 {
   "name": "limpid-ink",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Limpid.Ink: a Markdown blog with its own admin, backed by a single SQLite file.",
   "license": "MIT",
