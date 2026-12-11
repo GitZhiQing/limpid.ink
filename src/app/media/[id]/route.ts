@@ -12,11 +12,16 @@ async function serve(request: Request, context: { params: Promise<{ id: string }
     const parsed = z.uuid().safeParse((await context.params).id);
     if (!parsed.success) throw missing();
     const id = parsed.data;
-    if (!isMediaPublic(getDatabase(), id)) {
+    const isPublic = isMediaPublic(getDatabase(), id);
+    if (!isPublic) {
       try { await requireAdmin(request.headers); } catch (error) { if (error instanceof AppError && [401,403].includes(error.status)) throw missing(); throw error; }
     }
     const file = await mediaService().file(id, new URL(request.url).searchParams.get("variant") ?? "original");
-    return new Response(head ? null : new Uint8Array(file.data), { headers: { "Content-Type": file.mime, "Content-Length": String(file.bytes), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" } });
+    // The bytes behind an id and size never change, so a reader's browser keeps a published image instead
+    // of downloading it on every visit. Only that browser: "private" keeps shared caches from serving it
+    // after it is withdrawn. Unpublished images are never stored.
+    const cache = isPublic ? "private, max-age=31536000, immutable" : "private, no-store";
+    return new Response(head ? null : new Uint8Array(file.data), { headers: { "Content-Type": file.mime, "Content-Length": String(file.bytes), "Cache-Control": cache, "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" } });
   } catch (error) { return errorResponse(error); }
 }
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) { return serve(request, context, false); }

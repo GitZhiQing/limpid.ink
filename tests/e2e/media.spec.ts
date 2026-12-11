@@ -73,7 +73,8 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await page.getByRole("button", { name: "确认发布", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const published = await (await context.request.get(`/api/admin/posts/${post.id}`)).json();
-    expect((await anonymous.request.get(`${origin}/media/${wide.id}`)).status()).toBe(200);
+    const publicOriginal = await anonymous.request.get(`${origin}/media/${wide.id}`);
+    expect(publicOriginal.status()).toBe(200); expect(publicOriginal.headers()["cache-control"]).toBe("private, max-age=31536000, immutable");
     expect((await anonymous.request.get(`${origin}/media/${tall.id}?variant=thumb`)).status()).toBe(200);
     const reader = await anonymous.newPage();
     for (const width of [1280, 390, 320]) {
