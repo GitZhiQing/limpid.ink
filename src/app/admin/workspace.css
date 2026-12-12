@@ -1,0 +1,109 @@
+/* ---------- The redesigned admin's look (2026-12-13) ----------
+   White paper for the work area, a pale warm sidebar (#f7f7f4), hairlines between columns instead of
+   cards, controls that are plain text until hovered. The tokens live on :root under --lk-* so portals
+   (popovers, menus, the toast, the command menu) get them too; nothing outside the new components
+   uses them, so current pages look exactly as before until they move over. */
+:root {
+  --lk-paper: #ffffff;
+  --lk-side: #f7f7f4;
+  --lk-ink: #292925;
+  --lk-ink-2: #5f5e57;
+  --lk-muted: #77766e;
+  --lk-faint: #a3a39a;
+  --lk-line: #ecece7;
+  --lk-line-2: #d9d7cf;
+  --lk-wash: #f6f5f1;
+  --lk-field: #f8f8f5;
+  --lk-hover: rgba(41, 41, 37, .055);
+  --lk-selected: rgba(41, 41, 37, .085);
+  --lk-link: #1d4ed8;
+  --lk-link-hover: #163da8;
+  --lk-ok: #3d7a52;
+  --lk-warn: #b7791f;
+  --lk-danger: #a12626;
+  --lk-radius: 4px;
+  --lk-radius-lg: 6px;
+  --lk-shadow-pop: 0 10px 28px rgba(41, 41, 37, .12), 0 1px 3px rgba(41, 41, 37, .08);
+  --lk-ease: 140ms ease-out;
+}
+
+/* ---------- Popover and menu ----------
+   Floating surfaces attached to what opened them: nothing behind dims or locks, Esc closes, focus
+   returns to the trigger (Radix). */
+.lk-pop, .lk-menu {
+  z-index: 70; min-width: 200px; max-width: min(360px, 100vw - 24px); max-height: var(--radix-popper-available-height, 70vh); overflow-y: auto;
+  padding: 4px; border: 1px solid var(--lk-line-2); border-radius: var(--lk-radius-lg); background: var(--lk-paper); color: var(--lk-ink);
+  font: 400 13px/1.5 var(--font-sans); box-shadow: var(--lk-shadow-pop); transform-origin: var(--radix-popper-transform-origin);
+}
+.lk-pop[data-state="open"], .lk-menu[data-state="open"] { animation: lk-in var(--lk-ease); }
+@keyframes lk-in { from { opacity: 0; transform: translateY(-2px); } }
+.lk-pop:focus-visible { outline: none; }
+.lk-menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: var(--lk-radius);
+  color: inherit; text-align: left; text-decoration: none; cursor: pointer; outline: none; user-select: none;
+}
+.lk-menu-item[data-highlighted], .lk-menu-item:hover { background: var(--lk-wash); color: var(--lk-ink); text-decoration: none; }
+.lk-menu-item[data-disabled] { color: var(--lk-faint); cursor: default; background: none; }
+.lk-menu-item[data-tone="danger"] { color: var(--lk-danger); }
+.lk-menu-hint { margin-left: auto; padding-left: 12px; color: var(--lk-faint); font-size: 12px; }
+.lk-menu-separator { height: 1px; margin: 4px 0; background: var(--lk-line); }
+.lk-menu-label { padding: 6px 8px 2px; color: var(--lk-faint); font-size: 11px; }
+.lk-pop-note { padding: 4px 8px 6px; color: var(--lk-muted); font-size: 12px; }
+
+/* ---------- Toast ----------
+   One at a time, bottom centre, for 8 seconds; hover pauses it. Dark so it reads on paper and grey. */
+.lk-toast-region { position: fixed; bottom: 24px; left: 50%; z-index: 80; transform: translateX(-50%); pointer-events: none; }
+.lk-toast {
+  display: flex; align-items: center; gap: 16px; max-width: min(560px, 100vw - 32px); padding: 9px 10px 9px 16px; border-radius: var(--lk-radius-lg);
+  background: #292925; color: #ffffff; font: 400 13px/1.5 var(--font-sans); box-shadow: 0 10px 28px rgba(0, 0, 0, .2);
+  pointer-events: auto; animation: lk-toast-in 160ms ease-out;
+}
+@keyframes lk-toast-in { from { opacity: 0; transform: translateY(6px); } }
+.lk-toast[data-tone="error"] { background: #5c1a1a; }
+.lk-toast-message { min-width: 0; overflow-wrap: anywhere; }
+.lk-toast-actions { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; }
+.lk-toast-action, .lk-toast-action:visited {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: var(--lk-radius);
+  color: #ffffff; font: 500 13px/1 var(--font-sans); text-decoration: none; cursor: pointer;
+}
+.lk-toast-action.subtle { color: #c7d2fe; font-weight: 400; }
+.lk-toast-action:hover { background: rgba(255, 255, 255, .12); text-decoration: none; }
+.lk-toast-action:focus-visible { outline: 2px solid #c7d2fe; outline-offset: 1px; }
+.lk-toast-action:disabled { color: rgba(255, 255, 255, .55); cursor: default; background: none; }
+.lk-toast-close { width: 28px; justify-content: center; padding: 0; color: rgba(255, 255, 255, .6); font-size: 16px; }
+@media (max-width: 640px) { .lk-toast-region { right: 12px; bottom: 12px; left: 12px; transform: none; } .lk-toast { max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .lk-pop[data-state="open"], .lk-menu[data-state="open"], .lk-toast { animation: none; } }
+
+/* ---------- Command menu (⌘K) ----------
+   The one dialog-like surface: it takes the keyboard while open, so the page behind dims slightly. */
+.lk-command-overlay { position: fixed; inset: 0; z-index: 75; background: rgba(26, 26, 22, .18); }
+.lk-command {
+  position: fixed; top: min(14vh, 120px); left: 50%; z-index: 76; display: flex; flex-direction: column; width: min(600px, 100vw - 24px);
+  max-height: min(70vh, 560px); overflow: hidden; border: 1px solid var(--lk-line-2); border-radius: 8px; background: var(--lk-paper);
+  color: var(--lk-ink); font: 400 14px/1.5 var(--font-sans); box-shadow: 0 24px 60px rgba(26, 26, 22, .22); transform: translateX(-50%);
+}
+.lk-command:focus-visible { outline: none; }
+.lk-command[data-state="open"] { animation: lk-command-in 120ms ease-out; }
+@keyframes lk-command-in { from { opacity: 0; transform: translate(-50%, -4px); } }
+@media (prefers-reduced-motion: reduce) { .lk-command[data-state="open"] { animation: none; } }
+.lk-command [cmdk-root] { display: flex; flex-direction: column; min-height: 0; }
+.lk-command [cmdk-input] {
+  flex: none; width: 100%; height: 52px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--lk-line); border-radius: 0;
+  outline: none; background: transparent; color: var(--lk-ink); font: 400 16px/1 var(--font-sans);
+}
+.lk-command [cmdk-input]::placeholder { color: var(--lk-faint); }
+.lk-command [cmdk-list] { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; scroll-padding: 6px; }
+.lk-command [cmdk-group-heading] { padding: 8px 10px 4px; color: var(--lk-faint); font-size: 12px; }
+.lk-command [cmdk-item] {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: var(--lk-radius);
+  cursor: pointer; user-select: none;
+}
+.lk-command [cmdk-item][data-selected="true"] { background: var(--lk-wash); }
+.lk-command [cmdk-item][data-disabled="true"] { color: var(--lk-faint); cursor: default; }
+.lk-command [cmdk-empty], .lk-command-status { padding: 22px 12px; color: var(--lk-muted); font-size: 13px; text-align: center; }
+.lk-command-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lk-command-detail { flex: none; max-width: 45%; margin-left: auto; overflow: hidden; color: var(--lk-faint); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.lk-command-detail.mono { font-family: var(--font-mono); }
+.lk-command-foot { display: flex; flex: none; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--lk-line); color: var(--lk-faint); font-size: 12px; }
+.lk-command-foot kbd { margin-right: 4px; font: 11px var(--font-mono); }
+@media (max-width: 640px) { .lk-command { top: 8px; max-height: calc(100dvh - 16px); } }

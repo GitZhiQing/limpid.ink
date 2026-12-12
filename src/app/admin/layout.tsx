@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AdminProviders } from "@/components/admin/providers";
 import "./admin.css";
+import "./workspace.css";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";

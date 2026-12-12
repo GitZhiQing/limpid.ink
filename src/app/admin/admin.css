@@ -153,6 +153,8 @@
 .admin-nav-link[aria-current="page"] { background: var(--admin-selected); color: var(--color-link); font-weight: 500; }
 .admin-nav-link:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
 .admin-nav-external { margin-left: 6px; color: var(--color-placeholder); font-size: var(--fs-xs); }
+.admin-nav-search { margin-bottom: 18px; }
+.admin-nav-shortcut { margin-left: auto; color: var(--color-placeholder); font: 11px/1 var(--font-mono); }
 .admin-nav-foot { display: grid; gap: 2px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--admin-border); }
 .admin-logout .error { margin: 6px 10px 0; font-size: var(--fs-xs); white-space: normal; }
 .admin-menu-button { display: none; }
@@ -692,6 +694,9 @@ html:root:has(:is(.admin-shell, .login-shell)) { scrollbar-gutter: stable; backg
 html:root:has(.admin-drawer-panel) { background-color: #ffffff; }
 html:root:has(.dialog-overlay) { background-color: color-mix(in srgb, #f4f4f1 60%, #1a1a16); }
 html:root:has(.admin-drawer-panel):has(.dialog-overlay) { background-color: color-mix(in srgb, #ffffff 60%, #1a1a16); }
+/* The ⌘K menu dims the page less (workspace.css), so the strip dims less with it. */
+html:root:has(.lk-command-overlay) { background-color: color-mix(in srgb, #f4f4f1 82%, #1a1a16); }
+html:root:has(.admin-drawer-panel):has(.lk-command-overlay) { background-color: color-mix(in srgb, #ffffff 82%, #1a1a16); }
 /* The editor fills the window and does not scroll by design: no strip there, so its top bar reaches the
    edge. It is a different layout from the list pages, so there is nothing to line up with. */
 html:root:has(.article-workspace) { scrollbar-gutter: auto; }

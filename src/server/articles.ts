@@ -11,6 +11,8 @@ import { adminOwner, articles, articleRevisions, auditLog, categories, redirects
 import { AppError, conflict, missing } from "./errors";
 import { searchText, validateMarkdown } from "./markdown";
 import { diffLines, mergeDrafts } from "@/lib/revision-diff";
+import type { WithUndo } from "@/lib/undo";
+import { publishFields, recordUndo } from "./undo";
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -86,17 +88,19 @@ export function articleService(context: DatabaseContext = getDatabase()) {
 
   // Recycling hides an unpublished article from the library. Every revision, the audit trail and the
   // stable slug are kept, so restoring brings it back exactly as it was.
-  function recycle(id: string, expectedVersion: number, actorId: string) {
-    db.transaction(() => {
+  function recycle(id: string, expectedVersion: number, actorId: string): WithUndo<ArticleData> {
+    const undo = db.transaction(() => {
       assertOwner(actorId);
       const row = article(id, true);
-      if (row.deletedAt) return;
+      if (row.deletedAt) return undefined;
       assertVersion(row, expectedVersion);
       if (row.publishedRevisionId) throw conflict("已发布的文章需要先撤回，才能移到回收站。");
-      db.update(articles).set({ deletedAt: new Date(), version: row.version + 1 }).where(eq(articles.id, id)).run();
+      const deletedAt = new Date();
+      db.update(articles).set({ deletedAt, version: row.version + 1 }).where(eq(articles.id, id)).run();
       log(actorId, "article.recycle", id);
+      return recordUndo(context, { actorId, kind: "article.recycle", resourceId: id, before: { fields: { deletedAt: null } }, after: { fields: { deletedAt: deletedAt.getTime() } } });
     }, { behavior: "immediate" });
-    return getAdminArticle(id);
+    return { ...getAdminArticle(id), ...(undo && { undo }) };
   }
   function restoreFromRecycle(id: string, expectedVersion: number, actorId: string) {
     db.transaction(() => {
@@ -140,11 +144,11 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     return getAdminArticle(id);
   }
 
-  function publish(id: string, revisionId: string, expectedVersion: number, actorId: string) {
-    db.transaction(() => {
+  function publish(id: string, revisionId: string, expectedVersion: number, actorId: string): WithUndo<ArticleData> {
+    const undo = db.transaction(() => {
       assertOwner(actorId);
       const row = article(id);
-      if (row.publishedRevisionId === revisionId && row.draftRevisionId === revisionId && row.version === expectedVersion + 1) return;
+      if (row.publishedRevisionId === revisionId && row.draftRevisionId === revisionId && row.version === expectedVersion + 1) return undefined;
       assertVersion(row, expectedVersion);
       if (row.draftRevisionId !== revisionId) throw conflict("待发布版本不是当前草稿，请重新预览并确认。");
       const draft = revision(revisionId);
@@ -161,9 +165,16 @@ export function articleService(context: DatabaseContext = getDatabase()) {
       const now = new Date();
       const firstPublishedAt = row.firstPublishedAt ?? draft.publishedAt ?? now;
       if (firstPublishedAt > now) throw new AppError(400, "SCHEDULING_DISABLED", "第一版不支持定时发布，请选择当前或过去的发布时间。");
+      // What the publish does to redirects, so undoing it can put them back exactly.
+      const redirectsRemoved: { fromSlug: string; createdAt: number }[] = [];
+      const redirectsAdded: string[] = [];
       if (row.slug !== draft.slug) {
-        db.delete(redirects).where(and(eq(redirects.fromSlug, draft.slug), eq(redirects.articleId, id))).run();
-        if (row.firstPublishedAt) db.insert(redirects).values({ fromSlug: row.slug, articleId: id, createdAt: now }).onConflictDoNothing().run();
+        const reclaimed = db.select().from(redirects).where(and(eq(redirects.fromSlug, draft.slug), eq(redirects.articleId, id))).get();
+        if (reclaimed) {
+          redirectsRemoved.push({ fromSlug: reclaimed.fromSlug, createdAt: reclaimed.createdAt.getTime() });
+          db.delete(redirects).where(eq(redirects.fromSlug, reclaimed.fromSlug)).run();
+        }
+        if (row.firstPublishedAt && db.insert(redirects).values({ fromSlug: row.slug, articleId: id, createdAt: now }).onConflictDoNothing().run().changes) redirectsAdded.push(row.slug);
       }
       db.update(articles).set({
         slug: draft.slug, publishedRevisionId: revisionId, version: row.version + 1, firstPublishedAt,
@@ -171,21 +182,23 @@ export function articleService(context: DatabaseContext = getDatabase()) {
         publicContentHash: draft.contentHash, pinned: draft.pinned
       }).where(eq(articles.id, id)).run();
       log(actorId, "article.publish", id, { revisionId });
+      return recordUndo(context, { actorId, kind: "article.publish", resourceId: id, before: { fields: publishFields(row), extra: { redirectsRemoved } }, after: { fields: publishFields(article(id)), extra: { redirectsAdded } } });
     }, { behavior: "immediate" });
-    return getAdminArticle(id);
+    return { ...getAdminArticle(id), ...(undo && { undo }) };
   }
 
-  function unpublish(id: string, expectedVersion: number, actorId: string) {
-    db.transaction(() => {
+  function unpublish(id: string, expectedVersion: number, actorId: string): WithUndo<ArticleData> {
+    const undo = db.transaction(() => {
       assertOwner(actorId);
       const row = article(id);
-      if (!row.publishedRevisionId && row.version === expectedVersion + 1) return;
+      if (!row.publishedRevisionId && row.version === expectedVersion + 1) return undefined;
       assertVersion(row, expectedVersion);
-      if (!row.publishedRevisionId) return;
+      if (!row.publishedRevisionId) return undefined;
       db.update(articles).set({ publishedRevisionId: null, version: row.version + 1 }).where(eq(articles.id, id)).run();
       log(actorId, "article.unpublish", id);
+      return recordUndo(context, { actorId, kind: "article.unpublish", resourceId: id, before: { fields: { publishedRevisionId: row.publishedRevisionId }, extra: { slug: row.slug } }, after: { fields: { publishedRevisionId: null } } });
     }, { behavior: "immediate" });
-    return getAdminArticle(id);
+    return { ...getAdminArticle(id), ...(undo && { undo }) };
   }
 
   function restore(id: string, revisionId: string, expectedVersion: number, actorId: string) {

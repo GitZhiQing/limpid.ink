@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { LogoutButton } from "./logout-button";
+import { useCommandMenu } from "./command-menu";
 
 const groups = [
   { label: "写作", links: [["/admin/posts", "文章"], ["/admin/moments", "小记"], ["/admin/media", "媒体"], ["/admin/taxonomy", "分类标签"]] },
@@ -14,8 +15,16 @@ const groups = [
 function Brand() {
   return <div className="admin-brand-lockup"><Link href="/admin/posts" className="admin-brand">Limpid.Ink</Link><span className="admin-brand-note">后台</span></div>;
 }
+function SearchButton() {
+  const menu = useCommandMenu();
+  const [shortcut, setShortcut] = useState("Ctrl K");
+  useEffect(() => { if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut("⌘K"); }, []);
+  if (!menu) return null;
+  return <button type="button" className="admin-nav-link admin-nav-search" onClick={menu.open}>搜索<kbd className="admin-nav-shortcut">{shortcut}</kbd></button>;
+}
 function NavigationBody({ path }: { path: string }) {
   return <>
+    <SearchButton />
     <nav className="admin-nav" aria-label="后台导航">{groups.map(group => <div className="admin-nav-group" key={group.label} role="group" aria-label={group.label}>
       <p className="admin-nav-label" aria-hidden="true">{group.label}</p>
       {group.links.map(([href, text]) => <Link key={href} href={href} className="admin-nav-link" aria-current={path.startsWith(href) ? "page" : undefined}>{text}</Link>)}

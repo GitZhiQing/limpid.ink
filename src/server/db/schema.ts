@@ -71,6 +71,21 @@ export const auditLog = sqliteTable("audit_log", {
   createdAt: createdAt()
 }, table => [index("audit_created_idx").on(table.createdAt)]);
 
+/** One reversible action, for the few seconds its "撤销" is offered. `before` and `after` hold the same
+ *  fields: undoing writes `before` back only while the resource still holds `after`, so a later change
+ *  to those fields is never overwritten, while unrelated edits (an autosaved draft) do not block it. */
+export const undoActions = sqliteTable("undo_actions", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  resourceId: text("resource_id").notNull(),
+  before: text("before").notNull(),
+  after: text("after").notNull(),
+  createdAt: createdAt(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  usedAt: integer("used_at", { mode: "timestamp_ms" })
+}, table => [index("undo_actions_expires_idx").on(table.expiresAt)]);
+
 export const contentImports = sqliteTable("content_imports", {
   id: text("id").primaryKey(), actorId: text("actor_id").notNull().references(() => user.id, { onDelete: "restrict" }),
   state: text("state", { enum: ["prepared", "processing", "completed", "failed"] }).notNull(),
