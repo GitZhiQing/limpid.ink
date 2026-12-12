@@ -98,8 +98,13 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
       await view.click(); await expect(reader.getByRole("dialog", { name: "查看完整图片" })).toBeVisible();
       await expect(viewerImage).toHaveAttribute("src", `/media/${tall.id}`);
       await expect(viewerImage).toHaveAttribute("data-loaded", "true");
+      // It fills the window between the page's reserved scrollbar strips, and those strips take its
+      // colour, so it reads as edge to edge.
       const dialogBox = (await reader.locator(".image-viewer[open]").boundingBox())!;
-      expect(dialogBox).toMatchObject({ x: 0, y: 0, width, height: 900 });
+      const room = await reader.evaluate(() => { const probe = document.createElement("div"); probe.style.cssText = "position:fixed;inset:0"; document.body.append(probe); const box = probe.getBoundingClientRect(); probe.remove(); return { x: box.x, width: box.width }; });
+      expect(dialogBox).toMatchObject({ x: room.x, y: 0, width: room.width, height: 900 });
+      expect(room.x * 2 + room.width).toBe(width);
+      expect(await reader.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe(await reader.locator(".image-viewer[open]").evaluate(element => getComputedStyle(element).backgroundColor));
       const imageBox = (await viewerImage.boundingBox())!;
       expect(Math.abs(imageBox.x + imageBox.width / 2 - width / 2)).toBeLessThanOrEqual(2);
       expect(imageBox.x).toBeGreaterThanOrEqual(0); expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(width);

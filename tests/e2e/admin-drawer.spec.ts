@@ -90,9 +90,12 @@ test("文章列表：抽屉打开、切换、地址、键盘，回收站与恢�
   await expect(page).toHaveURL(new RegExp(`\\?view=recycled&item=post(%3A|:)${third.id}$`));
   await expect(page.getByRole("complementary", { name: `《${third.title}》详情` })).toContainText("在回收站里");
 
-  // Narrow screens: the drawer fills the window and the page stays within it.
+  // Narrow screens: the drawer fills the window (up to the reserved scrollbar strip, if the browser keeps
+  // one, which then takes the drawer's white) and the page stays within it.
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(Math.round((await page.locator(".admin-drawer-panel").boundingBox())!.width)).toBe(390);
+  const room = await page.evaluate(() => { const probe = document.createElement("div"); probe.style.cssText = "position:fixed;inset:0"; document.body.append(probe); const width = probe.getBoundingClientRect().width; probe.remove(); return width; });
+  expect(Math.round((await page.locator(".admin-drawer-panel").boundingBox())!.width)).toBe(Math.round(room));
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(255, 255, 255)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: path.resolve(".test-data", "admin-drawer-390.png") });
   await page.getByRole("button", { name: "关闭", exact: true }).click();

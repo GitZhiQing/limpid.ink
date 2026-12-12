@@ -263,7 +263,9 @@
 .drawer-icon:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
 .drawer-icon:disabled { color: #c9c7be; cursor: default; }
 .drawer-divider { width: 1px; height: 16px; margin: 0 4px; background: var(--admin-border); }
-.drawer-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The drawer keeps room for its own scrollbar too, so stepping between a short item and a long one
+   never changes the width of its text. */
+.drawer-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .drawer-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--admin-border); background: #fcfcfa; }
 .drawer-footer > .grow { flex: 1; color: var(--admin-text-2); font-size: var(--fs-xs); }
 .drawer-head { padding: 18px 24px 16px; border-bottom: 1px solid #efeee9; }
@@ -466,7 +468,7 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 .media-picker-dialog { position: fixed; top: 50%; left: 50%; z-index: 65; display: flex; flex-direction: column; transform: translate(-50%, -50%); width: calc(100% - 40px); max-width: 960px; height: min(760px, calc(100dvh - 40px)); overflow: hidden; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-canvas); color: var(--admin-text); font: var(--fs-sm)/1.7 var(--font-sans); box-shadow: 0 12px 40px rgba(0, 0, 0, .14); }
 .media-dialog-heading { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 52px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--admin-border); background: var(--admin-card); }
 .media-dialog-heading h2 { margin: 0; font: 600 var(--fs-md)/1.5 var(--font-sans); }
-.media-picker-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 20px; }
+.media-picker-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 20px; scrollbar-gutter: stable; }
 .media-picker-toolbar .media-upload.in-toolbar { flex-wrap: nowrap; margin: 0 0 0 auto; }
 .media-picker-toolbar .media-upload.in-toolbar > .muted { white-space: nowrap; }
 .media-picker-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -681,7 +683,23 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 .revision-history li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid #efeee9; }
 .revision-history li .mono { color: var(--admin-text-2); font-size: var(--fs-xs); }
 .revision-actions { display: flex; align-items: center; gap: 4px; }
+/* ---------- The page's scrollbar strip ----------
+   The page always keeps room for its scrollbar (globals.css). The admin's sidebar starts at the left
+   edge, so the room is reserved on the right only. Nothing can be drawn over that strip: it shows the
+   root background, so the root takes the colour of whatever sits next to it — the canvas, a white
+   drawer, or the dimmed page behind a dialog — and the strip never shows as a seam. */
+html:root:has(:is(.admin-shell, .login-shell)) { scrollbar-gutter: stable; background-color: #f4f4f1; }
+html:root:has(.admin-drawer-panel) { background-color: #ffffff; }
+html:root:has(.dialog-overlay) { background-color: color-mix(in srgb, #f4f4f1 60%, #1a1a16); }
+html:root:has(.admin-drawer-panel):has(.dialog-overlay) { background-color: color-mix(in srgb, #ffffff 60%, #1a1a16); }
+/* The editor fills the window and does not scroll by design: no strip there, so its top bar reaches the
+   edge. It is a different layout from the list pages, so there is nothing to line up with. */
+html:root:has(.article-workspace) { scrollbar-gutter: auto; }
 .dialog-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(26, 26, 22, .4); }
+/* Radix dialogs lock the page by hiding its scrollbar and adding the same width as margin on <body>.
+   Where the page already keeps that room, the margin would push everything left by a scrollbar's
+   width: keep the lock, drop the margin. (The editor keeps no room, so there the margin is right.) */
+html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right: 0 !important; }
 .confirm-dialog { position: fixed; top: 50%; left: 50%; z-index: 61; transform: translate(-50%, -50%); width: calc(100% - 32px); max-width: 480px; max-height: calc(100vh - 32px); overflow: auto; padding: 24px 28px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); color: var(--admin-text); font: var(--fs-base)/1.8 var(--font-sans); box-shadow: 0 12px 40px rgba(0, 0, 0, .14); }
 .confirm-dialog h2 { margin-bottom: 8px; font: 600 var(--fs-md)/1.5 var(--font-sans); }
 .confirm-dialog p { margin-bottom: 12px; font: var(--fs-base)/1.8 var(--font-sans); }

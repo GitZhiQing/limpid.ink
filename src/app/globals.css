@@ -45,6 +45,24 @@
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--page-gap) + var(--header-height) + 24px); }
 body { margin: 0; color: var(--color-ink); background: var(--color-surround); font: 16px/1.7 var(--font-sans); }
+
+/* ---------- Scrollbars ----------
+   Thin and quiet, in the colours of the surface they sit on. The page always keeps room for its
+   scrollbar, so moving between a short page and a long one never shifts the layout sideways. Touch
+   screens and overlay scrollbars (macOS, phones) take no room, so nothing changes there.
+   The reading site reserves the strip on both sides, so the centred paper stays truly centred; the
+   admin, whose sidebar starts at the left edge, reserves it on the right only (admin.css). */
+html { scrollbar-gutter: stable both-edges; scrollbar-color: #aeada6 transparent; }
+* { scrollbar-width: thin; }
+/* Browsers without scrollbar-color (Safari): the same look through the older pseudo-elements. */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: #aeada6 padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: #8f8e87; }
+}
+/* High-contrast modes keep the system scrollbars. */
+@media (forced-colors: active) { html { scrollbar-color: auto; } * { scrollbar-width: auto; } }
 a { color: var(--color-link); text-decoration: none; text-underline-offset: 5px; text-decoration-thickness: 1px; }
 a:visited { color: var(--color-link); }
 a:hover { color: var(--color-link-hover); text-decoration: underline; }
@@ -352,8 +370,9 @@ figure[data-image-failed="true"]::after { content: "图片暂时无法加载"; d
    Full window on a dark backdrop; the image is centred and fitted. Placement is stated explicitly:
    Tailwind's reset sets `margin: 0` on every element, which removes the browser's own centring of
    modal dialogs (`margin: auto`) and pinned the old viewer to the top-left corner. */
-.image-viewer { position: fixed; inset: 0; display: none; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #121210; color: #f2f1ec; font: var(--fs-sm)/1.5 var(--font-sans); overscroll-behavior: contain; }
-/* The column is pinned to the window width, so a long title in the bar never widens the stage. */
+.image-viewer { position: fixed; inset: 0; display: none; width: auto; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #121210; color: #f2f1ec; font: var(--fs-sm)/1.5 var(--font-sans); overscroll-behavior: contain; }
+/* The viewer fills the window between the page's reserved scrollbar strips (which take its colour, see
+   below). Its one column is pinned, so a long title never widens the stage. */
 .image-viewer[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .image-viewer::backdrop { background: rgba(18, 18, 16, .6); }
 .image-viewer-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 12px 8px 20px; background: linear-gradient(rgba(18, 18, 16, .85), rgba(18, 18, 16, 0)); }
@@ -376,8 +395,10 @@ figure[data-image-failed="true"]::after { content: "图片暂时无法加载"; d
 .image-viewer-stage[data-zoomed] img { cursor: grab; }
 .image-viewer-stage[data-zoomed]:active img { cursor: grabbing; }
 .image-viewer-status { position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; color: #c9c7bf; font-size: var(--fs-sm); }
-/* The page behind does not scroll while the viewer is open. */
-html:has(.image-viewer[open]) { overflow: hidden; }
+/* The page behind does not scroll while the viewer is open; it keeps its reserved strips, so nothing
+   behind the viewer moves. Nothing can be drawn over those strips, not even the top layer, so the root
+   takes the viewer's colour and the viewer reads as edge to edge. */
+html:root:has(.image-viewer[open]) { overflow: hidden; background-color: #121210; }
 .image-viewer-status a { color: #a9c1ff; }
 .image-viewer-nav { position: absolute; top: 50%; width: 48px; height: 64px; transform: translateY(-50%); background: rgba(0, 0, 0, .25); }
 .image-viewer-nav svg { width: 26px; height: 26px; }
