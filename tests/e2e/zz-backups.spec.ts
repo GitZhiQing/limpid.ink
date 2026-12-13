@@ -13,7 +13,7 @@ test("维护与备份接口拒绝匿名、异源及覆盖恢复输入", async ({
   expect(read.status()).toBe(401); expect(read.headers()["cache-control"]).toContain("no-store");
   expect((await request.post("/api/admin/backups", { headers: { Origin: origin }, data: { action: "create" } })).status()).toBe(401);
   expect((await request.post("/api/admin/maintenance", { headers: { Origin: origin }, data: { action: "check" } })).status()).toBe(401);
-  const page = await request.get("/admin/maintenance", { maxRedirects: 0 }); expect(page.status()).toBe(307); expect(page.headers().location).toBe("/admin/login");
+  const page = await request.get("/admin/settings/backups", { maxRedirects: 0 }); expect(page.status()).toBe(307); expect(page.headers().location).toBe("/admin/login");
   expect((await request.post("/api/admin/backups", { headers: { Origin: "https://evil.example" }, data: { action: "create" } })).status()).toBe(403);
   expect((await request.get("/data/backups/manifest.json")).status()).toBe(404);
 });
@@ -32,24 +32,22 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft } })).json();
   post = await (await context.request.post(`/api/admin/posts/${post.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: post.version, revisionId: post.draft.id } })).json();
   post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft: { ...draft, markdown: "备份前的私人草稿" } } })).json();
-  // Four tabs; the heading states the essentials in one line. Every tab fits narrow screens.
+  // Maintenance is four sections of the settings; each fits narrow screens. The old addresses (and
+  // their ?tab=) lead to the matching section.
+  // The heading says how things stand; other browser tests share this site, so allow either answer.
+  const sections: [string, string, RegExp | null][] = [["backups", "备份", /^(还没有备份|最近一次 .+ · 共 \d+ 份)$/], ["checks", "数据检查", /^(数据还没检查过|上次检查正常（.+）|上次检查发现问题)$/], ["sessions", "登录设备", /^(只有当前设备登录|另有 \d+ 个设备登录中)$/], ["audit", "操作记录", null]];
   for (const width of [1280, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 }); await page.goto("/admin/maintenance");
-    await expect(page.getByRole("heading", { name: "维护", exact: true })).toBeVisible();
-    await expect(page.locator(".maintenance-status")).toContainText("数据还没检查过");
-    await expect(page.getByRole("tab")).toHaveText([/^备份/, /^数据检查/, /^登录设备/, /^操作记录/]);
-    for (const tab of ["数据检查", "登录设备", "操作记录", "备份"]) {
-      await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
-      await expect(page.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-selected", "true");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px ${tab}`).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width, height: 900 });
+    for (const [key, title, summary] of sections) {
+      await page.goto(`/admin/settings/${key}`);
+      await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
+      if (summary && width === 1280) await expect(page.locator(".maintenance-status")).toHaveText(summary);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px ${title}`).toBeLessThanOrEqual(1);
     }
     await page.screenshot({ path: artifact(`maintenance-${width}.png`), fullPage: true });
   }
-  // The tab lives in the address, so a reload or a shared link opens the same view.
-  await page.getByRole("tab", { name: /^操作记录/ }).click(); await expect(page).toHaveURL(/\?tab=audit$/);
-  await page.reload(); await expect(page.getByRole("tab", { name: /^操作记录/ })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: /^操作记录/ }).focus(); await page.keyboard.press("Home");
-  await expect(page.getByRole("tab", { name: /^备份/ })).toBeFocused(); await expect(page).toHaveURL(/\/admin\/maintenance$/);
+  await page.goto("/admin/maintenance?tab=audit"); await expect(page).toHaveURL(/\/admin\/settings\/audit$/);
+  await page.goto("/admin/maintenance"); await expect(page).toHaveURL(/\/admin\/settings\/backups$/);
   const create = page.getByRole("button", { name: "立即备份", exact: true });
   await create.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "立即备份" })).toBeVisible();
@@ -113,7 +111,7 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   await expect(page.getByRole("region", { name: "关于备份" })).toContainText("建议保留范围内");
   await page.keyboard.press("Escape");
   // The activity log names what each entry is about and leaves sign-ins out unless asked.
-  await page.getByRole("tab", { name: /^操作记录/ }).click();
+  await page.getByRole("navigation", { name: "设置" }).getByRole("link", { name: "操作记录" }).click();
   await expect(page.locator(".audit-table")).toContainText("生成恢复副本");
   await expect(page.locator(".audit-table")).toContainText(`《${draft.title}》`);
   await expect(page.locator(".audit-table")).not.toContainText("登录");

@@ -7,7 +7,8 @@ import { apiRequest } from "@/lib/api-client";
 import type { AdminSession, AuditPage, SessionList, IntegrityRun, MaintenanceOverview } from "@/lib/maintenance";
 import type { IntegrityReport } from "@/lib/backup";
 import { Pager } from "./pager";
-import { Card, FilterChips, Toolbar } from "./admin-page";
+import { Card, FilterChips, PageHeading, Toolbar } from "./admin-page";
+import { IntegrityDetails } from "./maintenance-workspace";
 import { auditLabel } from "@/lib/audit-labels";
 
 const date = (value: string) => new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
@@ -115,7 +116,7 @@ export function MaintenanceAudit() {
   const reset = () => { setPage(1); setExpanded(null); };
   return <section aria-labelledby="audit-title" className="maintenance-audit">
     <h2 id="audit-title" className="sr-only">操作记录</h2>
-    <div className="admin-toolbar maintenance-filter-bar">
+    <div className="lk-toolbar maintenance-filter-bar">
       <label className="sr-only" htmlFor="audit-action">操作</label>
       <select id="audit-action" aria-label="操作" value={action} onChange={event => { setAction(event.target.value); reset(); }}><option value="">全部操作</option>{audit.data?.actions.map(value => <option key={value} value={value}>{auditLabel(value)}</option>)}</select>
       <label className="toolbar-field">从<input type="date" value={from} onChange={event => { setFrom(event.target.value); reset(); }} /></label>
@@ -125,7 +126,7 @@ export function MaintenanceAudit() {
       {filtered && <button className="text-button" onClick={() => { setAction(""); setResource(""); setFrom(""); setTo(""); reset(); }}>清除筛选</button>}
       <p className="admin-toolbar-count" role="status">{audit.data ? `${audit.data.total} 条${!logins && !action && audit.data.logins ? ` · 另有 ${audit.data.logins} 次登录未显示` : ""}` : ""}</p>
     </div>
-    {more && <div className="admin-toolbar"><label className="toolbar-field maintenance-id-filter">编号<input value={resource} placeholder="文章、图片、备份等的编号，可只填一部分" onChange={event => { setResource(event.target.value); reset(); }} maxLength={100} spellCheck={false} /></label></div>}
+    {more && <div className="lk-toolbar"><label className="toolbar-field maintenance-id-filter">编号<input value={resource} placeholder="文章、图片、备份等的编号，可只填一部分" onChange={event => { setResource(event.target.value); reset(); }} maxLength={100} spellCheck={false} /></label></div>}
     {audit.error && <p className="error" role="alert">{audit.error.message}</p>}
     <Card className="table-card">
       {!!audit.data?.items.length && <table className="data-table audit-table">
@@ -150,5 +151,25 @@ export function MaintenanceAudit() {
       {audit.data && !audit.data.items.length && <p className="data-table-empty">{filtered ? "没有符合条件的记录。" : "还没有操作记录。"}</p>}
       {audit.data && audit.data.pages > 1 && <div className="card-footer"><span>共 {audit.data.total} 条</span><Pager page={audit.data.page} pages={audit.data.pages} go={value => { setPage(value); setExpanded(null); }} label="操作记录分页" /></div>}
     </Card>
+  </section>;
+}
+
+/* The record sections of the settings (plan 4.2, 2026-12-14; before: tabs of /admin/maintenance):
+   数据检查, 登录设备, 操作记录. Each is its own page with a heading that says how things stand. */
+export function SettingsRecords({ section, overview: initial }: { section: "checks" | "sessions" | "audit"; overview: MaintenanceOverview }) {
+  const overview = useQuery({ queryKey: ["maintenance", "overview"], queryFn: () => apiRequest<MaintenanceOverview>("/api/admin/maintenance?view=overview"), initialData: initial });
+  const [result, setResult] = useState<{ title: string; report: IntegrityReport } | null>(null);
+  const [error, setError] = useState("");
+  const status = overview.data;
+  const summary = section === "checks"
+    ? status.lastCheck ? (status.lastCheck.ok ? `上次检查正常（${short(status.lastCheck.at)}）` : "上次检查发现问题") : "数据还没检查过"
+    : section === "sessions" ? (status.otherSessions ? `另有 ${status.otherSessions} 个设备登录中` : "只有当前设备登录") : undefined;
+  return <section className="maintenance-workspace" aria-labelledby="records-title">
+    <PageHeading title={section === "checks" ? "数据检查" : section === "sessions" ? "登录设备" : "操作记录"} summary={summary && <span className="maintenance-status">{summary}</span>} />
+    {error && <div className="management-error" role="alert"><p>{error}</p><span>现在的数据没有被改动。</span></div>}
+    {result && <section className="maintenance-result" aria-label={result.title}><h2 aria-live="polite">{result.title}</h2><IntegrityDetails report={result.report} /></section>}
+    {section === "checks" && <MaintenanceChecks lastCheck={status.lastCheck} onResult={value => { setError(""); setResult(value); }} onError={message => { setResult(null); setError(message); }} />}
+    {section === "sessions" && <MaintenanceSessions />}
+    {section === "audit" && <MaintenanceAudit />}
   </section>;
 }

@@ -35,15 +35,15 @@ test("页面切换、打开详情栏和确认框时，内容不因滚动条出�
     expect(Math.abs(left - (1440 - right))).toBeLessThanOrEqual(1);
 
     const admin: Record<string, Awaited<ReturnType<typeof edges>>> = {};
-    for (const route of ["/admin/account", "/admin/settings", "/admin/tags", "/admin/media", "/admin/trash"]) { await page.goto(route); admin[route] = await edges(page, [".lk-side", ".admin-page-heading, .lk-page-head"]); }
+    for (const route of ["/admin/settings/account", "/admin/settings/site", "/admin/tags", "/admin/media", "/admin/trash"]) { await page.goto(route); admin[route] = await edges(page, [".lk-side", ".lk-main"]); }
     expect(Object.values(admin).some(value => value.scrolls)).toBe(true);
     expect(Object.values(admin).some(value => !value.scrolls)).toBe(true);
     expect(new Set(Object.values(admin).map(value => JSON.stringify(value.boxes))).size, JSON.stringify(admin)).toBe(1);
 
     // A detail pane opens beside the list in the page; a confirmation over it locks scrolling without
     // pushing anything aside.
-    await page.goto("/admin/maintenance");
-    const before = await edges(page, [".lk-side", ".admin-page-heading"]);
+    await page.goto("/admin/settings/backups");
+    const before = await edges(page, [".lk-side", ".lk-settings-head"]);
     await page.getByRole("button", { name: "关于备份", exact: true }).click();
     await expect(page.locator(".lk-pane")).toBeVisible();
     const withPane = await edges(page, [".lk-side", ".lk-pane"]);

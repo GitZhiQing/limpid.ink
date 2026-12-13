@@ -133,9 +133,9 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   await page.goto("/admin/media");
   await drop(page.locator(".media-drop-zone"), [second].map(file => ({ ...file, name: `媒体页拖入-${suffix}.png` })));
   await expect(page.locator(".lk-media-grid")).toContainText(`媒体页拖入-${suffix}.png`, { timeout: 20000 });
-  await page.goto("/admin/settings");
+  await page.goto("/admin/settings/site");
   await drop(page.locator("body"), [second]);
-  await expect(page).toHaveURL(/\/admin\/settings$/);
+  await expect(page).toHaveURL(/\/admin\/settings\/site$/);
   expect(faults).toEqual([]);
 });
 

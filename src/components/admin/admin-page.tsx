@@ -1,34 +1,35 @@
 "use client";
 
-/* The one page frame every admin page uses (spec: "页面骨架"): a heading with a one-line summary and the
-   page's buttons, a toolbar on one line, then the main card. Settings-like forms are rows with the
-   explanation on the left and the control on the right. */
+/* Settings pieces on white paper (plan 10, 2026-12-14): no cards. A section is a small heading and a
+   hairline; a form row keeps the explanation on the left and the control on the right; filters are the
+   same segmented buttons as the rest of the admin. */
 
+/** A page's heading: the title, an optional line under it, and its buttons. */
 export function PageHeading({ title, summary, children }: { title: string; summary?: React.ReactNode; children?: React.ReactNode }) {
-  return <div className="admin-page-heading">
-    <div><h1>{title}</h1>{summary && <p className="admin-page-description">{summary}</p>}</div>
-    {children && <div className="admin-page-actions">{children}</div>}
-  </div>;
+  return <header className="lk-page-head lk-settings-head">
+    <div><h1>{title}</h1>{summary && <p className="lk-page-summary">{summary}</p>}</div>
+    {children && <div className="lk-page-actions">{children}</div>}
+  </header>;
 }
 
+/** A row of filters, a search box or a count above a table. */
 export function Toolbar({ children, label }: { children: React.ReactNode; label?: string }) {
-  return <div className="admin-toolbar" role={label ? "group" : undefined} aria-label={label}>{children}</div>;
+  return <div className="lk-toolbar" role={label ? "group" : undefined} aria-label={label}>{children}</div>;
 }
 
-/** Status filters: one row of labelled counts. */
-export function FilterChips<T extends string>({ label, value, options, onChange}: { label: string; value: T; options: { value: T; label: string; count?: number; hidden?: boolean }[]; onChange: (value: T) => void }) {
-  const chip = (option: { value: T; label: string; count?: number }) => <button key={option.value} type="button" className="filter-chip" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
-    {option.label}{option.count !== undefined && <span className="filter-chip-count">{option.count}</span>}
-  </button>;
-  return <div className="filter-chips" role="group" aria-label={label}>
-    {options.filter(option => !option.hidden).map(chip)}
+/** Filters with counts, as segmented buttons. */
+export function FilterChips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; count?: number; hidden?: boolean }[]; onChange: (value: T) => void }) {
+  return <div className="lk-segments" role="group" aria-label={label}>
+    {options.filter(option => !option.hidden).map(option => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
+      {option.label}{option.count !== undefined && <span>{option.count}</span>}
+    </button>)}
   </div>;
 }
 
-/** A card with an optional heading row. */
+/** A section of a settings page: a heading with something at its right, then the content. */
 export function Card({ title, aside, children, className = "", label, id }: { title?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; className?: string; label?: string; id?: string }) {
-  return <section className={`admin-card ${className}`.trim()} aria-label={label} id={id}>
-    {(title || aside) && <div className="card-heading">{title && <h2>{title}</h2>}{aside && <div className="card-heading-aside">{aside}</div>}</div>}
+  return <section className={`lk-section ${className}`.trim()} aria-label={label} id={id}>
+    {(title || aside) && <div className="lk-section-head">{title && <h2>{title}</h2>}{aside && <div className="lk-section-aside">{aside}</div>}</div>}
     {children}
   </section>;
 }

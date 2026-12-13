@@ -10,17 +10,22 @@ import { apiRequest } from "@/lib/api-client";
 import { useUnsaved } from "@/lib/use-unsaved";
 import { Prose } from "@/components/public/prose";
 import { Card, FormRow, PageHeading } from "./admin-page";
-import { PaneHead, PaneSection, SplitView, useSelection } from "./ui/detail-pane";
 
+/* Site settings, in three sections of /admin/settings: 站点 (name, subtitle, description), 首页 (the
+   counts), 关于 (the about page). Each section edits the same settings record and saves it whole;
+   beside the fields it shows where they appear, live. Like every settings section, each opens with a
+   heading and a line saying what it is for. */
+
+const headings: Record<SiteSection, [string, string]> = {
+  site: ["站点", "站名、副标题和给搜索引擎的描述"],
+  home: ["首页", "首页列几篇文章，只列日期和标题"],
+  about: ["关于", "关于页的内容，排版和文章正文相同"]
+};
+
+export type SiteSection = "site" | "home" | "about";
 type Field = "title" | "subtitle" | "description" | "homePinnedCount" | "homeRecentCount" | "aboutMarkdown";
-type View = "home" | "search" | "about";
-const PREVIEW = "preview";
 const dateLabel = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
 const length = (text: string) => [...text].length;
-
-export function SettingsWorkspace({ initial, candidates, initialItem }: { initial: SettingsData; candidates: HomeCandidate[]; initialItem: string | null }) {
-  return <Settings initial={initial} candidates={candidates} initialItem={initialItem === PREVIEW ? PREVIEW : null} />;
-}
 
 /** The home page for a pair of counts, in words: how many, pinned first, what does not fit. */
 function homeSentence(candidates: HomeCandidate[], pinnedCount: number, recentCount: number) {
@@ -49,13 +54,11 @@ function MiniHome({ values, candidates, focus }: { values: SettingsValues; candi
   </div>;
 }
 
-function Settings({ initial, candidates, initialItem }: { initial: SettingsData; candidates: HomeCandidate[]; initialItem: string | null }) {
-  const drawer = useSelection(initialItem);
+export function SettingsWorkspace({ section, initial, candidates }: { section: SiteSection; initial: SettingsData; candidates: HomeCandidate[] }) {
   const [version, setVersion] = useState(initial.version);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [focus, setFocus] = useState<Field | null>(null);
-  const [view, setView] = useState<View>("home");
   const [aboutHtml, setAboutHtml] = useState<string | null>(null);
   const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema), defaultValues: initial.values });
   const values = useWatch({ control: form.control }) as SettingsValues;
@@ -74,94 +77,78 @@ function Settings({ initial, candidates, initialItem }: { initial: SettingsData;
     try { const result = await apiRequest<SettingsData>("/api/admin/settings"); setVersion(result.version); form.reset(result.values); setSaved(false); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "加载失败。"); }
   }
-  const previewOpen = drawer.open === PREVIEW;
-  // The about preview renders on the server, as on the public page; refresh it after typing pauses.
+  // The about page renders on the server, as on the public site; refresh it after typing pauses.
   const about = values.aboutMarkdown ?? "";
   useEffect(() => {
-    if (!previewOpen || view !== "about") return;
+    if (section !== "about") return;
     const timer = window.setTimeout(() => { void render.mutateAsync(about).then(result => setAboutHtml(result.html)).catch(() => undefined); }, aboutHtml === null ? 0 : 500);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [about, previewOpen, view]);
-  // Focusing a field shows where it appears: the preview switches to the view that contains it.
-  function focused(field: Field) {
-    setFocus(field);
-    setView(field === "description" ? "search" : field === "aboutMarkdown" ? "about" : "home");
-  }
-  const field = (name: Field) => ({ ...form.register(name, name === "homePinnedCount" || name === "homeRecentCount" ? { valueAsNumber: true } : undefined), id: `settings-${name}`, disabled: save.isPending, onFocus: () => focused(name), "aria-invalid": !!form.formState.errors[name] || undefined });
+  }, [about, section]);
+  const field = (name: Field) => ({ ...form.register(name, name === "homePinnedCount" || name === "homeRecentCount" ? { valueAsNumber: true } : undefined), id: `settings-${name}`, disabled: save.isPending, onFocus: () => setFocus(name), onBlur: () => setFocus(null), "aria-invalid": !!form.formState.errors[name] || undefined });
   const errors = form.formState.errors;
   const pinnedCount = Number.isFinite(values.homePinnedCount) ? values.homePinnedCount : 0;
   const recentCount = Number.isFinite(values.homeRecentCount) ? values.homeRecentCount : 1;
   const safeValues = { ...values, homePinnedCount: pinnedCount, homeRecentCount: recentCount };
 
-  const editor = <>
-    <PageHeading title="站点设置">
-      <button type="button" className="btn btn-secondary" aria-expanded={previewOpen} onClick={() => previewOpen ? drawer.close() : drawer.show(PREVIEW)}>前台预览</button>
-    </PageHeading>
-    <form className="settings-form" onSubmit={submit} noValidate>
-      <Card title="站点信息">
-        <FormRow label="站名" htmlFor="settings-title" description="博客的名字。" where={["每页左上角", "浏览器标签", "RSS 频道名"]}>
+  return <form className="settings-form" onSubmit={submit} noValidate>
+    <PageHeading title={headings[section][0]} summary={headings[section][1]} />
+    {section === "site" && <>
+      <Card>
+        <FormRow label="站名" htmlFor="settings-title" where={["每页左上角", "浏览器标签", "RSS 频道名"]}>
           <input className="field-name" {...field("title")} maxLength={40} />
-          {errors.title ? <span className="form-error">{errors.title.message}</span> : <p className="form-hint">最多 40 个字符，不能为空。</p>}
+          {errors.title && <span className="form-error">{errors.title.message}</span>}
         </FormRow>
         <FormRow label="副标题" htmlFor="settings-subtitle" description="跟在站名后面的一句话。手机上隐藏，读屏软件仍会读出。" where={["站名右侧", "首页的浏览器标签"]}>
           <input className="field-name" {...field("subtitle")} maxLength={60} />
-          <p className="form-hint">首页的浏览器标签显示为 <span className="mono">{values.title} · {values.subtitle}</span></p>
         </FormRow>
-        <FormRow label="站点描述" htmlFor="settings-description" description="页面上看不到。搜索引擎列出本站时的摘要，以及 RSS 阅读器里的频道说明。" where={["搜索结果摘要", "RSS 频道说明"]}>
+        <FormRow label="站点描述" htmlFor="settings-description" description="页面上看不到，用于搜索结果和 RSS。" where={["搜索结果摘要", "RSS 频道说明"]}>
           <textarea className="field-wide" rows={3} {...field("description")} maxLength={200} />
-          {errors.description ? <span className="form-error">{errors.description.message}</span> : <p className="form-hint">{length(values.description ?? "")} / 200 · 一两句话说清这里写什么；搜索结果通常只显示前 80 字左右</p>}
+          {errors.description ? <span className="form-error">{errors.description.message}</span> : length(values.description ?? "") > 80 && <p className="form-hint">搜索结果通常只显示前 80 字左右</p>}
         </FormRow>
       </Card>
-      <Card title="首页" aside="首页只列日期和标题">
-        <FormRow label="置顶数量" htmlFor="settings-homePinnedCount" description="首页最前面最多放几篇置顶文章。哪些算置顶，在文章编辑页的“属性 → 首页置顶”里勾选。填 0 不显示置顶。">
-          <input className="w-num" type="number" min={0} max={10} {...field("homePinnedCount")} /> <span className="form-range">0–10</span>
-          {errors.homePinnedCount && <span className="form-error">{errors.homePinnedCount.message}</span>}
-        </FormRow>
-        <FormRow label="最近更新数量" htmlFor="settings-homeRecentCount" description="置顶之后，按公开内容的更新时间再列几篇。已经在置顶里的不会重复出现；只改草稿不算更新。">
-          <input className="w-num" type="number" min={1} max={30} {...field("homeRecentCount")} /> <span className="form-range">1–30</span>
-          {errors.homeRecentCount && <span className="form-error">{errors.homeRecentCount.message}</span>}
-        </FormRow>
-        <FormRow label="按现在的文章，首页会是" description="随上面两个数字实时计算。">
-          <div className="home-result">
-            <p className="home-sentence" role="status">{homeSentence(candidates, pinnedCount, recentCount)}</p>
-            <MiniHome values={safeValues} candidates={candidates} focus={null} />
-          </div>
-        </FormRow>
-      </Card>
-      <Card title="关于页面" aside="Markdown">
-        <FormRow label="正文" htmlFor="settings-aboutMarkdown" description="/about 页面的全部内容，排版和文章正文相同。图片请先上传到媒体库，再插入。点“前台预览”可以看到排版后的样子。" where={["/about"]}>
-          <textarea className="settings-markdown" rows={9} aria-label="关于 Markdown" {...field("aboutMarkdown")} />
-          {errors.aboutMarkdown && <span className="form-error">{errors.aboutMarkdown.message}</span>}
-        </FormRow>
-      </Card>
-      {error && <div className="management-error" role="alert"><p>{error}</p><button type="button" className="text-button" onClick={reload}>重新加载</button></div>}
-      <div className="save-bar">
-        <span className="management-save-status" role="status" data-dirty={dirty || undefined}>{save.isPending ? "保存中…" : dirty ? "有未保存的修改" : saved ? "已保存" : "所有修改已保存"}</span>
-        <span className="grow" />
-        {dirty && <button type="button" className="text-button" onClick={() => { form.reset(); setSaved(false); }} disabled={save.isPending}>撤销修改</button>}
-        <button className="btn btn-primary" type="submit" disabled={save.isPending || !dirty}>保存设置</button>
-      </div>
-    </form>
-  </>;
-  return <section className="management-workspace settings-workspace">
-    <SplitView selection={drawer} list={editor} label="前台预览">{previewOpen && <>
-      <PaneHead title="前台预览">
-        <div className="view-switch" role="group" aria-label="预览视图">{([["home", "首页"], ["search", "搜索结果"], ["about", "关于"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setFocus(null); }}>{label}</button>)}</div>
-      </PaneHead>
-      <PaneSection>
-        {view === "home" && <>
+      <Card title="在别处的样子" label="前台预览">
+        <div className="settings-previews">
           <div className="preview-window"><div className="preview-tab" data-highlight={focus === "title" || focus === "subtitle" ? "" : undefined}>{values.title} · {values.subtitle}</div><MiniHome values={safeValues} candidates={candidates} focus={focus} /></div>
-          <p className="lk-note">浏览器标签、页头和首页列表。点进左边的输入框，这里会标出它的位置。</p>
-        </>}
-        {view === "search" && <>
-          <p className="lk-note preview-label">搜索引擎列出首页时大致是这样</p>
-          <div className="serp"><p className="serp-url">limpid.ink</p><p className="serp-title" data-highlight={focus === "title" || focus === "subtitle" ? "" : undefined}>{values.title} · {values.subtitle}</p><p className="serp-text" data-highlight={focus === "description" ? "" : undefined}>{values.description ? (length(values.description) > 80 ? `${[...values.description].slice(0, 80).join("")}…` : values.description) : <span className="muted">（没有描述时，搜索引擎会自己从页面里摘一段）</span>}</p></div>
-          <p className="lk-note preview-label">RSS 阅读器里</p>
-          <div className="serp"><p className="serp-title rss" data-highlight={focus === "title" ? "" : undefined}>{values.title}</p><p className="serp-text" data-highlight={focus === "description" ? "" : undefined}>{values.description}</p></div>
-        </>}
-        {view === "about" && <div className="settings-about-preview">{aboutHtml === null ? <p className="muted" role="status">正在生成预览…</p> : <Prose html={aboutHtml} />}</div>}
-      </PaneSection>
-    </>}</SplitView>
-  </section>;
+          <div className="settings-serp">
+            <p className="preview-label">搜索结果</p>
+            <div className="serp"><p className="serp-url">limpid.ink</p><p className="serp-title" data-highlight={focus === "title" || focus === "subtitle" ? "" : undefined}>{values.title} · {values.subtitle}</p><p className="serp-text" data-highlight={focus === "description" ? "" : undefined}>{values.description ? (length(values.description) > 80 ? `${[...values.description].slice(0, 80).join("")}…` : values.description) : <span className="muted">（没有描述时，搜索引擎会自己从页面里摘一段）</span>}</p></div>
+            <p className="preview-label">RSS 阅读器</p>
+            <div className="serp"><p className="serp-title rss" data-highlight={focus === "title" ? "" : undefined}>{values.title}</p><p className="serp-text" data-highlight={focus === "description" ? "" : undefined}>{values.description}</p></div>
+          </div>
+        </div>
+      </Card>
+    </>}
+    {section === "home" && <Card>
+      <FormRow label="置顶数量" htmlFor="settings-homePinnedCount" description="首页最前面最多放几篇置顶文章。在文章的属性行里勾“首页置顶”。填 0 不显示置顶。">
+        <input className="w-num" type="number" min={0} max={10} {...field("homePinnedCount")} /> <span className="form-range">0–10</span>
+        {errors.homePinnedCount && <span className="form-error">{errors.homePinnedCount.message}</span>}
+      </FormRow>
+      <FormRow label="最近更新数量" htmlFor="settings-homeRecentCount" description="置顶之后，按公开内容的更新时间再列几篇。只改草稿不算更新。">
+        <input className="w-num" type="number" min={1} max={30} {...field("homeRecentCount")} /> <span className="form-range">1–30</span>
+        {errors.homeRecentCount && <span className="form-error">{errors.homeRecentCount.message}</span>}
+      </FormRow>
+      <FormRow label="按现在的文章，首页会是">
+        <div className="home-result">
+          <p className="home-sentence" role="status">{homeSentence(candidates, pinnedCount, recentCount)}</p>
+          <MiniHome values={safeValues} candidates={candidates} focus={focus} />
+        </div>
+      </FormRow>
+    </Card>}
+    {section === "about" && <Card>
+      <div className="settings-about">
+        <label className="sr-only" htmlFor="settings-aboutMarkdown">关于 Markdown</label>
+        <textarea className="settings-markdown" rows={16} aria-label="关于 Markdown" {...field("aboutMarkdown")} />
+        <div className="settings-about-preview" aria-label="关于页预览">{aboutHtml === null ? <p className="muted" role="status">正在生成预览…</p> : <Prose html={aboutHtml} />}</div>
+      </div>
+      {errors.aboutMarkdown && <span className="form-error">{errors.aboutMarkdown.message}</span>}
+    </Card>}
+    {error && <div className="management-error" role="alert"><p>{error}</p><button type="button" className="text-button" onClick={reload}>重新加载</button></div>}
+    <div className="save-bar" data-dirty={dirty || undefined}>
+      <span className="management-save-status" role="status">{save.isPending ? "保存中…" : dirty ? "有未保存的修改" : saved ? "已保存" : ""}</span>
+      <span className="grow" />
+      {dirty && <button type="button" className="text-button" onClick={() => { form.reset(); setSaved(false); }} disabled={save.isPending}>撤销修改</button>}
+      <button className="btn btn-primary btn-sm" type="submit" disabled={save.isPending || !dirty}>保存</button>
+    </div>
+  </form>;
 }

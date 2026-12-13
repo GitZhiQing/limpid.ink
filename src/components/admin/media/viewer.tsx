@@ -16,7 +16,7 @@ import { useToast } from "../ui/toast";
 
 const uploaded = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
 const stateLabels = { processing: "上传未完成", failed: "上传失败", recycled: "已回收", ready: "" } as const;
-export const referenceHref = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/settings";
+export const referenceHref = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/settings/about";
 type Values = { alt: string; caption: string; source: string };
 
 export function MediaViewer({ id, listed, position, step, close, updated }: {

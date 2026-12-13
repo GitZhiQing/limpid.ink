@@ -25,7 +25,6 @@
   --radius: 2px;
   --card-radius: 4px;
 }
-.admin-card { border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); }
 
 /* Fields use the reading site's style unchanged (globals.css): a barely-there fill, a reserved 2px
    transparent border, and focus only turns that border blue. On white cards this reads exactly as on
@@ -114,45 +113,20 @@
 }
 @media (max-height: 620px) { .login-shell { align-items: start; padding-top: 24px; padding-bottom: 24px; } }
 
-/* ---------- Page frame: heading, toolbar, main card ----------
-   Admin headings are sans-serif: serif type stays with the reading site. */
-.admin-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; min-height: 52px; margin-bottom: 16px; }
-.admin-page-heading h1 { margin: 0; font: 600 20px/1.4 var(--font-sans); }
-.admin-page-description { margin: 2px 0 0; color: var(--admin-text-2); font-size: var(--fs-sm); }
-.admin-page-heading > :last-child:not(:first-child) { flex: none; }
-/* The toolbar: search, status filters and a count on one line. Fields here sit on the gray canvas. */
-.admin-toolbar { --color-field: var(--admin-card); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: var(--control-md); margin-bottom: 12px; }
-/* The search box gives way first (down to 140px), so the filters and the count stay on one line beside
-   it even when the drawer narrows the list. Only phones let the toolbar wrap. */
-.admin-toolbar input[type="search"] { flex: 0 1 260px; width: 260px; min-width: 140px; max-width: 100%; }
-.admin-toolbar-count { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
-.admin-toolbar-note { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); }
-/* Status filters: labels with counts. The current one is a white chip with a hairline. */
-.filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.filter-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); white-space: nowrap; }
-.filter-chip:hover { background: rgba(0, 0, 0, .035); color: var(--admin-text); }
-.filter-chip[aria-pressed="true"] { background: var(--admin-card); color: var(--admin-text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--admin-border); }
-.filter-chip:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-.filter-chip-count { color: #8a8980; font: 400 var(--fs-xs)/1 var(--font-sans); }
-@media (min-width: 641px) { .admin-toolbar { flex-wrap: nowrap; } .filter-chips { flex-wrap: nowrap; } }
-/* Cards: an optional heading row, then content flush with the edges (tables) or padded (.card-body). */
-.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 18px; border-bottom: 1px solid #efeee9; }
-.card-heading h2 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
-.card-heading-aside { display: flex; align-items: center; gap: 12px; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.card-body { padding: 16px 18px; }
-.card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 44px; padding: 6px 16px; border-top: 1px solid #efeee9; color: var(--admin-text-2); font-size: var(--fs-xs); }
+.lk-toolbar-count, .admin-toolbar-count { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
+.lk-toolbar-note, .admin-toolbar-note { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); }
+.card-body { padding: 4px 0 0; }
+.card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--lk-line); color: var(--lk-muted); font-size: 12px; }
 .card-footer .pager { margin: 0; gap: 16px; }
-.admin-card + .admin-card { margin-top: 16px; }
-.admin-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
-.admin-split > .admin-card + .admin-card { margin-top: 0; }
+.admin-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px 40px; }
 
 /* Data tables: 36px header, 44px rows. A row that opens the drawer highlights on hover and, while it is
    shown in the drawer, gets a pale blue fill and a blue rule on the left. */
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
-.data-table th { height: 36px; padding: 0 12px; border-bottom: 1px solid #efeee9; background: #fafaf8; color: var(--admin-text-2); font-size: var(--fs-xs); font-weight: 400; text-align: left; white-space: nowrap; }
-.data-table td { height: 44px; padding: 4px 12px; border-bottom: 1px solid #efeee9; vertical-align: middle; }
-.data-table :is(th, td):first-child { padding-left: 16px; }
-.data-table :is(th, td):last-child { padding-right: 16px; }
+.data-table th { height: 36px; padding: 0 12px; border-bottom: 1px solid var(--lk-line); background: transparent; color: var(--admin-text-2); font-size: var(--fs-xs); font-weight: 400; text-align: left; white-space: nowrap; }
+.data-table td { height: 44px; padding: 4px 12px; border-bottom: 1px solid var(--lk-line); vertical-align: middle; }
+.data-table :is(th, td):first-child { padding-left: 0; }
+.data-table :is(th, td):last-child { padding-right: 0; }
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .data-table thead tr:first-child th:first-child { border-top-left-radius: var(--card-radius); }
 .data-table thead tr:first-child th:last-child { border-top-right-radius: var(--card-radius); }
@@ -168,14 +142,10 @@
 .data-table .cell-actions { width: 1%; text-align: right; white-space: nowrap; }
 .data-table .cell-actions > * + * { margin-left: 6px; }
 .data-table .none { color: #9a998f; }
-.data-table-empty { margin: 0; padding: 40px 16px; color: var(--admin-text-2); font-size: var(--fs-base); text-align: center; }
-/* "详情 ›": quiet until its row is hovered or shown in the drawer. */
+.data-table-empty { margin: 0; padding: 32px 0; color: var(--lk-faint); font-size: 14px; }
+/* "详情": quiet until its row is hovered or open. */
 .btn-row.row-details { border-color: transparent; background: transparent; color: var(--admin-text-2); }
-tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .btn-row.row-details:focus-visible { border-color: var(--admin-border); background: var(--admin-card); color: var(--admin-text); }
-.tag-text { color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
-.tag-text::before { content: "#"; color: var(--color-placeholder); }
-.tag-list-inline { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
-.data-table .tag-list-inline { flex-wrap: nowrap; }
+tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .btn-row.row-details[aria-expanded="true"], .btn-row.row-details:focus-visible { border-color: var(--admin-border); background: var(--admin-card); color: var(--admin-text); }
 
 /* Settings rows: the explanation on the left stays visible; the control sits on the right. */
 .form-row { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 10px 40px; padding: 18px 20px; border-bottom: 1px solid #efeee9; }
@@ -195,21 +165,15 @@ tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .bt
 .checklist li[data-ok] { color: var(--admin-ok); }
 .checklist li[data-ok]::before { content: "✓"; color: var(--admin-ok); }
 /* The save bar sticks to the bottom of the window while there is anything to save. */
-.save-bar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 16px calc(var(--admin-gutter) * -1) -56px; padding: 12px var(--admin-gutter); border-top: 1px solid var(--admin-border); background: rgba(255, 255, 255, .96); color: var(--admin-text-2); font-size: var(--fs-sm); }
+.save-bar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 24px 0 -56px; padding: 12px 0; border-top: 1px solid var(--lk-line); background: rgba(255, 255, 255, .96); color: var(--lk-muted); font-size: 13px; }
 .save-bar > .grow { flex: 1; }
-.save-bar [data-dirty] { color: var(--admin-warn); }
-.save-bar [data-dirty]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #b7791f; vertical-align: 1px; }
+.save-bar[data-dirty] .management-save-status { color: var(--admin-warn); }
+.save-bar[data-dirty] .management-save-status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #b7791f; vertical-align: 1px; }
 
 /* ---------- Notices and empty states ---------- */
 .admin-notice { margin: 0 0 12px; padding: 8px 12px; border: 1px solid #cfe3d6; border-radius: var(--radius); background: var(--admin-ok-bg); color: var(--admin-ok); font-size: var(--fs-sm); }
-.table-card { overflow: hidden; }
-.admin-empty-card { margin: 0; padding: 48px 16px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); color: var(--admin-text-2); font-size: var(--fs-base); text-align: center; }
 
 /* ---------- Import and export (a dialog) ---------- */
-/* Page actions: secondary tools sit to the left of the one primary button. */
-.admin-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-/* A button that opens a pane reads as pressed while its pane is open. */
-.admin-page-actions .btn-secondary[aria-expanded="true"] { border-color: var(--color-link); background: var(--admin-selected); color: var(--color-link); }
 .transfer-actions { display: grid; justify-items: start; gap: 6px; margin-bottom: 8px; }
 .content-transfer .disclosure { display: block; width: 100%; margin-top: 8px; }
 .content-transfer .file-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0; color: var(--admin-text-2); font-size: var(--fs-xs); }
@@ -228,11 +192,8 @@ tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .bt
 .step-list > li::before { content: counter(step); position: absolute; left: 0; top: 2px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--admin-selected); color: var(--color-link); font: 600 11px/1 var(--font-sans); }
 .step-list b { color: var(--admin-text); font-weight: 500; }
 
-/* ---------- Moments ----------
-   A full-width list; writing and editing happen in the drawer. */
 
 /* ---------- Settings and account ---------- */
-.settings-form .admin-card + .admin-card, .settings-form .admin-card + .management-error { margin-top: 16px; }
 .settings-markdown { width: 100%; font: var(--fs-sm)/1.8 var(--font-mono); }
 .form-range { margin-left: 6px; color: var(--admin-text-2); font-size: var(--fs-xs); }
 .account-current { margin: 0; color: var(--admin-text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
@@ -271,14 +232,6 @@ tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .bt
 @media (max-width: 1100px) { .home-result { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .account-fields-pair { grid-template-columns: minmax(0, 1fr); } }
 
-/* ---------- Taxonomy ---------- */
-.taxonomy-name { color: var(--admin-text); font-weight: 500; }
-/* Short tables: the name column takes what is left but never collapses below a readable width. */
-.taxonomy-table .cell-fill { min-width: 8em; max-width: none; white-space: normal; overflow-wrap: anywhere; }
-.tag-hash { margin-right: 1px; color: var(--color-placeholder); font-weight: 400; }
-.usage-unused { color: var(--admin-warn); }
-.inline-form { display: flex; gap: 8px; }
-.inline-form input { flex: 1; min-width: 0; }
 
 /* ---------- Media: shared bits (the page itself is in workspace.css) ---------- */
 .quota-bar { position: relative; width: 90px; height: 4px; overflow: hidden; border-radius: 2px; background: var(--admin-border); }
@@ -351,34 +304,16 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .maintenance-status .warn { color: var(--admin-warn); }
 /* Each fact wraps as a whole, never mid-phrase. */
 .maintenance-status > span:not([aria-hidden]) { white-space: nowrap; }
-.maintenance-tabs { display: flex; gap: 4px; margin: -4px 0 20px; overflow-x: auto; border-bottom: 1px solid var(--admin-border); scrollbar-width: none; }
-.maintenance-tabs::-webkit-scrollbar { display: none; }
-.maintenance-tabs > button { position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; margin-bottom: -1px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--admin-text-2); font-size: var(--fs-base); white-space: nowrap; }
-.maintenance-tabs > button:hover { color: var(--admin-text); }
-.maintenance-tabs > button[aria-selected="true"] { border-bottom-color: var(--color-link); color: var(--admin-text); font-weight: 600; }
-.maintenance-tabs > button:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
-.maintenance-tab-count { color: #8a8980; font: 400 var(--fs-xs)/1 var(--font-sans); }
-.maintenance-tab-flag { width: 7px; height: 7px; border-radius: 50%; background: #c48a1d; }
 .maintenance-panel { min-width: 0; }
 /* Results and errors of the last action sit between the tabs and the panel. */
 .maintenance-workspace > .maintenance-result, .maintenance-workspace > .management-error, .maintenance-workspace > .admin-notice { margin: 0 0 16px; }
-.maintenance-result { padding: 14px 20px; border: 1px solid #cfe3d6; border-radius: var(--card-radius); background: var(--admin-card); font-size: var(--fs-sm); }
+.maintenance-result { padding: 12px 16px; border-left: 3px solid #3d7a52; border-radius: var(--lk-radius); background: var(--lk-wash); font-size: var(--fs-sm); }
 .maintenance-result h2 { margin-bottom: 8px; }
 .maintenance-result p { margin: 6px 0; }
 .maintenance-next-steps { display: grid; gap: 6px; margin: 10px 0; padding-left: 20px; }
 .maintenance-next-steps code { display: block; margin-top: 2px; padding: 4px 8px; border-radius: var(--radius); background: var(--admin-canvas); font-size: 11px; overflow-wrap: anywhere; }
 .maintenance-path { display: block; min-width: 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .mono.maintenance-path { font-size: 11px; }
-/* Status card: three parts, each fine (a green tick) or worth a look (an amber mark and a button). When
-   the drawer leaves little room the parts stack. */
-.health-card { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; container-type: inline-size; }
-.health-card > div { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 14px 18px; border-left: 1px solid #efeee9; }
-.health-card > div:first-child { border-left: 0; }
-.health-card b { display: block; font-size: var(--fs-base); font-weight: 500; }
-.health-card p { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.health-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--admin-ok-bg); color: var(--admin-ok); font-size: var(--fs-base); font-weight: 700; }
-[data-state="attention"] > .health-icon { background: var(--admin-warn-bg); color: var(--admin-warn); }
-@media (max-width: 1100px) { .health-card { grid-template-columns: minmax(0, 1fr); } .health-card > div { border-left: 0; border-top: 1px solid #efeee9; } .health-card > div:first-child { border-top: 0; } }
 .backup-when { font-weight: 500; }
 .backup-ago { margin-left: 8px; color: #8a8980; font-size: var(--fs-xs); }
 .warn-text { margin-top: 6px !important; color: var(--admin-warn) !important; }
@@ -418,11 +353,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 /* Phones: tables become stacked rows. The first cell (title, time) takes the whole first line; status
    and the row's button sit on the right; other cells follow in small type. */
 @media (max-width: 640px) {
-  .admin-page-heading { flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; min-height: 0; }
-  .admin-page-actions { width: 100%; justify-content: flex-start; }
-  .admin-page-heading h1 { font-size: 19px; }
-  .admin-toolbar input[type="search"] { width: 100%; }
-  .admin-toolbar-count, .admin-toolbar-note { margin-left: auto; }
   .data-table thead { display: none; }
   .data-table, .data-table tbody { display: block; }
   .data-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; border-bottom: 1px solid #efeee9; }
@@ -441,8 +371,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
   .audit-table td:first-child, .audit-table td:nth-child(2) { width: auto; }
   .audit-details-row td { flex: 1 0 100%; padding: 0 0 4px; }
   .audit-details-row .facts { grid-template-columns: 72px minmax(0, 1fr); }
-  .maintenance-tabs > button { padding: 0 10px; font-size: var(--fs-sm); }
-  .save-bar { margin-bottom: -40px; }
 
   .confirm-dialog { padding: 24px 20px; }
 

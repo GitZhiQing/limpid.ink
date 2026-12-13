@@ -1,10 +1,4 @@
-import { requireAdminPage } from "@/server/auth-page";
-import { accountService } from "@/server/account";
-import { AccountWorkspace } from "@/components/admin/account-workspace";
+import { permanentRedirect } from "next/navigation";
 
-export const metadata = { title: "账号" };
-export const runtime = "nodejs";
-export default async function AccountPage() {
-  const admin = await requireAdminPage();
-  return <AccountWorkspace initial={accountService().read(admin.user.id)} />;
-}
+// The account is a section of the settings now (2026-12-14).
+export default function AccountPage() { permanentRedirect("/admin/settings/account"); }

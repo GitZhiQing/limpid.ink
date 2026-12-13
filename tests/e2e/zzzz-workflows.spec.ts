@@ -71,17 +71,16 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
   expect((await context.request.patch(`/api/admin/moments/${note.id}`, { headers: { Origin: origin }, data: { expectedVersion: note.version, visibility: "private" } })).status()).toBe(200);
   expect((await context.request.get(`/moments/${note.id}`)).status()).toBe(404);
   // Data check: the tab runs it and the heading and the tab marker update to the result.
-  await page.goto("/admin/maintenance?tab=checks"); await page.getByRole("button", { name: "检查站点数据", exact: true }).click(); await expect(page.getByRole("heading", { name: "检查完成，数据完好", exact: true })).toBeVisible();
-  await expect(page.locator(".maintenance-status")).toContainText("数据检查正常"); await expect(page.locator(".maintenance-check-state")).toContainText("上次检查正常");
-  await expect(page.getByRole("tab", { name: /^数据检查/ }).locator(".maintenance-tab-flag")).toHaveCount(0);
+  await page.goto("/admin/settings/checks"); await page.getByRole("button", { name: "检查站点数据", exact: true }).click(); await expect(page.getByRole("heading", { name: "检查完成，数据完好", exact: true })).toBeVisible();
+  await expect(page.locator(".maintenance-status")).toContainText("上次检查正常"); await expect(page.locator(".maintenance-check-state")).toContainText("上次检查正常");
   const other = await browser.newContext(); await session(other);
   try {
-    await page.reload(); await expect(page.locator(".maintenance-status")).toContainText(/另有 \d+ 个设备登录中/);
-    await page.getByRole("tab", { name: /^登录设备/ }).click(); await expect(page.locator(".session-table")).toContainText("当前设备");
+    await page.goto("/admin/settings/sessions"); await expect(page.locator(".maintenance-status")).toContainText(/另有 \d+ 个设备登录中/);
+    await expect(page.locator(".session-table")).toContainText("当前设备");
     await page.getByRole("button", { name: "让其他设备全部退出", exact: true }).click(); await page.getByRole("button", { name: "确认退出", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
     expect((await other.request.get(`${origin}/api/admin/session`)).status()).toBe(401); expect((await context.request.get("/api/admin/session")).status()).toBe(200);
     await expect(page.locator(".maintenance-status")).toContainText("只有当前设备登录");
-    await page.getByRole("tab", { name: /^操作记录/ }).click(); await page.getByRole("combobox", { name: "操作", exact: true }).selectOption("session.revoke"); await expect(page.locator(".audit-table")).toContainText("让设备退出登录"); await expect(page.locator(".audit-table")).toContainText("其他全部设备");
+    await page.goto("/admin/settings/audit"); await page.getByRole("combobox", { name: "操作", exact: true }).selectOption("session.revoke"); await expect(page.locator(".audit-table")).toContainText("让设备退出登录"); await expect(page.locator(".audit-table")).toContainText("其他全部设备");
   } finally { await other.close(); }
   await page.setViewportSize({ width: 320, height: 900 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: artifact("maintenance-records-320.png"), fullPage: true });

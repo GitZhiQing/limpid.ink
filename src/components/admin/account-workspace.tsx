@@ -53,7 +53,7 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
   const emailBusy = emailForm.formState.isSubmitting, passwordBusy = passwordForm.formState.isSubmitting;
   const characters = [...(password ?? "")].length;
   return <section className="management-workspace account-workspace">
-    <PageHeading title="账号" />
+    <PageHeading title="账号" summary="登录后台用的邮箱和密码" />
     {notice && <p className="admin-notice" role="status">{notice}</p>}
     {error && <div className="management-error" role="alert"><p>{error}</p></div>}
     <form onSubmit={changeEmail} noValidate aria-labelledby="account-email-title">

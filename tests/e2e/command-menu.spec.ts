@@ -47,7 +47,7 @@ test("⌘K 命令面板：跳转页面、搜索内容；编辑器里留给“插
   await page.keyboard.type("shezhi");
   await expect(menu.getByRole("option")).toHaveCount(1);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/admin\/settings$/);
+  await expect(page).toHaveURL(/\/admin\/settings\/site$/);
   await expect(menu).toHaveCount(0);
 
   // Content: a match in the draft text shows the words around it and opens the editor.

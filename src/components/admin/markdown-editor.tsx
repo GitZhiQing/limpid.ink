@@ -57,7 +57,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
           target.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.media" });
           setInserting(from);
         }),
-        placeholder("写点什么。行首输入 / 可以插入小标题、列表、图片…"),
+        placeholder("写点什么，或输入 / 插入内容"),
         editable.current.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
         Prec.highest(keymap.of([
           { key: "Mod-b", run: target => format(target, "bold") },

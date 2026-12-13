@@ -13,6 +13,7 @@ import { useCommandMenu } from "../command-menu";
 import { LogoutButton } from "../logout-button";
 import { useToast } from "../ui/toast";
 import { SidebarCategories } from "./sidebar-categories";
+import { PLACE_COOKIE } from "@/lib/admin-place";
 
 /* The admin sidebar (plan 4.1): what you can make, where things are, and how many of each.
    Article states, categories and tags filter the article list through its address, the same
@@ -89,14 +90,30 @@ function SidebarBody() {
     </nav>
     <div className="lk-side-foot">
       <Link href="/admin/trash" className="lk-side-link" aria-current={current(path.startsWith("/admin/trash"))}>回收站<Count value={data?.trash || undefined} /></Link>
-      <Link href="/admin/settings" className="lk-side-link" aria-current={current(["/admin/settings", "/admin/account", "/admin/maintenance"].some(prefix => path.startsWith(prefix)))}>设置</Link>
+      <Link href="/admin/settings/site" className="lk-side-link" aria-current={current(path.startsWith("/admin/settings"))}>设置</Link>
       <a href="/" className="lk-side-link" target="_blank" rel="noopener">查看博客<span className="lk-side-external" aria-hidden="true">↗</span></a>
       <LogoutButton />
     </div>
   </>;
 }
 
-/** Desktop: a fixed sidebar. ≤900px: a slim top bar whose menu opens the same sidebar from the left. */
+/** Phones (≤640px, plan 4.3): five tabs at the bottom — 文章, 小记, 素材, 设置 and 搜索. Hidden while an
+ *  article is open, so the editor keeps the height. The rest of the sidebar stays behind "菜单". */
+function PhoneTabs() {
+  const path = usePathname();
+  const menu = useCommandMenu();
+  const tab = (href: string, label: string, match: string) => <Link href={href} className="lk-tab" aria-current={path.startsWith(match) ? "page" : undefined}>{label}</Link>;
+  return <nav className="lk-tabs" aria-label="主要入口">
+    {tab("/admin/posts", "文章", "/admin/posts")}
+    {tab("/admin/moments", "小记", "/admin/moments")}
+    {tab("/admin/media", "素材", "/admin/media")}
+    {tab("/admin/settings/site", "设置", "/admin/settings")}
+    {menu && <button type="button" className="lk-tab" onClick={menu.open}>搜索</button>}
+  </nav>;
+}
+
+/** Desktop: a fixed sidebar. ≤900px: a slim top bar whose menu opens the same sidebar from the left;
+ *  ≤640px also the tabs at the bottom. */
 export function Sidebar() {
   const path = usePathname();
   const params = useSearchParams();
@@ -104,6 +121,11 @@ export function Sidebar() {
   const newArticle = useNewArticle();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setOpen(false); }, [path, params.toString()]);
+  // Where the owner is, for /admin to return to (a year; admin paths only, checked when read).
+  useEffect(() => {
+    const query = params.toString();
+    document.cookie = `${PLACE_COOKIE}=${encodeURIComponent(query ? `${path}?${query}` : path)}; path=/admin; max-age=31536000; samesite=lax`;
+  }, [path, params]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "n") return;
@@ -128,5 +150,6 @@ export function Sidebar() {
         </Dialog.Portal>
       </Dialog.Root>
     </header>
+    <PhoneTabs />
   </>;
 }
