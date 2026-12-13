@@ -102,10 +102,13 @@ function ToolIcon({ kind }: { kind: "quote" | "list" | "code" | "link" | "undo" 
   return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[kind]} /></svg>;
 }
 
-export default function MarkdownEditor({ value, onChange, onComposition, onUploads, readOnly = false }: {
+export default function MarkdownEditor({ value, onChange, onComposition, onUploads, focusRef, readOnly = false }: {
   value: string; onChange: (value: string) => void; onComposition: (active: boolean) => void;
   /** How many pasted or dropped image batches are still uploading. */
-  onUploads?: (count: number) => void; readOnly?: boolean;
+  onUploads?: (count: number) => void;
+  /** Set to a function that puts the caret at the start of the text (Enter in the title). */
+  focusRef?: React.RefObject<() => void>;
+  readOnly?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
@@ -123,7 +126,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
         history(), markdown(), syntaxHighlighting(writingHighlight), drawSelection(), highlightActiveLine(), highlightSpecialChars(),
         codeLines, EditorView.lineWrapping, highlightSelectionMatches(), search({ top: true }),
         imageUploads(count => { setUploading(count); callbacks.current.onUploads?.(count); }),
-        placeholder("从这里开始写作…（可直接粘贴或拖入图片）"),
+        placeholder("写点什么"),
         editable.current.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
         Prec.highest(keymap.of([
           { key: "Mod-b", run: view => format(view, "bold") },
@@ -179,6 +182,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
       ] })
     });
     editor.current = view;
+    if (focusRef) focusRef.current = () => { view.focus(); view.dispatch({ selection: EditorSelection.cursor(0), scrollIntoView: true }); };
     return () => { view.destroy(); editor.current = null; };
     // One persistent CodeMirror instance keeps the selection and undo history across view modes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,7 +211,8 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
       </div>
     </div>
     <div className="markdown-editor" ref={container} data-drop-hint="松开即可插入图片" />
-    <div className="editor-position-bar"><span>{metrics.characters.toLocaleString("zh-CN")} 字</span><span>行 {metrics.line}，列 {metrics.column}</span>{uploading > 0 && <span className="upload-pending" role="status">图片上传中，完成后自动插入</span>}<span className="save-shortcut">自动保存</span></div>
+    <div className="editor-count" aria-hidden="true">{metrics.characters.toLocaleString("zh-CN")} 字</div>
+    {uploading > 0 && <span className="sr-only" role="status">图片上传中，完成后自动插入</span>}
     <MediaPicker open={selectingImages} onOpenChange={value => { setSelectingImages(value); if (!value) editor.current?.focus(); }} onSelect={(items, layout, columns) => {
       const view = editor.current; if (!view || readOnly) return;
       const snippet = imagesMarkdown(items, layout, columns);

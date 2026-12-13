@@ -19,14 +19,15 @@ test("浏览器版本比较与三方合并真实保存，公开快照保持不�
   // The autosave after this edit meets the newer server draft and stops at a conflict.
   await editor.fill("本地A\n共同B\n共同C");
   await expect(page.getByTestId("save-status")).toContainText("版本冲突");
-  await page.getByRole("button", { name: "比较并合并冲突", exact: true }).click();
+  await page.getByRole("button", { name: "比较并合并", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "合并版本冲突" })).toBeVisible();
   const merge = page.getByLabel("合并后 Markdown", { exact: true }); await expect(merge).toHaveValue("本地A\n共同B\n服务器C");
   await page.getByRole("button", { name: "确认保存合并草稿", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0); await expect(editor).toContainText("服务器C");
   const saved = await (await context.request.get(`/api/admin/posts/${post.id}`)).json(); expect(saved.publishedRevisionId).toBe(baseId); expect(saved.draft.markdown).toBe("本地A\n共同B\n服务器C");
   const publicPost = await (await context.request.get(`/api/posts/${draft.slug}`)).json(); expect(publicPost.html).toContain("共同C"); expect(publicPost.html).not.toContain("本地A");
-  await page.getByText("更多", { exact: true }).click(); await page.getByRole("button", { name: "版本历史", exact: true }).click();
-  await page.getByRole("button", { name: "比较第 2 版与当前草稿", exact: true }).click(); await expect(page.getByRole("region", { name: "版本差异" })).toContainText("本地A");
+  await page.getByRole("button", { name: "更多操作" }).click(); await page.getByRole("menuitem", { name: "版本历史" }).click();
+  await page.getByRole("complementary", { name: "版本列表" }).getByRole("button", { name: /^第 2 版/ }).click();
+  await page.getByRole("button", { name: /^和当前草稿比/ }).click(); await expect(page.getByLabel("与当前草稿的差异")).toContainText("本地A");
   await page.setViewportSize({ width: 320, height: 900 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   expect(faults).toEqual([]);
 });

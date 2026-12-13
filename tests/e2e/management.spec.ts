@@ -13,27 +13,15 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     const reader = await anonymous.newPage();
     expect((await anonymous.request.get(`${origin}/api/admin/settings`)).status()).toBe(401);
     expect((await anonymous.request.post(`${origin}/api/admin/moments`, { headers: { Origin: origin }, data: { id: randomUUID(), text: "不应写入" } })).status()).toBe(401);
-    // New categories and tags are made in the pane beside the tables; the address name is checked as it is typed.
-    await page.goto("/admin/taxonomy");
-    const add = page.getByRole("button", { name: "新增", exact: true });
-    await add.click();
-    const createDrawer = page.getByRole("region", { name: "新增分类" });
-    await expect(createDrawer).toBeVisible();
-    await expect(page).toHaveURL(/\?item=taxonomy%3Anew$/);
-    await createDrawer.getByRole("textbox", { name: "名称", exact: true }).fill("随笔管理测试");
-    const slugField = createDrawer.getByRole("textbox", { name: "网址名（英文）", exact: true });
-    await slugField.fill("Bad Slug");
-    await expect(createDrawer.locator(".checklist li").first()).not.toHaveAttribute("data-ok");
-    await expect(createDrawer.getByRole("button", { name: "创建分类", exact: true })).toBeDisabled();
-    await slugField.fill(`essay-${suffix}`);
-    await expect(createDrawer.locator(".checklist li[data-ok]")).toHaveCount(2);
-    await createDrawer.getByRole("button", { name: "创建分类", exact: true }).click();
-    // After creating, the pane shows the new item and the table has it.
-    await expect(page.getByRole("region", { name: "分类“随笔管理测试”详情" })).toBeVisible();
-    await expect(page.locator(".admin-split")).toContainText("随笔管理测试");
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".lk-pane")).toHaveCount(0);
-    await expect(page).toHaveURL(/\/admin\/taxonomy$/);
+    // A category is made in the sidebar: ＋, a name, and the address it will get (here typed).
+    await page.goto("/admin/posts");
+    const sidebar = page.getByRole("complementary", { name: "侧栏" });
+    await sidebar.getByRole("group", { name: "分类" }).hover();
+    await sidebar.getByRole("button", { name: "新建分类" }).click();
+    await sidebar.getByRole("textbox", { name: "新分类名称" }).fill("随笔管理测试");
+    await sidebar.getByRole("textbox", { name: "新分类网址名" }).fill(`essay-${suffix}`);
+    await sidebar.getByRole("textbox", { name: "新分类网址名" }).press("Enter");
+    await expect(sidebar.getByRole("link", { name: /^随笔管理测试/ })).toBeVisible();
     const category = (await (await context.request.get("/api/admin/taxonomy")).json()).categories.find((item: { slug: string }) => item.slug === `essay-${suffix}`);
     const tagA = await (await context.request.post("/api/admin/taxonomy", { headers: { Origin: origin }, data: { kind: "tag", name: "文字测试", slug: `text-${suffix}` } })).json();
     const tagB = await (await context.request.post("/api/admin/taxonomy", { headers: { Origin: origin }, data: { kind: "tag", name: "排版测试", slug: `type-${suffix}` } })).json();
@@ -44,26 +32,27 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
       expect((await context.request.post(`/api/admin/posts/${post.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: post.version, revisionId: post.draft.id } })).status()).toBe(200);
       postIds.push(post.id);
     }
-    const failedDelete = await context.request.delete(`/api/admin/taxonomy/${category.id}`, { headers: { Origin: origin }, data: { kind: "category", expectedVersion: category.version } });
-    expect(failedDelete.status()).toBe(409);
-    // Rename in the pane; the address name stays and the pane lists the articles that use it.
+    // A category in use cannot be deleted.
+    expect((await context.request.delete(`/api/admin/taxonomy/${category.id}`, { headers: { Origin: origin }, data: { kind: "category" } })).status()).toBe(409);
+    // Double-click renames in place; the address stays; the toast offers undo.
     await page.reload();
-    const categoryRow = page.locator(`tr[data-item="category:${category.id}"]`);
-    await categoryRow.locator("td").first().click();
-    const itemDrawer = page.getByRole("region", { name: "分类“随笔管理测试”详情" });
-    await expect(itemDrawer.locator(".plain-list li")).toHaveCount(3);
-    await expect(itemDrawer.locator(".plain-list")).toContainText("公开版");
-    await expect(itemDrawer.getByRole("button", { name: "删除（在用）", exact: true })).toBeDisabled();
-    await itemDrawer.getByRole("textbox", { name: "名称", exact: true }).fill("随笔新名称");
-    await itemDrawer.getByRole("button", { name: "改名", exact: true }).click();
-    // The pane is named after the item, so it now carries the new name.
-    await expect(page.getByRole("region", { name: "分类“随笔新名称”详情" }).getByRole("status").filter({ hasText: "名称已修改" })).toBeVisible();
-    await expect(categoryRow).toContainText("随笔新名称");
-    const renamed = (await (await context.request.get("/api/admin/taxonomy?managed=1")).json()).categories.find((item: { id: string }) => item.id === category.id);
+    await sidebar.getByRole("link", { name: /^随笔管理测试/ }).dblclick();
+    await sidebar.getByRole("textbox", { name: "分类名称" }).fill("随笔新名称");
+    await sidebar.getByRole("textbox", { name: "分类名称" }).press("Enter");
+    await expect(page.locator(".lk-toast")).toContainText("已改名为“随笔新名称”");
+    await expect(sidebar.getByRole("link", { name: /^随笔新名称/ })).toContainText("3");
+    const renamed = (await (await context.request.get("/api/admin/taxonomy?full=1")).json()).categories.find((item: { id: string }) => item.id === category.id);
     expect(renamed.slug).toBe(`essay-${suffix}`); expect(renamed.name).toBe("随笔新名称");
-    // Escape closes it and focus goes back to the row's button.
+    // The ⋯ menu says why it cannot be deleted.
+    await sidebar.getByRole("link", { name: /^随笔新名称/ }).hover();
+    await sidebar.getByRole("button", { name: "分类“随笔新名称”的操作", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: /^删除（3 篇在用）/ })).toHaveAttribute("data-disabled", "");
     await page.keyboard.press("Escape");
-    await expect(categoryRow.locator("[data-item-trigger]")).toBeFocused();
+    // The old combined page leads to the tag table, which lists the tags with their counts.
+    await page.goto("/admin/taxonomy");
+    await expect(page).toHaveURL(/\/admin\/tags$/);
+    const tagRow = page.locator(`tr[data-item="tag:${tagA.id}"]`);
+    await expect(tagRow).toContainText("文字测试"); await expect(tagRow).toContainText("3");
 
     await reader.goto(`${origin}/archive?category=essay-${suffix}`);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(3);
@@ -261,7 +250,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 850 });
-      for (const route of ["/admin/moments", "/admin/taxonomy", "/admin/settings", "/admin/account"]) {
+      for (const route of ["/admin/moments", "/admin/tags", "/admin/settings", "/admin/account"]) {
         await page.goto(route);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       }

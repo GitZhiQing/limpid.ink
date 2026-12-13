@@ -75,7 +75,10 @@ export function articleService(context: DatabaseContext = getDatabase()) {
   function checkSlug(slug: string, id: string) {
     const collision = db.select({ id: articles.id }).from(articles).where(and(ne(articles.id, id), or(eq(articles.slug, slug), eq(articles.draftSlug, slug)))).get();
     const redirect = db.select().from(redirects).where(eq(redirects.fromSlug, slug)).get();
-    if (collision || (redirect && redirect.articleId !== id)) throw conflict("该文章地址已被文章或旧地址重定向占用。");
+    const owner = collision?.id ?? (redirect && redirect.articleId !== id ? redirect.articleId : null);
+    if (!owner) return;
+    const title = db.select({ title: articleRevisions.title }).from(articles).innerJoin(articleRevisions, eq(articles.draftRevisionId, articleRevisions.id)).where(eq(articles.id, owner)).get()?.title;
+    throw conflict(collision ? `已被《${title || "未命名草稿"}》使用。` : `是《${title || "未命名草稿"}》的旧地址，会跳到它那里。`, { field: "slug" });
   }
   function log(actorId: string, action: string, resourceId: string, details: Record<string, unknown> = {}) {
     db.insert(auditLog).values({ id: randomUUID(), actorId, action, resourceId, details: JSON.stringify(details), createdAt: new Date() }).run();

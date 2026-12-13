@@ -12,6 +12,7 @@ import type { ArticleData } from "@/lib/content";
 import { useCommandMenu } from "../command-menu";
 import { LogoutButton } from "../logout-button";
 import { useToast } from "../ui/toast";
+import { SidebarCategories } from "./sidebar-categories";
 
 /* The admin sidebar (plan 4.1): what you can make, where things are, and how many of each.
    Article states, categories and tags filter the article list through its address, the same
@@ -79,15 +80,11 @@ function SidebarBody() {
         <Link href="/admin/moments" className="lk-side-link" aria-current={current(path.startsWith("/admin/moments"))}>小记<Count value={data?.moments} /></Link>
         <Link href="/admin/media" className="lk-side-link" aria-current={current(path.startsWith("/admin/media"))}>素材<Count value={data?.media} /></Link>
       </div>
-      <div className="lk-side-group" role="group" aria-labelledby="lk-side-categories">
-        <p className="lk-side-label" id="lk-side-categories"><span>分类</span><Link href="/admin/taxonomy" className="lk-side-label-action" aria-label="管理分类">管理</Link></p>
-        {data?.categories.map(item => <Link key={item.id} href={`/admin/posts?category=${encodeURIComponent(item.slug)}`} className="lk-side-link lk-side-sub" aria-current={current(filter.category === item.slug)}>{item.name}<Count value={item.count} /></Link>)}
-        {data && !data.categories.length && <p className="lk-side-empty">还没有分类</p>}
-      </div>
+      <SidebarCategories current={filter.category} items={data?.categories} />
       <div className="lk-side-group" role="group" aria-labelledby="lk-side-tags">
         <p className="lk-side-label" id="lk-side-tags"><span>标签</span></p>
         {data?.tags.map(item => <Link key={item.id} href={`/admin/posts?tag=${encodeURIComponent(item.slug)}`} className="lk-side-link lk-side-sub" aria-current={current(filter.tag === item.slug)}><span className="lk-side-hash" aria-hidden="true">#</span>{item.name}<Count value={item.count} /></Link>)}
-        <Link href="/admin/taxonomy" className="lk-side-link lk-side-sub lk-side-quiet" aria-current={current(path.startsWith("/admin/taxonomy"))}>全部标签<Count value={data?.tagTotal} /></Link>
+        <Link href="/admin/tags" className="lk-side-link lk-side-sub lk-side-quiet" aria-current={current(path.startsWith("/admin/tags"))}>全部标签<Count value={data?.tagTotal} /></Link>
       </div>
     </nav>
     <div className="lk-side-foot">

@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
 // Guards the shared control and type scale so pages do not drift back to per-page sizes.
-// Fields: 36px on desktop, 44px on narrow screens. Buttons: 28/36px desktop, 44px narrow.
+// Fields: 36px on desktop, 44px on narrow screens. Buttons: 28/36px desktop, 44px narrow. Text typed
+// inline in a line of text (the tag input, the address, a table cell being renamed) follows that line.
 // Text: token sizes only; Chinese prose and labels never below 12px.
 const allowedType = new Set(["10px", "11px", "12px", "13px", "14px", "15px", "16px", "17px", "18px", "19px", "20px", "21px", "22px", "24px", "25px", "26px", "28px"]);
 
@@ -14,7 +15,7 @@ async function measure(page: Page) {
     // Mono metadata (dates, slugs, paths) may use 10–11px by design.
     const mono = (element: Element) => getComputedStyle(element).fontFamily.includes("Limpid Mono");
     const texts = [...document.querySelectorAll("body *")].filter(element => visible(element) && !ignored(element) && ownText(element));
-    const fields = [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not(.sr-only):not(.editor-title):not(.cm-textfield), select")].filter(visible)
+    const fields = [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not(.sr-only):not(.editor-title):not(.cm-textfield):not(.lk-tag-input):not(.lk-slug-input):not(.lk-cell-input), select")].filter(visible)
       .map(element => ({ name: element.getAttribute("aria-label") || (element as HTMLInputElement).name || element.tagName, height: Math.round(element.getBoundingClientRect().height) }));
     const buttons = [...document.querySelectorAll(".btn")].filter(visible).map(element => ({ name: (element as HTMLElement).innerText.trim(), height: Math.round(element.getBoundingClientRect().height) }));
     const smallChinese = texts.filter(element => !mono(element) && !element.classList.contains("pin-label") && /[\u4e00-\u9fff]/.test(ownText(element)) && parseFloat(getComputedStyle(element).fontSize) < 12)

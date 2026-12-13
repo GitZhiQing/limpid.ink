@@ -1,0 +1,127 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { createArticle, publishArticle, sameOrigin, session } from "./support";
+import { artifact } from "../support/scratch";
+
+// The property line under the title (plan 5.4–5.7) and the tag table's merge (6.3, 6.4).
+test("属性行：分类数字键、标签行内输入与防重复、网址自动生成与手改", async ({ page, context }) => {
+  test.setTimeout(120000);
+  await session(context);
+  const faults: string[] = []; page.on("pageerror", error => faults.push(error.message));
+  const suffix = randomUUID().slice(0, 6);
+  const make = async (kind: "category" | "tag", name: string) => (await (await context.request.post("/api/admin/taxonomy", { headers: sameOrigin, data: { kind, name } })).json());
+  const first = await make("category", `属性甲${suffix}`), second = await make("category", `属性乙${suffix}`);
+  const tool = await make("tag", `自托管${suffix}`);
+  const article = await createArticle(context.request, { title: "", slug: "", markdown: `这篇讲自托管${suffix}的备份。` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/admin/posts/${article.id}`);
+  const title = page.getByRole("textbox", { name: "文章标题", exact: true });
+
+  // The address follows the title.
+  await title.fill("字体是文字的衣服");
+  await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.slug, { timeout: 15000 }).toBe("zi-ti-wen-zi-yi-fu");
+  await page.locator(".lk-heading").hover();
+  await expect(page.locator(".lk-slug-mode")).toHaveText("自动");
+
+  // Tab from the title reaches the category; digits pick by position, 0 clears.
+  await title.press("Tab");
+  await expect(page.getByRole("button", { name: "分类：未分类" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("listbox", { name: "分类" });
+  const index = await list.getByRole("option").evaluateAll((options, name) => options.findIndex(option => option.textContent?.includes(name)), `属性乙${suffix}`);
+  await page.keyboard.press(String(index + 1));
+  await expect(page.getByRole("button", { name: `分类：属性乙${suffix}` })).toBeVisible();
+  await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.categoryId, { timeout: 15000 }).toBe(second.id);
+  void first;
+
+  // Tags: the text mentions one; typed pinyin initials find it; a really-the-same name picks it.
+  const field = page.getByRole("combobox", { name: "添加标签" });
+  await field.click();
+  await expect(page.getByRole("listbox", { name: "标签建议" })).toContainText("正文提到");
+  await expect(page.getByRole("option", { name: new RegExp(`自托管${suffix}`) })).toBeVisible();
+  await field.pressSequentially("ztg");
+  await expect(page.getByRole("option").first()).toContainText(`自托管${suffix}`);
+  await field.press("Enter");
+  await expect(page.locator(".lk-tag")).toHaveText([`#自托管${suffix}×`]);
+  // A new tag: type, Enter (composing Enter only commits the characters).
+  await field.dispatchEvent("compositionstart");
+  await field.fill(`新标签${suffix}`);
+  await field.press("Enter");
+  await expect(page.locator(".lk-tag")).toHaveCount(1);
+  await field.dispatchEvent("compositionend");
+  await field.press("Enter");
+  await expect(page.locator(".lk-tag")).toHaveCount(2);
+  // Backspace on an empty field marks the last tag shown, a second one removes it.
+  const last = (await page.locator(".lk-tag").last().textContent())!.replace(/^#|×$/g, "");
+  await field.press("Backspace");
+  await expect(page.locator(".lk-tag").last()).toHaveAttribute("data-marked");
+  await field.press("Backspace");
+  await expect(page.locator(".lk-tag")).toHaveCount(1);
+  await expect(page.locator(".lk-tag")).not.toContainText(last);
+  // Put back the one we want to keep if it was the last.
+  if (last === `自托管${suffix}`) { await field.fill("ztg"); await field.press("Enter"); }
+  // Remove the new one by its ×.
+  const newTag = page.locator(".lk-tag").filter({ hasText: `新标签${suffix}` });
+  if (await newTag.count()) { await newTag.hover(); await newTag.getByRole("button", { name: `去掉标签 新标签${suffix}` }).click(); }
+  await expect(page.locator(".lk-tag")).toHaveText([`#自托管${suffix}×`]);
+  // Typing the name of an existing tag in another case offers no "创建".
+  await field.fill(`  自托管${suffix} `);
+  await expect(page.getByRole("option", { name: /^创建/ })).toHaveCount(0);
+  await field.fill("");
+  await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.tagIds, { timeout: 15000 }).toEqual([tool.id]);
+  await page.screenshot({ path: artifact("properties-1440.png") });
+
+  // The address typed by hand stays when the title changes; clearing it goes back to automatic.
+  await page.locator(".lk-heading").hover();
+  await page.getByRole("button", { name: /^文章网址 / }).click();
+  await page.getByRole("textbox", { name: "文章网址" }).fill(`fonts-${suffix}`);
+  await page.keyboard.press("Enter");
+  await title.fill("换了标题");
+  await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.slug, { timeout: 15000 }).toBe(`fonts-${suffix}`);
+  await page.locator(".lk-heading").hover();
+  await expect(page.locator(".lk-slug-mode")).toHaveText("手动");
+  await page.getByRole("button", { name: /^文章网址 / }).click();
+  await page.getByRole("button", { name: "改回自动" }).click();
+  await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.slug, { timeout: 15000 }).toBe("huan-le-biao-ti");
+  // An address another article has is shown beside the address, naming it.
+  const other = await createArticle(context.request, { title: `占用网址${suffix}`, slug: `taken-${suffix}` });
+  // The address line shows while the pointer is over the heading (it is automatic again, so not pinned).
+  await page.locator(".lk-heading").hover();
+  await page.getByRole("button", { name: /^文章网址 / }).click();
+  await page.getByRole("textbox", { name: "文章网址" }).fill(`taken-${suffix}`);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".lk-slug-error")).toContainText(`《${other.draft.title}》`);
+  expect(faults).toEqual([]);
+});
+
+test("标签管理：可能重复成组列出，合并后前台旧网址名跳到新的，撤销恢复", async ({ page, context }) => {
+  test.setTimeout(120000);
+  await session(context);
+  const suffix = randomUUID().slice(0, 6);
+  const make = async (name: string, slug: string) => (await (await context.request.post("/api/admin/taxonomy", { headers: sameOrigin, data: { kind: "tag", name, slug } })).json());
+  const many = await make(`Webpack${suffix}x`, `webpack-${suffix}-a`), few = await make(`Webpack${suffix}`, `webpack-${suffix}-b`);
+  await publishArticle(context.request, await createArticle(context.request, { title: `多${suffix}`, slug: `many-${suffix}`, tagIds: [many.id] }));
+  await publishArticle(context.request, await createArticle(context.request, { title: `多二${suffix}`, slug: `many2-${suffix}`, tagIds: [many.id] }));
+  await publishArticle(context.request, await createArticle(context.request, { title: `少${suffix}`, slug: `few-${suffix}`, tagIds: [few.id] }));
+  await page.goto("/admin/tags");
+  const duplicates = page.getByRole("region", { name: "可能重复" });
+  const group = duplicates.locator("p").filter({ hasText: `#Webpack${suffix}x` });
+  await expect(group).toContainText(`#Webpack${suffix}（1 篇）`);
+  await group.getByRole("button", { name: `合并到 #Webpack${suffix}x` }).click();
+  await expect(page.locator(".lk-toast")).toContainText(`已把 1 个标签合并到 #Webpack${suffix}x`);
+  // The old archive address redirects for good; the count includes the merged one.
+  const moved = await context.request.get(`/archive?tag=webpack-${suffix}-b`, { maxRedirects: 0 });
+  expect(moved.status()).toBe(308);
+  expect(moved.headers().location).toContain(`tag=webpack-${suffix}-a`);
+  const article = await page.context().newPage();
+  await article.goto(`/posts/few-${suffix}`);
+  await expect(article.locator(".article-meta")).toContainText(`Webpack${suffix}x`);
+  await article.close();
+  await page.getByRole("button", { name: /^已合并/ }).click();
+  await expect(page.locator(`tr[data-item="tag:${few.id}"]`)).toContainText(`#Webpack${suffix}x`);
+  // Split it off again: the old address works again.
+  expect((await (await context.request.get("/api/admin/taxonomy?full=1")).json()).tags.find((item: { id: string }) => item.id === few.id).mergedInto).toBe(many.id);
+  await page.locator(`tr[data-item="tag:${few.id}"]`).getByRole("button", { name: "拆开" }).click();
+  await expect(page.locator(".lk-toast")).toContainText("已拆开");
+  expect((await context.request.get(`/archive?tag=webpack-${suffix}-b`, { maxRedirects: 0 })).status()).toBe(200);
+});

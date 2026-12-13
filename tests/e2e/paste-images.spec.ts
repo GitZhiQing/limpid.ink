@@ -54,8 +54,8 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   const card = page.locator(".cm-image-upload");
   await expect(card).toBeVisible();
   await expect(card).toContainText("粘贴图片-");
-  await expect(page.getByRole("button", { name: "发布", exact: true })).toBeDisabled();
-  await expect(page.locator(".upload-pending")).toContainText("图片上传中");
+  // The primary button says what it is waiting for.
+  await expect(page.getByRole("button", { name: "等 1 张图片…", exact: true })).toBeDisabled();
   await page.keyboard.type("，继续写");
   await expect.poll(async () => (await draft(context, created.id)).markdown, { timeout: 10000 }).toBe("第一段文字，继续写");
   release();

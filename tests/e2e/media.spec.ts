@@ -61,8 +61,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite");
     await expect(page.locator(".preview-shell .image-grid img")).toHaveCount(2);
     await page.getByRole("button", { name: "发布", exact: true }).click();
-    await page.getByRole("button", { name: "确认发布", exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator(".lk-toast")).toContainText("已发布");
     const published = await (await context.request.get(`/api/admin/posts/${post.id}`)).json();
     const publicOriginal = await anonymous.request.get(`${origin}/media/${wide.id}`);
     expect(publicOriginal.status()).toBe(200); expect(publicOriginal.headers()["cache-control"]).toBe("private, max-age=31536000, immutable");

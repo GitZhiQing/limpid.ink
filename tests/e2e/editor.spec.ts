@@ -14,8 +14,6 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   const signInRequests: string[] = [];
   page.on("pageerror", error => faults.push(error.message));
   page.on("request", outgoing => { if (outgoing.url().includes("/api/auth/")) signInRequests.push(`${outgoing.method()} ${new URL(outgoing.url()).pathname}`); });
-  // The properties panel, with the address field, sits beside the writing area from 1600px wide.
-  await page.setViewportSize({ width: 1700, height: 960 });
   await page.goto("/admin/login");
   await page.getByRole("textbox", { name: "邮箱", exact: true }).fill(owner.email);
   await page.getByLabel("密码", { exact: true }).fill(owner.password);
@@ -26,7 +24,11 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   const id = page.url().split("/").at(-1)!;
   const slug = `browser-${randomUUID().slice(0, 8)}`;
   await page.getByRole("textbox", { name: "文章标题", exact: true }).fill("浏览器真实写作验证");
-  await page.getByRole("textbox", { name: "文章地址", exact: true }).fill(slug);
+  // The address follows the title until it is typed.
+  await expect(page.getByRole("button", { name: /^文章网址 \/posts\/liu-lan-qi/ })).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: /^文章网址 / }).click();
+  await page.getByRole("textbox", { name: "文章网址", exact: true }).fill(slug);
+  await page.keyboard.press("Enter");
   const editor = page.locator(".cm-content");
   await expect(editor).toBeVisible();
   // There is no save button: a pause in typing saves by itself.
@@ -38,11 +40,12 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   await expect(page.locator(".preview-shell .prose")).toContainText("中文正文由 SQLite 保存");
   await expect(page.locator(".preview-shell .katex")).toHaveCount(1);
   await expect(page.locator(".preview-shell .code-block")).toHaveCount(1);
+  // Publishing happens at once; the toast offers undo; the button then says the article is published.
   await page.getByRole("button", { name: "发布", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("浏览器真实写作验证");
-  await page.getByRole("button", { name: "确认发布", exact: true }).click();
+  await expect(page.locator(".lk-toast")).toContainText("已发布《浏览器真实写作验证》");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("已发布 · 草稿", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "已发布", exact: true })).toBeDisabled();
+  expect((await (await context.request.get(`/api/admin/posts/${id}`)).json()).slugMode).toBe("manual");
   const publicResponse = await context.request.get(`/api/posts/${slug}`);
   expect(publicResponse.status()).toBe(200);
   expect((await publicResponse.json()).html).toContain("中文正文由 SQLite 保存");
@@ -56,7 +59,7 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   await page.route(`**/api/admin/posts/${id}/draft`, route => route.abort("failed"));
   await editor.fill("网络故障时保留的当前正文");
-  await expect(page.getByTestId("save-status")).toContainText("保存失败，将自动重试");
+  await expect(page.getByTestId("save-status")).toContainText("离线，恢复后自动保存");
   await expect(page.getByRole("button", { name: "立即重试", exact: true })).toBeVisible();
   await expect(editor).toContainText("网络故障时保留的当前正文");
   expect((await (await context.request.get(`/api/admin/posts/${id}`)).json()).draft.markdown).not.toContain("网络故障时保留");
@@ -89,12 +92,11 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
 test("中文输入合成不制造中间版本", async ({ page, context }) => {
   await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
   const article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
-  await page.setViewportSize({ width: 1700, height: 960 });
   await page.goto(`/admin/posts/${article.id}`);
   const title = page.getByRole("textbox", { name: "文章标题", exact: true });
   await title.dispatchEvent("compositionstart");
   await title.fill("输入合成中的中文标题");
-  await page.getByRole("textbox", { name: "文章地址", exact: true }).fill(`ime-${randomUUID().slice(0, 8)}`);
+
   // Condition-based browser waits keep the assertion observable without replacing persistence.
   const compositionStarted = await page.evaluate(() => performance.now());
   await page.waitForFunction(started => performance.now() - started > 1400, compositionStarted);
@@ -110,7 +112,6 @@ test("Markdown 格式工具、撤销重做、查找替换和专注模式使用�
   expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } })).status()).toBe(200);
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const initialMarkdown = "需要强调的文字";
-  await page.setViewportSize({ width: 1700, height: 960 });
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "写作工具验证", slug: `tools-${randomUUID().slice(0, 8)}`, markdown: initialMarkdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
   await page.goto(`/admin/posts/${article.id}`);
   const editor = page.locator(".cm-content");
@@ -160,29 +161,30 @@ test("Markdown 格式工具、撤销重做、查找替换和专注模式使用�
   await editor.pressSequentially("https://example.test");
   expect(await savedSource()).toContain("](https://example.test)");
   const beforeFocus = await editor.innerText();
-  // Focus mode hides the sidebar, the article list and the command bar's tools; Esc or Ctrl/⌘ \ brings them back.
+  // Focus mode (⋯ or Ctrl/⌘ \) hides the sidebar and the article list; Esc or the shortcut brings them back.
   await expect(page.getByRole("complementary", { name: "侧栏" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "文章列表" })).toBeVisible();
-  await expect(page.locator(".article-properties")).toBeVisible();
-  await page.getByRole("button", { name: "专注", exact: true }).click();
-  await expect(page.getByRole("button", { name: "发布", exact: true })).not.toBeVisible();
+  await page.getByRole("button", { name: "更多操作" }).click();
+  await page.getByRole("menuitem", { name: /^专注写作/ }).click();
   await expect(page.getByRole("complementary", { name: "侧栏" })).toBeHidden();
   await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
-  await expect(page.locator(".article-properties")).toHaveCount(0);
   expect(await editor.innerText()).toBe(beforeFocus);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "发布", exact: true })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "侧栏" })).toBeVisible();
-  await expect(page.locator(".article-properties")).toBeVisible();
   await editor.click();
   await page.keyboard.press("ControlOrMeta+\\");
   await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
   await page.keyboard.press("ControlOrMeta+\\");
   await expect(page.getByRole("navigation", { name: "文章列表" })).toBeVisible();
-  await page.getByText("更多", { exact: true }).click();
-  await page.getByRole("button", { name: "版本历史", exact: true }).click();
-  await expect(page.getByRole("region", { name: "版本历史", exact: true })).toBeVisible();
-  await expect(page.locator(".revision-history li").first()).toContainText("写作工具验证");
+  // Version history replaces the writing area; Esc goes back.
+  await page.getByRole("button", { name: "更多操作" }).click();
+  await page.getByRole("menuitem", { name: "版本历史" }).click();
+  const history = page.getByRole("region", { name: "版本历史", exact: true });
+  await expect(history).toBeVisible();
+  await expect(history.getByRole("complementary", { name: "版本列表" }).locator("li").first()).toContainText("当前草稿");
+  await expect(page.locator(".cm-content")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cm-content")).toBeVisible();
   expect(faults).toEqual([]);
 });
 
@@ -201,14 +203,11 @@ test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文",
   await page.screenshot({ path: artifact("admin-editor-after-1440.png"), fullPage: true });
   for (const [width, height] of [[1024, 900], [390, 844], [320, 700]]) {
     await page.setViewportSize({ width, height });
-    await expect(page.locator(".properties-drawer")).toHaveCount(0);
     await expect(page.locator(".source-pane")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    await page.getByRole("button", { name: "属性", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "文章属性", exact: true })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "文章地址", exact: true })).toHaveValue(article.draft.slug);
-    await page.getByRole("button", { name: "关闭", exact: true }).click();
-    await expect(page.getByRole("button", { name: "属性", exact: true })).toBeFocused();
+    await expect(page.getByRole("textbox", { name: "文章标题", exact: true })).toHaveValue("把注意力留给文字");
+    await page.locator(".lk-heading").hover();
+    await expect(page.getByRole("button", { name: `文章网址 /posts/${article.draft.slug}，点击修改` })).toBeVisible();
     if (width <= 640) {
       await page.getByRole("button", { name: "预览", exact: true }).click();
       await expect(page.locator(".preview-shell .prose")).toContainText("留一点空白");

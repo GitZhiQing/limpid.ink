@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdminPage } from "@/server/auth-page";
 import { articleService } from "@/server/articles";
-import { listTaxonomy } from "@/server/taxonomy";
+import { taxonomyOverview } from "@/server/taxonomy";
 import { AppError } from "@/server/errors";
 import { ArticleEditor } from "@/components/admin/article-editor";
 
@@ -17,5 +17,5 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
   // A recycled article is read-only until restored, which happens in the recycle bin.
   if (article.deletedAt) redirect("/admin/trash");
   // key: another article is a fresh editor, never the previous one's state with new props.
-  return <ArticleEditor key={article.id} initial={article} initialTaxonomy={listTaxonomy()} />;
+  return <ArticleEditor key={article.id} initial={article} initialTaxonomy={taxonomyOverview()} />;
 }

@@ -221,7 +221,7 @@
 .import-plan ul { padding-left: 18px; }
 .export-selection { display: grid; gap: 4px; max-height: 220px; margin: 8px 0; overflow: auto; color: var(--color-ink); font-size: var(--fs-sm); }
 .export-selection label { display: flex; align-items: center; gap: 10px; min-height: var(--control-sm); }
-.revision-diff pre, .content-transfer pre { max-height: 320px; overflow: auto; color: var(--color-ink); font: 11px/1.8 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.content-transfer pre { max-height: 320px; overflow: auto; color: var(--color-ink); font: 11px/1.8 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Numbered steps: a short process told in order (import, restore). */
 .step-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .step-list > li { position: relative; padding-left: 26px; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; counter-increment: step; }
@@ -384,19 +384,6 @@
 .editor-back, .editor-back:visited { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
 .editor-back:hover { background: var(--admin-hover); color: var(--admin-text); text-decoration: none; }
 .editor-back:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-/* The title is the document's name, edited in place: it looks like text until hovered or focused. */
-.editor-heading { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
-/* The field is as wide as its text, so the status sits right after the title. An invisible copy of the
-   title shares the field's grid cell and sets the width; being real text, it re-measures when the serif
-   font finishes loading (field-sizing does not, and is not supported everywhere). The label's negative
-   margin cancels the field's border and padding, so the text itself starts at the writing area's edge. */
-.editor-title-label { display: inline-grid; flex: 0 1 auto; min-width: 64px; margin-left: -10px; }
-.editor-title-label::after { content: attr(data-value) " "; grid-area: 1 / 1; height: 0; overflow: hidden; padding: 0 10px; visibility: hidden; white-space: pre; }
-.editor-heading .editor-title, .editor-heading .editor-title-label::after { font: 500 18px/1.4 var(--font-serif); letter-spacing: -.1px; }
-.editor-heading .editor-title { grid-area: 1 / 1; width: auto; min-width: 0; height: 36px; padding: 0 8px; border: 2px solid transparent; border-radius: var(--radius); background: transparent; color: var(--admin-text); text-overflow: ellipsis; }
-.editor-heading .editor-title:hover:not(:disabled) { background: var(--color-field); }
-.editor-heading .editor-title:focus { border-color: var(--color-link); background: var(--color-field); outline: none; }
-.editor-heading .status-badge { flex: none; }
 .editor-actions { display: flex; align-items: center; gap: 12px; margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--admin-border); }
 /* The save state reads as a status: a coloured dot and a word. */
 /* Fixed width so "已保存" ↔ "保存中…" never nudges "发布"; longer error text may widen it. */
@@ -405,36 +392,12 @@
 .save-status[data-state="dirty"]::before, .save-status[data-state="saving"]::before { background: #b7791f; }
 .save-status.error { color: var(--color-danger); }
 .save-status.error::before { background: var(--color-danger); }
-.editor-title::placeholder { color: var(--color-placeholder); }
-.property-summary { display: grid; gap: 2px; margin: -6px 0 14px; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.property-summary .mono { font-size: 11px; overflow-wrap: anywhere; }
 .editor-modes { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--card-radius); background: #ebeae5; }
 .editor-mode { min-width: 52px; min-height: 28px; padding: 0 12px; border-radius: var(--radius); color: var(--admin-text-2); font: 400 var(--fs-sm)/1.6 var(--font-sans); }
 .editor-mode[aria-pressed="true"] { background: var(--admin-card); color: var(--admin-text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .editor-mode:hover { color: var(--admin-text); }
 .editor-mode:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-/* 专注 / 属性 / 更多 are tool buttons; an open panel or active mode keeps a tinted background. */
-.editor-view-actions { display: flex; align-items: center; gap: 4px; }
-.editor-view-actions .text-button { min-height: 32px; margin: 0; color: var(--admin-text-2); }
-.editor-view-actions .text-button:is([aria-pressed="true"], [aria-expanded="true"]) { background: var(--admin-hover); color: var(--admin-text); }
-.editor-more { position: relative; }
-.editor-more > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); cursor: pointer; list-style: none; }
-.editor-more > summary::-webkit-details-marker { display: none; }
-.editor-more > summary::after { content: ""; width: 0; height: 0; margin-top: 2px; border-style: solid; border-width: 4px 3.5px 0; border-color: currentColor transparent transparent; transition: transform .12s ease; }
-.editor-more[open] > summary::after { transform: rotate(180deg); }
-.editor-more > summary:hover, .editor-more[open] > summary { background: var(--admin-hover); color: var(--admin-text); }
-.editor-more > summary:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-.editor-more-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 35; width: 176px; padding: 4px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); box-shadow: 0 6px 20px rgba(0, 0, 0, .08); }
-.editor-more-menu button { display: block; width: 100%; min-height: 34px; padding: 0 12px; border-radius: var(--radius); color: var(--admin-text); font-size: var(--fs-sm); text-align: left; }
-.editor-more-menu button:hover:not(:disabled), .editor-more-menu button:focus-visible { outline: none; background: var(--admin-hover); color: var(--admin-text); }
-.editor-more-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--admin-border); }
-.editor-more-menu button.danger { color: var(--color-danger); }
-.editor-more-menu button.danger:hover:not(:disabled), .editor-more-menu button.danger:focus-visible { color: var(--color-danger-hover); }
-@media (prefers-reduced-motion: reduce) { .editor-more > summary::after { transition: none; } }
 
-/* Shared-height editing surface: one boundary, two columns, no nested preview card. */
-.editor-workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
-.editor-workspace-grid.with-properties { grid-template-columns: minmax(0, 1fr) 264px; }
 .editor-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; height: var(--workspace-height); overflow: hidden; border-top: 1px solid var(--lk-line); background: var(--lk-paper); }
 .editor-columns[data-mode="edit"], .editor-columns[data-mode="preview"] { grid-template-columns: minmax(0, 1fr); }
 .editor-columns[data-mode="edit"] .preview-pane, .editor-columns[data-mode="preview"] .source-pane { display: none; }
@@ -497,49 +460,7 @@
 .preview-error { margin: 16px 24px 0; font-size: var(--fs-xs); }
 .preview-footer { justify-content: space-between; gap: 8px; font: var(--fs-xs)/1.6 var(--font-sans); }
 
-/* Properties are secondary; explanations appear only when requested. */
-.article-properties { min-width: 0; padding: 16px 18px 6px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); font-size: var(--fs-xs); }
-.properties-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
-.properties-heading h2 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
-.property-group { display: grid; gap: 12px; margin-bottom: 16px; padding: 0 0 16px; border-bottom: 1px solid #efeee9; }
-.property-group:last-of-type { border-bottom: 0; }
-.property-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--admin-text-2); }
-.property-group-heading h3 { margin: 0; color: var(--admin-text); font: 600 var(--fs-sm)/1.6 var(--font-sans); }
-.property-group-heading span { font-size: var(--fs-xs); }
-.property-date { color: var(--admin-text); font-size: var(--fs-xs); }
-.property-help { margin-top: -6px; }
-.property-help p { margin: 4px 0 0; }
-.editor-tags { min-width: 0; margin: 0; padding: 0; border: 0; }
-.editor-tags legend { margin-bottom: 6px; color: var(--admin-text-2); font-size: var(--fs-sm); }
-.editor-tags p { margin: 0; font-size: var(--fs-xs); }
-/* In the admin, tag toggles are outlined chips: selected ones fill blue, so the state is obvious. */
-.editor-tags .tag-list { gap: 6px; margin: 0; }
-.editor-tags .tag-chip { min-height: 28px; padding: 0 10px; border: 1px solid var(--admin-border-strong); border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-xs); }
-.editor-tags .tag-chip:hover:not(:disabled) { border-color: var(--color-link); color: var(--color-link); }
-.editor-tags .tag-chip[aria-pressed="true"] { border-color: var(--color-link); background: var(--admin-selected); color: var(--color-link); }
-.editor-tags .tag-chip .tag-text { text-decoration: none; }
-.editor-tags .tag-chip[aria-pressed="true"] .tag-text::before { content: "✓ "; }
-.pinned-control { display: flex; align-items: center; gap: 8px; min-height: var(--control-sm); color: var(--admin-text); font-size: var(--fs-sm); }
-.taxonomy-create > div { display: grid; gap: 12px; padding: 10px 0 0; }
-.taxonomy-create .btn { justify-self: start; }
-.property-public-link { display: inline-block; padding: 4px 0 10px; font-size: var(--fs-xs); }
-.properties-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: min(360px, 100% - 32px); padding: 20px 24px; overflow-y: auto; border: 0; border-left: 1px solid var(--admin-border); border-radius: 0; background: var(--admin-card); color: var(--admin-text); }
-.properties-drawer .properties-heading { margin-top: 0; }
-.properties-drawer .property-date { padding: 8px 0; }
 
-/* Recovery, history and confirmation remain real operations, not decoration. */
-.editor-error, .recovery-notice { margin-bottom: 20px; padding: 14px 18px; border: 1px solid #c9d7f5; border-radius: var(--card-radius); background: var(--admin-selected); font-size: var(--fs-sm); }
-.editor-error { border-color: #f3c3bd; background: #fdf3f2; }
-.editor-error p, .recovery-notice p { margin-bottom: 6px; }
-.editor-error > p:first-child { color: var(--color-danger); }
-.editor-error > div, .recovery-notice > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.revision-history { margin-top: 20px; padding: 16px 20px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); font-size: var(--fs-sm); }
-.revision-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
-.revision-heading span { color: var(--admin-text-2); font-size: var(--fs-xs); }
-.revision-history ol { margin: 0; padding: 0; list-style: none; }
-.revision-history li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid #efeee9; }
-.revision-history li .mono { color: var(--admin-text-2); font-size: var(--fs-xs); }
-.revision-actions { display: flex; align-items: center; gap: 4px; }
 /* ---------- The page's scrollbar strip ----------
    The page always keeps room for its scrollbar (globals.css). The admin's sidebar starts at the left
    edge, so the room is reserved on the right only. Nothing can be drawn over that strip: it shows the
@@ -566,16 +487,11 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .publish-object .mono { color: var(--color-muted); font-size: 11px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
 
-/* Focus mode: the command bar recedes to just the way out, and the page narrows for a calmer column. */
-.article-workspace[data-focus="true"] .editor-command-bar { border-bottom-color: transparent; }
-.article-workspace[data-focus="true"] :is(.editor-breadcrumb, .editor-modes, .editor-view-actions > :not([aria-pressed="true"]), .editor-actions) { visibility: hidden; }
-.article-workspace[data-focus="true"] .editor-view-actions > [aria-pressed="true"]::after { content: "  Esc"; color: var(--color-placeholder); font: var(--fs-xs) var(--font-mono); white-space: pre; }
 /* Revision comparison and merge keep the same white-paper treatment. */
 .diff-source { max-height: 440px; padding: 16px; overflow: auto; background: var(--color-wash); color: var(--color-ink); font: var(--fs-xs)/1.9 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff-source > span { display: block; }
 .diff-source [data-kind="removed"] { color: var(--color-muted); text-decoration: line-through; }
 .diff-source [data-kind="added"] { color: var(--color-link); }
-.revision-diff { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid #efeee9; }
 .merge-dialog { position: fixed; top: 50%; left: 50%; z-index: 65; transform: translate(-50%, -50%); width: calc(100% - 40px); max-width: 1080px; max-height: calc(100dvh - 40px); overflow-y: auto; padding: 24px 28px 28px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); color: var(--admin-text); font: var(--fs-sm)/1.8 var(--font-sans); box-shadow: 0 12px 40px rgba(0, 0, 0, .14); }
 .merge-dialog textarea { width: 100%; font: var(--fs-sm)/1.9 var(--font-mono); }
 .merge-dialog .preview-pane { height: 440px; margin: 16px 0; overflow: hidden; border: 1px solid var(--admin-border); border-radius: var(--card-radius); }
@@ -714,31 +630,12 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
   /* Phones, like a mobile document app: row one is the way back, the title and its status, with save
      state and "发布" at the right; row two is the view switch, with the tools at the right. */
   .article-workspace { --admin-gutter: 16px; }
-  .editor-command-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "back heading heading actions" "modes modes tools tools"; gap: 6px 8px; min-height: 0; margin-bottom: 14px; padding: 6px var(--admin-gutter); }
-  .editor-bar { display: contents; }
-  .editor-breadcrumb { grid-area: back; position: static; transform: none; margin-left: -8px; }
   .editor-back, .editor-back:visited { min-width: 36px; min-height: 36px; }
-  .editor-heading { grid-area: heading; }
-  .editor-title-label { margin-left: 0; }
-  .editor-heading .editor-title, .editor-heading .editor-title-label::after { font-size: 17px; }
-  .editor-modes { grid-area: modes; justify-self: start; }
-  .editor-view-actions { grid-area: tools; justify-self: end; gap: 0; }
-  .editor-actions { grid-area: actions; justify-self: end; gap: 8px; margin-left: 0; padding-left: 0; border-left: 0; }
-  .article-workspace { --workspace-height: clamp(380px, calc(100dvh - 146px), 760px); }
+
   .editor-mode { min-height: 38px; min-width: 48px; padding: 0 10px; }
-  .source-toolbar { gap: 2px; padding: 2px 6px; }
-  .format-tools, .utility-tools { gap: 0; }
-  .utility-tools { margin-left: auto; padding-left: 0; border-left: 0; }
-  .editor-tool { height: 44px; }
-  .save-shortcut { display: none; }
-  .editor-position-bar { gap: 16px; }
   .preview-shell { padding: 24px 20px 60px; }
-  .preview-footer { padding: 4px 12px; }
-  .revision-history li { grid-template-columns: 72px minmax(0, 1fr); gap: 6px 10px; }
-  .revision-history li .revision-actions { grid-column: 2; }
   .confirm-dialog { padding: 24px 20px; }
 
   .merge-options { grid-template-columns: minmax(0, 1fr); }
   .merge-dialog { width: calc(100% - 24px); padding: 20px; }
-  .revision-actions { flex-wrap: wrap; }
 }

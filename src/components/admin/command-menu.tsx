@@ -21,7 +21,7 @@ const pages: Page[] = [
   { label: "回收站", href: "/admin/trash", keywords: ["huishouzhan", "trash", "recycled"] },
   { label: "小记", href: "/admin/moments", keywords: ["xiaoji", "moments"] },
   { label: "素材", href: "/admin/media", keywords: ["sucai", "meiti", "tupian", "media", "images"] },
-  { label: "分类标签", href: "/admin/taxonomy", keywords: ["fenlei", "biaoqian", "categories", "tags"] },
+  { label: "标签", href: "/admin/tags", keywords: ["biaoqian", "fenlei", "categories", "tags"] },
   { label: "设置", href: "/admin/settings", keywords: ["shezhi", "settings"] },
   { label: "账号", href: "/admin/account", keywords: ["zhanghao", "mima", "account", "password"] },
   { label: "维护", href: "/admin/maintenance", keywords: ["weihu", "beifen", "maintenance", "backup"] }
