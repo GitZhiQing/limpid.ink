@@ -171,7 +171,7 @@
 .data-table-empty { margin: 0; padding: 40px 16px; color: var(--admin-text-2); font-size: var(--fs-base); text-align: center; }
 /* "详情 ›": quiet until its row is hovered or shown in the drawer. */
 .btn-row.row-details { border-color: transparent; background: transparent; color: var(--admin-text-2); }
-:is(tr, .media-card):hover .btn-row.row-details, :is(tr, .media-card)[aria-current="true"] .btn-row.row-details, .btn-row.row-details:focus-visible { border-color: var(--admin-border); background: var(--admin-card); color: var(--admin-text); }
+tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .btn-row.row-details:focus-visible { border-color: var(--admin-border); background: var(--admin-card); color: var(--admin-text); }
 .tag-text { color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
 .tag-text::before { content: "#"; color: var(--color-placeholder); }
 .tag-list-inline { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
@@ -280,38 +280,9 @@
 .inline-form { display: flex; gap: 8px; }
 .inline-form input { flex: 1; min-width: 0; }
 
-/* ---------- Media library ---------- */
-.media-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 20px; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.media-upload.in-heading { flex-direction: column; align-items: flex-end; gap: 4px; max-width: 360px; margin: 0; text-align: right; }
-.media-upload.in-heading .upload-progress { justify-content: flex-end; }
-/* The page summary already says paste and drop work; the heading keeps just the button. */
-.media-upload.in-heading > .muted { display: none; }
-.media-upload .error { margin: 0; }
-.upload-progress { display: flex; align-items: center; gap: 10px; color: var(--color-muted); }
-.upload-progress progress { width: 120px; height: 6px; accent-color: var(--color-link); }
-.media-quota { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
+/* ---------- Media: shared bits (the page itself is in workspace.css) ---------- */
 .quota-bar { position: relative; width: 90px; height: 4px; overflow: hidden; border-radius: 2px; background: var(--admin-border); }
 .quota-bar > span { position: absolute; inset: 0 auto 0 0; background: #3d7a52; }
-/* Cards fill the width: as many 168px columns as fit. */
-.media-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
-/* Each image is a card; clicking it opens its drawer. */
-.media-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); cursor: pointer; transition: border-color .12s ease; }
-.media-card:hover { border-color: var(--admin-border-strong); }
-.media-card[aria-current="true"] { border-color: var(--color-link); box-shadow: 0 0 0 1px var(--color-link); }
-.media-card-preview { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; background: var(--admin-canvas); color: var(--admin-text-2); font-size: var(--fs-xs); }
-.media-card-preview img { width: 100%; height: 100%; object-fit: cover; }
-.media-card-use { position: absolute; left: 6px; bottom: 6px; padding: 0 6px; border-radius: var(--radius); background: rgba(255, 255, 255, .92); color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 20px; }
-.media-card-use[data-unused] { color: var(--admin-warn); }
-.media-card-info { padding: 6px 10px 8px; }
-.media-card-name { margin: 0; overflow: hidden; color: var(--admin-text); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
-.media-card-meta { margin: 0; color: #8a8980; font: 11px/1.6 var(--font-mono); }
-/* The card's keyboard entry covers the whole card; a mouse click anywhere on it does the same. */
-.media-card-open { position: absolute; inset: 0; z-index: 1; width: 100%; padding: 0; border-radius: var(--card-radius); }
-.media-card-open:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
-.media-pager { margin-top: 12px; }
-.media-pager .pager { margin: 0; }
-.media-note { margin: 16px 0 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.8; }
-@media (prefers-reduced-motion: reduce) { .media-card { transition: none; } }
 
 /* Media details and picker dialogs */
 /* Choosing images: a dialog (it is a "pick and go" task, so the editor behind it waits). Fixed height:
@@ -443,7 +414,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 @media (max-width: 900px) {
   .admin-split { grid-template-columns: minmax(0, 1fr); }
   .form-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .media-upload.in-heading { flex-direction: column; align-items: flex-end; }
 }
 /* Phones: tables become stacked rows. The first cell (title, time) takes the whole first line; status
    and the row's button sit on the right; other cells follow in small type. */
@@ -465,9 +435,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
   .data-table .cell-actions { width: auto; margin-left: auto; }
   .post-slug { display: block; margin: 2px 0 0; }
   .form-row { padding: 16px 14px; }
-  .media-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .media-quota { margin-left: 0; }
-  .media-upload.in-heading { align-items: flex-start; text-align: left; }
   .maintenance-filter-bar select { flex: 1 1 100%; width: 100%; }
   .toolbar-field { flex: 1 1 40%; }
   .toolbar-field input[type="date"] { flex: 1; width: auto; min-width: 0; }

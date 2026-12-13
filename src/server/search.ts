@@ -47,7 +47,7 @@ export function searchAdmin(input: string, actorId: string, context = getDatabas
   const mediaHits: SearchHit[] = db.select({ id: media.id, name: media.originalName, alt: media.alt, caption: media.caption }).from(media)
     .where(and(ne(media.state, "recycled"), or(like(media.originalName), like(media.alt), like(media.caption))))
     .orderBy(desc(media.createdAt), asc(media.id)).limit(SEARCH_LIMIT).all()
-    .map(row => ({ id: row.id, title: row.name, detail: row.alt || row.caption, href: `/admin/media?item=media:${row.id}` }));
+    .map(row => ({ id: row.id, title: row.name, detail: row.alt || row.caption, href: `/admin/media?item=${row.id}` }));
 
   return { query, articles: articleHits, moments: momentHits, categories: taxonomy(categories, "category"), tags: taxonomy(tags, "tag"), media: mediaHits };
 }

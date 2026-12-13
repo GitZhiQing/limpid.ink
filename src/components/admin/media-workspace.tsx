@@ -1,125 +1,87 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
-import { bytesLabel, mediaUrl, type MediaInfo, type MediaList, type MediaReference, type MediaView } from "@/lib/media";
-import { UploadControl, dropZone, usePageImagePaste, useUploadFiles } from "./media-upload-control";
-import { MediaRepairTools } from "./media-repair-tools";
-import { OpenButton, PaneHead, PaneSection, SplitView, useSelection, type Selection } from "./ui/detail-pane";
-import { FilterChips, PageHeading, Toolbar } from "./admin-page";
+import { bytesLabel, mediaUrl, type MediaList, type MediaView } from "@/lib/media";
+import { dropZone, usePageImagePaste, useUploadFiles } from "./media-upload-control";
+import { MediaViewer } from "./media/viewer";
 import { Pager } from "./pager";
-import { useToast } from "./ui/toast";
 import { overviewKey } from "./shell/sidebar";
-import type { UndoToken } from "@/lib/undo";
 
-const uploaded = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
+/* The media page (plan 4.2): a grid of pictures on the paper, nothing else around them. Upload with the
+   button, by pasting anywhere on the page or by dropping files on it. A picture opens the viewer, whose
+   address is ?item=<id>, so a link or a reload shows the same one. */
+
+type View = Exclude<MediaView, "recycled">;
+const PAGE_SIZE = 24; // the media list's page size (server/media.ts)
 const stateLabels = { processing: "上传未完成", failed: "上传失败", recycled: "已回收", ready: "" } as const;
-const href = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/settings";
+const ITEM = "item";
+function setItem(value: string | null) {
+  const params = new URLSearchParams(window.location.search);
+  if (value) params.set(ITEM, value); else params.delete(ITEM);
+  const query = params.toString();
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+}
 
 export function MediaWorkspace({ initial, initialItem }: { initial: MediaList; initialItem: string | null }) {
   const client = useQueryClient();
-  // The recycle bin is its own page now (/admin/trash); this page has the library and the unused images.
-  const [page, setPage] = useState(1), [view, setView] = useState<Exclude<MediaView, "recycled">>("all"), [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(1);
+  const [view, setView] = useState<View>("all");
+  const [keyword, setKeyword] = useState("");
+  const [open, setOpen] = useState<string | null>(initialItem);
+  const file = useRef<HTMLInputElement>(null);
   const query = useQuery({ queryKey: ["media", "library", page, view, keyword], queryFn: () => apiRequest<MediaList>(`/api/admin/media?page=${page}&view=${view}&q=${encodeURIComponent(keyword)}`), initialData: page === 1 && view === "all" && !keyword ? initial : undefined, placeholderData: previous => previous });
   function refresh() { void client.invalidateQueries({ queryKey: ["media"] }); void client.invalidateQueries({ queryKey: overviewKey }); void client.invalidateQueries({ queryKey: ["trash"] }); }
-  // Upload by button, by pasting anywhere on the page, or by dropping files onto it.
   const uploader = useUploadFiles(() => { setPage(1); if (view !== "all") setView("all"); refresh(); });
   const [dropping, setDropping] = useState(false);
-  usePageImagePaste(files => { if (!document.querySelector("[role=dialog]")) void uploader.files(files); });
+  usePageImagePaste(files => { if (!open && !document.querySelector("[role=dialog], dialog[open]")) void uploader.files(files); });
   const data = query.data ?? initial;
   const counts = data.counts ?? { all: data.total, unused: 0, recycled: 0 };
   const items = query.data?.items ?? [];
-  const selection = useSelection(initialItem, items.map(item => `media:${item.id}`));
-  const row = selection.row;
-  // The open image may sit on another page of the list; fetch it by id then.
-  const openId = selection.open?.startsWith("media:") ? selection.open.slice(6) : null;
-  const listed = items.find(item => item.id === openId);
+  const index = open ? items.findIndex(item => item.id === open) : -1;
   const share = Math.min(100, Math.round((data.usedBytes / data.quotaBytes) * 1000) / 10);
-  const list = <>
-    <PageHeading title="素材"><UploadControl uploader={uploader} primary className="in-heading" /></PageHeading>
-    <Toolbar>
-      <label className="sr-only" htmlFor="media-search">搜索文件名</label>
-      <input id="media-search" type="search" placeholder="搜索文件名" value={keyword} onChange={event => { setKeyword(event.target.value); setPage(1); }} />
-      <FilterChips<Exclude<MediaView, "recycled">> label="媒体视图" value={view} onChange={next => { setView(next); setPage(1); }}
-        options={[{ value: "all", label: "全部", count: counts.all }, { value: "unused", label: "未被使用", count: counts.unused }]} />
-      <span className="media-quota" title="已用 / 额度：原图、派生图、回收站和失败的文件都计入">已用 {bytesLabel(data.usedBytes)} / {bytesLabel(data.quotaBytes)}<span className="quota-bar" aria-hidden="true"><span style={{ width: `${Math.max(share, 1)}%` }} /></span></span>
-    </Toolbar>
-    {query.error && <p className="error" role="alert">{query.error.message}</p>}
-    {items.length > 0 && <div className="media-library-grid">{items.map(item => <article className="media-card" key={item.id} {...row(`media:${item.id}`)}>
-      <div className="media-card-preview">
-        {item.state === "ready" ? <img src={mediaUrl(item.id, "thumb")} alt={item.alt || item.originalName} width={320} height={320} loading="lazy" /> : <span>{stateLabels[item.state]}</span>}
-        <span className="media-card-use" data-unused={!item.references || undefined} title={item.references ? "包括草稿、历史版本、小记和关于页" : undefined}>{item.references ? `${item.references} 处在用` : "未被使用"}</span>
-      </div>
-      <div className="media-card-info">
-        <p className="media-card-name" title={item.originalName}>{item.originalName}</p>
-        <p className="media-card-meta">{item.width} × {item.height} · {bytesLabel(item.bytes)}</p>
-      </div>
-      <OpenButton selection={selection} item={`media:${item.id}`} label={`查看 ${item.originalName}`} className="media-card-open"><span className="sr-only">查看与编辑</span></OpenButton>
-    </article>)}</div>}
-    {!query.isFetching && !items.length && <p className="admin-empty-card">{view === "unused" ? "所有图片都有地方在用。" : keyword ? "没有匹配的图片。" : "还没有图片。上传，或直接粘贴、拖入。"}</p>}
-    {data.pages > 1 && <div className="media-pager"><Pager label="媒体分页" page={page} pages={data.pages} go={setPage} /></div>}
-  </>;
-  return <section className="management-workspace media-drop-zone" data-dropping={dropping || undefined} data-drop-hint="松开即可上传图片" {...dropZone(uploader, setDropping)} onPaste={undefined}>
-    <SplitView selection={selection} list={list} label={listed ? `${listed.originalName} 详情` : "图片详情"}>
-      {openId && <MediaPane key={openId} selection={selection} id={openId} listed={listed ?? null} updated={refresh} />}
-    </SplitView>
-  </section>;
-}
-
-/** One image's drawer: the default description used for new insertions, where it is used, recycling,
- *  and the file check. Unsaved description edits ask before the drawer moves on. */
-function MediaPane({ selection, id, listed, updated }: { selection: Selection; id: string; listed: MediaInfo | null; updated: () => void }) {
-  const { close, guard } = selection;
-  const toast = useToast();
-  const detail = useQuery({ queryKey: ["media", "details", id], queryFn: () => apiRequest<{ item: MediaInfo; references: MediaReference[] }>(`/api/admin/media/${id}`) });
-  const item = detail.data?.item ?? listed;
-  const [values, setValues] = useState<{ alt: string; caption: string; source: string } | null>(listed ? { alt: listed.alt, caption: listed.caption, source: listed.source } : null);
-  const [error, setError] = useState(""), [saved, setSaved] = useState(false);
-  useEffect(() => { if (detail.data && !values) setValues({ alt: detail.data.item.alt, caption: detail.data.item.caption, source: detail.data.item.source }); }, [detail.data, values]);
-  const dirty = !!item && !!values && (values.alt !== item.alt || values.caption !== item.caption || values.source !== item.source);
-  useEffect(() => { guard(dirty ? () => window.confirm("图片说明还没保存，确定放弃修改？") : null); return () => guard(null); }, [dirty, guard]);
-  const save = useMutation({ mutationFn: () => apiRequest<{ item: MediaInfo }>(`/api/admin/media/${id}`, { method: "PATCH", body: JSON.stringify({ expectedVersion: item!.version, values }) }) });
-  const change = useMutation({ mutationFn: () => apiRequest<{ undo?: UndoToken }>(`/api/admin/media/${id}`, { method: item?.state === "recycled" ? "PATCH" : "DELETE", body: JSON.stringify({ expectedVersion: item!.version, ...(item?.state === "recycled" ? { action: "restore" } : {}) }) }) });
-  async function toggle() {
-    if (!item) return;
-    setError("");
-    const wasRecycled = item.state === "recycled";
-    try {
-      const result = await change.mutateAsync();
-      updated(); close();
-      toast.show({ message: wasRecycled ? `已恢复 ${item.originalName}` : `${item.originalName} 已移到回收站`, undo: result.undo, after: updated });
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "操作没有完成。"); }
+  useEffect(() => {
+    const sync = () => setOpen(new URLSearchParams(window.location.search).get(ITEM));
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  function show(id: string | null) {
+    const was = open;
+    setOpen(id); setItem(id);
+    if (!id && was) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-media="${CSS.escape(was)}"]`)?.focus());
   }
-  if (!item) return <PaneSection>{detail.error ? <p className="error" role="alert">{detail.error.message}</p> : <p role="status">正在读取…</p>}</PaneSection>;
-  const references = detail.data?.references;
-  const recycled = item.state === "recycled";
-  const ready = item.state === "ready";
-  return <>
-    {ready && <div className="lk-pane-media"><img src={mediaUrl(item.id, "thumb")} alt={item.alt || item.originalName} /></div>}
-    <PaneHead title={item.originalName} sub={`${item.width} × ${item.height} · ${bytesLabel(item.bytes)} · 上传于 ${uploaded(item.createdAt)}`}>
-      {ready && <a className="btn btn-secondary btn-sm" href={mediaUrl(item.id)} target="_blank" rel="noopener">打开原图<span aria-hidden="true"> ↗</span></a>}
-      {!ready && <span className="status-badge" data-status={recycled ? "withdrawn" : "failed"}>{stateLabels[item.state]}</span>}
-    </PaneHead>
-    {error && <PaneSection><p className="error" role="alert">{error}</p></PaneSection>}
-    {ready && values && <PaneSection title="插入时的默认说明">
-      <form className="stack" onSubmit={event => { event.preventDefault(); setError(""); setSaved(false); void save.mutateAsync().then(() => { setSaved(true); updated(); return detail.refetch(); }).catch(failure => setError(failure.message)); }}>
-        {(["alt", "caption", "source"] as const).map((field, index) => <label key={field} className="form-field">{["默认描述（替代文本）", "默认图注", "来源链接"][index]}<input value={values[field]} maxLength={field === "alt" ? 300 : 500} placeholder={["给看不到图片的读者，如：雨后反光的街道", "显示在图片下方，可留空", "https://"][index]} onChange={event => { setSaved(false); setValues(value => value && ({ ...value, [field]: event.target.value })); }} /></label>)}
-        <p className="lk-note">只影响以后插入的位置。已有文章和小记里的说明不会被修改。</p>
-        <div className="lk-inline-actions"><button className="btn btn-primary btn-sm" disabled={save.isPending || !dirty}>{save.isPending ? "保存中…" : "保存媒体信息"}</button>{saved && !dirty && <span role="status">已保存</span>}</div>
-      </form>
-    </PaneSection>}
-    <PaneSection title="引用位置" aside={references ? `${references.length} 处` : undefined} label="引用位置">
-      {detail.isPending && <p role="status">正在读取…</p>}
-      {references && (references.length
-        ? <ul className="plain-list">{references.map((reference, index) => <li key={index}><span className="list-label">{reference.scope}{reference.revision ? ` · 第 ${reference.revision} 版` : ""}</span><Link href={href(reference)}>{reference.title}</Link></li>)}</ul>
-        : <p>没有文章、小记或关于页用到它，可以回收。</p>)}
-    </PaneSection>
-    <PaneSection title={recycled ? "恢复" : "回收"}>
-      <p>{recycled ? "恢复后可以重新插入；原图和派生尺寸一直都在。" : item.references ? "还有地方在用（包括草稿和历史版本），不能回收。先在这些位置换掉它。" : "回收后停止访问，原图和派生尺寸都保留，可以从回收站恢复。"}</p>
-      <button className={`text-button${recycled ? "" : " danger"}`} disabled={(!recycled && item.references > 0) || change.isPending} onClick={() => void toggle()}>{recycled ? "恢复图片" : item.references > 0 ? "回收（在用）" : "回收图片"}</button>
-    </PaneSection>
-    <PaneSection><MediaRepairTools item={item} updated={() => { updated(); void detail.refetch(); }} /></PaneSection>
-  </>;
+  const step = index >= 0 && items.length > 1 ? (delta: 1 | -1) => show(items[(index + delta + items.length) % items.length].id) : null;
+  const { upload, error, count } = uploader;
+
+  return <section className="lk-page lk-media media-drop-zone" data-dropping={dropping || undefined} data-drop-hint="松开即可上传图片" aria-labelledby="media-title" {...dropZone(uploader, setDropping)} onPaste={undefined}>
+    <header className="lk-page-head">
+      <h1 id="media-title">素材</h1>
+      <div className="lk-media-tools">
+        <div className="lk-segments" role="group" aria-label="显示范围">
+          {([["all", "全部", counts.all], ["unused", "未被使用", counts.unused]] as const).map(([value, label, total]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setPage(1); }}>{label}<span>{total}</span></button>)}
+        </div>
+        <label className="sr-only" htmlFor="media-search">搜索文件名</label>
+        <input id="media-search" type="search" placeholder="搜索文件名" value={keyword} onChange={event => { setKeyword(event.target.value); setPage(1); }} />
+        <button type="button" className="btn btn-primary btn-sm" disabled={upload.isPending} onClick={() => file.current?.click()}>{upload.isPending ? (count.total > 1 ? `上传第 ${Math.min(count.done + 1, count.total)}/${count.total} 张…` : "上传中…") : "上传"}</button>
+        <input ref={file} type="file" accept="image/*" multiple hidden aria-label="上传图片" onChange={event => { void uploader.files(Array.from(event.target.files ?? [])).finally(() => { if (file.current) file.current.value = ""; }); }} />
+      </div>
+    </header>
+    {upload.isPending && <p className="lk-media-progress" role="status"><span className="lk-media-progress-bar" aria-hidden="true"><span style={{ width: `${upload.progress}%` }} /></span>{upload.processing ? "处理派生尺寸…" : `上传 ${upload.progress}%`}</p>}
+    {error && <p className="lk-media-error" role="alert">{error}</p>}
+    {query.error && <p className="lk-media-error" role="alert">{query.error.message}</p>}
+    {items.length > 0 && <ul className="lk-media-grid">{items.map(item => <li key={item.id}>
+      <button type="button" className="lk-media-tile" data-media={item.id} aria-current={open === item.id || undefined} aria-label={`查看 ${item.originalName}`} title={item.originalName} onClick={() => show(item.id)}>
+        {item.state === "ready" ? <img src={mediaUrl(item.id, "thumb")} alt="" width={320} height={320} loading="lazy" draggable={false} /> : <span className="lk-media-state">{stateLabels[item.state]}</span>}
+        {!item.references && <span className="lk-media-unused">未被使用</span>}
+      </button>
+      <p className="lk-media-name">{item.originalName}</p>
+    </li>)}</ul>}
+    {!query.isFetching && !items.length && <p className="lk-trash-empty">{view === "unused" ? "所有图片都有地方在用。" : keyword ? "没有匹配的图片。" : <>还没有图片<br /><span>点“上传”，或把图片粘贴、拖到这里。</span></>}</p>}
+    <footer className="lk-media-foot">
+      {data.pages > 1 && <Pager label="素材分页" page={page} pages={data.pages} go={setPage} />}
+      <span className="lk-media-quota" title="原图、派生图、回收站和失败的文件都计入">已用 {bytesLabel(data.usedBytes)} / {bytesLabel(data.quotaBytes)}<span className="quota-bar" aria-hidden="true"><span style={{ width: `${Math.max(share, 1)}%` }} /></span></span>
+    </footer>
+    {open && <MediaViewer key={open} id={open} listed={items[index] ?? null} position={index >= 0 ? `${(page - 1) * PAGE_SIZE + index + 1} / ${data.total}` : null} step={step} close={() => show(null)} updated={refresh} />}
+  </section>;
 }

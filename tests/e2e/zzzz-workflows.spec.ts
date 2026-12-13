@@ -37,12 +37,12 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
   const suffix = randomUUID().slice(0, 8), image = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#869780" } }).png().toBuffer();
   const upload = await context.request.post("/api/admin/media", { headers: { Origin: origin, "Content-Type": "image/png", "X-Upload-ID": randomUUID(), "X-File-Name": `repair-${suffix}.png` }, data: image }); expect(upload.status()).toBe(201); const media = await upload.json();
   const root = path.join(path.dirname(databasePath), "uploads", media.id), thumb = path.join(root, "thumb.webp"), parked = path.join(root, "thumb-before-repair.webp"); renameSync(thumb, parked);
-  await page.goto("/admin/media"); await page.getByRole("button", { name: `查看 repair-${suffix}.png`, exact: true }).click(); await page.getByText("文件检查与修复", { exact: true }).click();
+  await page.goto("/admin/media"); await page.getByRole("button", { name: `查看 repair-${suffix}.png`, exact: true }).click(); await page.getByRole("dialog").getByText("文件检查与修复", { exact: true }).click();
   await expect(page.locator(".media-repair-tools")).toContainText("缺失或大小不匹配");
   await page.getByRole("button", { name: "重建派生图", exact: true }).click(); await expect(page.locator(".media-repair-tools [role=status]")).toContainText("已修复");
   expect(readFileSync(parked).length).toBeGreaterThan(0); expect(createHash("sha256").update(await (await context.request.get(`/media/${media.id}`)).body()).digest("hex")).toBe(createHash("sha256").update(image).digest("hex"));
-  await page.locator(".lk-pane").getByRole("button", { name: "关闭", exact: true }).click();
-  await expect(page.locator(".lk-pane")).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   let post = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const draft = { title: `打包文章-${suffix}`, slug: `package-${suffix}`, markdown: `公开配图\n\n![历史图注](/media/${media.id} "独立图注")`, categoryId: null, tagIds: [], pinned: false, publishedAt: null };
   post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft } })).json();
