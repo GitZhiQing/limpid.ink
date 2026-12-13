@@ -51,3 +51,9 @@ export async function publishArticle(request: APIRequestContext, article: { id: 
   expect(response.status(), "发布文章").toBe(200);
   return response.json();
 }
+/** Upload an image the way the admin does (one request per file). Returns the media record. */
+export async function uploadImage(request: APIRequestContext, name: string, buffer: Buffer, type = "image/png") {
+  const response = await request.post("/api/admin/media", { headers: { ...sameOrigin, "content-type": type, "x-upload-id": crypto.randomUUID(), "x-file-name": encodeURIComponent(name) }, data: buffer });
+  expect(response.status(), `上传图片 ${name}`).toBe(201);
+  return response.json() as Promise<{ id: string; alt: string; width: number; height: number }>;
+}

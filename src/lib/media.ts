@@ -28,9 +28,9 @@ export const mediaUrl = (id: string, variant?: string) => `/media/${id}${variant
 export const bytesLabel = (bytes: number) => bytes >= 1024 * 1024 * 1024 ? `${(bytes / 1024 ** 3).toFixed(1)} GiB` : bytes >= 1024 * 1024 ? `${(bytes / 1024 ** 2).toFixed(1)} MiB` : `${Math.ceil(bytes / 1024)} KiB`;
 
 // Ordinary images remain standard Markdown. Descriptions are content, never layout parameters.
-const attribute = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll("\n", " ").replaceAll("\r", " ");
+export const directiveAttribute = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll("\n", " ").replaceAll("\r", " ");
 export function imageDirective(use: MediaUse, layout: ImageLayout = "normal") {
-  return `::image{src="${mediaUrl(use.mediaId)}" layout="${layout}" alt="${attribute(use.alt)}" caption="${attribute(use.caption)}" source="${attribute(use.source)}"}`;
+  return `::image{src="${mediaUrl(use.mediaId)}" layout="${layout}" alt="${directiveAttribute(use.alt)}" caption="${directiveAttribute(use.caption)}" source="${directiveAttribute(use.source)}"}`;
 }
 /** Column count for a batch dropped or pasted together: three for 3, 5, 6… images, otherwise two. */
 export const galleryColumns = (count: number): 2 | 3 => count === 3 || count >= 5 ? 3 : 2;

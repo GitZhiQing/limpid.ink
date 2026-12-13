@@ -1,0 +1,319 @@
+/* ========== The article editor (the third column of /admin/posts, plan 5) ==========
+   A column: the bar, a line for what needs attention, and the body, which fills the rest of the window.
+   The body shows the source, the preview, or both with a splitter between; each side scrolls on its
+   own. The title and the property line sit above the text and scroll with it. */
+.article-workspace {
+  --source-measure: 720px; --source-pad: 28px;
+  --editor-marker: #a3a39a; --editor-code: #556a59; --editor-active-line: rgba(41, 41, 37, .025); --editor-selection: #dce6fc;
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; background: var(--lk-paper);
+}
+.lk-posts-main .article-workspace { min-height: 0; }
+
+/* Focus (Ctrl/⌘ \): the sidebar and the list step aside; the writing area keeps the window. */
+.lk-app:has(.article-workspace[data-focus="true"]) { grid-template-columns: minmax(0, 1fr); }
+.lk-app:has(.article-workspace[data-focus="true"]) > .lk-side, .lk-posts:has(.article-workspace[data-focus="true"]) > .lk-list { display: none; }
+.lk-posts:has(.article-workspace[data-focus="true"]) { grid-template-columns: minmax(0, 1fr); }
+
+/* The split view needs the width: below 1760px the article list steps aside while it is on (plan 4.3);
+   the edit and preview views bring it back. */
+@media (max-width: 1759px) {
+  .lk-posts:has(.editor-body[data-mode="split"]) { grid-template-columns: minmax(0, 1fr); }
+  .lk-posts:has(.editor-body[data-mode="split"]) > .lk-list { display: none; }
+}
+
+/* ---------- The bar (plan 5.8) ----------
+   Where the article stands, the view switch in the middle, the save state, the primary button and ⋯. */
+.editor-command-bar { flex: none; display: flex; align-items: center; min-height: 52px; padding: 8px 20px; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
+.editor-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-width: 0; }
+.editor-breadcrumb, .editor-crumb { grid-column: 1; justify-self: start; }
+.editor-breadcrumb { display: none; align-items: center; margin-left: -8px; }
+.editor-crumb { color: var(--lk-faint); font-size: 13px; }
+.editor-crumb a, .editor-crumb a:visited { color: var(--lk-faint); text-decoration: none; }
+.editor-crumb a:hover { color: var(--lk-ink); text-decoration: underline; text-underline-offset: 4px; }
+.editor-back, .editor-back:visited { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 32px; padding: 0 10px; border-radius: var(--lk-radius); color: var(--lk-ink-2); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.editor-back:hover { background: var(--lk-hover); color: var(--lk-ink); }
+.editor-back:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+.editor-modes { grid-column: 2; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--lk-radius-lg); background: var(--lk-wash); }
+.editor-mode { min-width: 52px; min-height: 28px; padding: 0 12px; border-radius: var(--lk-radius); color: var(--lk-ink-2); font: 400 13px/1.6 var(--font-sans); }
+.editor-mode[aria-pressed="true"] { background: var(--lk-paper); color: var(--lk-ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.editor-mode:hover { color: var(--lk-ink); }
+.editor-mode:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+.editor-actions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; }
+.editor-actions .btn { min-height: var(--control-sm); }
+.editor-published { color: var(--lk-muted) !important; border-color: var(--lk-line-2) !important; cursor: default; opacity: 1 !important; }
+.btn-primary[data-changed]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f4c77b; }
+.editor-public-link, .editor-public-link:visited { color: var(--lk-muted); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.editor-public-link:hover { color: var(--lk-link); text-decoration: underline; text-underline-offset: 4px; }
+.editor-more-button { width: var(--control-sm); height: var(--control-sm); }
+/* The save state: a dot and a word. "已保存" shows for a moment, then only its dot stays; saving,
+   failures and conflicts stay written. */
+.save-status { display: inline-flex; align-items: center; gap: 6px; min-width: 64px; color: var(--lk-ink-2); font: 12px/1.6 var(--font-sans); white-space: nowrap; }
+.save-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #3d7a52; }
+.save-status[data-state="dirty"]::before, .save-status[data-state="saving"]::before { background: #b7791f; }
+.save-status.error { color: var(--lk-danger); }
+.save-status.error::before { background: var(--lk-danger); }
+.save-status[data-state="saved"] .save-label { animation: lk-fade-out 2.4s ease-in forwards; }
+@keyframes lk-fade-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .save-status[data-state="saved"] .save-label { animation: none; opacity: 0; } }
+
+/* One line under the bar for what needs attention: a failed save, a conflict, a local copy. */
+.editor-alert { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 20px 0; padding: 6px 12px; border-radius: var(--lk-radius-lg); background: #fdf3f2; color: var(--lk-danger); font-size: 13px; }
+.editor-alert[data-tone="conflict"] { background: #fff7e6; color: #8a5a10; }
+.editor-alert[data-tone="notice"] { background: var(--lk-wash); color: var(--lk-ink-2); }
+.editor-alert > span { margin-right: 4px; }
+.editor-alert .text-button { min-height: 26px; }
+
+/* ---------- The body: three views (plan 5.2) ---------- */
+.editor-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
+.editor-body[data-mode="edit"] .preview-pane, .editor-body[data-mode="preview"] .source-pane { display: none; }
+.editor-loading { padding: 32px var(--source-pad); color: var(--lk-muted); font-size: 14px; }
+
+/* The source: one column of text, at most 720px of it. In the edit view the column is centred and,
+   when there is room, the headings are listed to its left. */
+.source-pane { position: relative; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.source-column { width: 100%; max-width: calc(var(--source-measure) + 2 * var(--source-pad)); margin: 0 auto; }
+.editor-body[data-mode="edit"] .source-pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--source-measure) + 2 * var(--source-pad))) minmax(0, 1fr); align-items: start; }
+.editor-body[data-mode="edit"] .source-column { grid-column: 2; grid-row: 1; }
+.editor-outline { position: sticky; top: 0; grid-column: 1; grid-row: 1; justify-self: end; width: 100%; max-width: 220px; max-height: calc(100dvh - 72px); overflow-y: auto; padding: 108px 24px 24px 16px; scrollbar-width: none; }
+.editor-outline ol { margin: 0; padding: 0; list-style: none; }
+.editor-outline button { display: block; width: 100%; padding: 3px 0; overflow: hidden; color: var(--lk-faint); font: 12px/1.55 var(--font-sans); text-align: left; text-overflow: ellipsis; white-space: nowrap; transition: color var(--lk-ease); }
+.editor-outline [data-level="3"] button { padding-left: 12px; }
+.editor-outline button:hover, .editor-outline button[aria-current="true"] { color: var(--lk-ink); }
+.editor-outline button:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+
+/* The splitter between source and preview: a hairline with a wider grip; it can be dragged, moved
+   with ← →, and double-clicked back to the middle. */
+.editor-splitter { position: relative; z-index: 3; width: 1px; background: var(--lk-line); cursor: col-resize; touch-action: none; }
+.editor-splitter::before { content: ""; position: absolute; inset: 0 -5px; }
+.editor-splitter:hover, .editor-splitter[data-dragging], .editor-splitter:focus-visible { background: var(--lk-link); outline: none; }
+.editor-body:has(.editor-splitter[data-dragging]) { cursor: col-resize; user-select: none; }
+
+/* The writing area itself (CodeMirror). */
+.markdown-surface { position: relative; }
+.markdown-editor { position: relative; min-width: 0; }
+.markdown-editor .cm-line.cm-code-line, .markdown-editor .cm-line.cm-math-line { background-color: rgba(41, 41, 37, .035); font-family: var(--font-mono); font-size: 14px; }
+.markdown-editor .cm-line.cm-directive-line { color: var(--editor-marker); font: 13px/1.9 var(--font-mono); }
+.markdown-editor .cm-line.cm-h1 { padding-top: .5em; }
+.markdown-editor .cm-line.cm-h2 { padding-top: .45em; }
+.markdown-editor .cm-line.cm-h3 { padding-top: .35em; }
+/* The character count fades in when the pointer reaches the bottom-right corner of the writing area. */
+.editor-count { position: sticky; bottom: 0; z-index: 2; width: fit-content; margin: -30px 0 0 auto; padding: 6px 14px 6px 24px; color: var(--lk-faint); font: 11px/18px var(--font-mono); opacity: 0; transition: opacity var(--lk-ease); }
+.editor-count:hover { opacity: 1; }
+
+/* An image line's thumbnail, at the end of the line. */
+.cm-image-thumb { display: inline-flex; margin: 0 0 0 8px; padding: 0; overflow: hidden; vertical-align: -5px; border: 1px solid var(--lk-line); border-radius: 3px; background: var(--lk-wash); cursor: pointer; }
+.cm-image-thumb img { display: block; width: 32px; height: 22px; object-fit: cover; }
+.cm-image-thumb[data-failed] img { visibility: hidden; }
+.cm-image-thumb:hover { border-color: var(--lk-link); }
+.cm-image-thumb:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+
+/* The bar over selected text. */
+.markdown-editor .cm-tooltip.cm-format-bar { display: flex; border: 0; gap: 1px; padding: 3px; border-radius: 6px; background: #2b2b27; box-shadow: var(--lk-shadow-pop); animation: lk-in var(--lk-ease); }
+.cm-format-bar button { min-width: 30px; height: 28px; padding: 0 8px; border-radius: 4px; color: #f4f4f0; font: 13px/28px var(--font-sans); }
+.cm-format-bar button:hover { background: rgba(255, 255, 255, .14); }
+.cm-format-bar button:focus-visible { outline: 2px solid #9cb8f5; outline-offset: -2px; }
+.cm-format-bold { font-weight: 700 !important; }
+.cm-format-italic { font: italic 15px/28px var(--font-serif) !important; }
+
+/* The / menu. */
+.markdown-editor .cm-tooltip.cm-slash-menu { padding: 4px; border: 1px solid var(--lk-line-2); border-radius: var(--lk-radius-lg); background: var(--lk-paper); box-shadow: var(--lk-shadow-pop); }
+.markdown-editor .cm-slash-menu > ul { min-width: 200px; max-height: 340px; font-family: var(--font-sans) !important; }
+.markdown-editor .cm-slash-menu > ul > li.cm-slash-option { display: flex; align-items: center; gap: 16px; min-height: 30px; padding: 0 8px !important; border-radius: var(--lk-radius); color: var(--lk-ink); font-size: 13px; line-height: 30px; }
+.markdown-editor .cm-slash-menu > ul > li.cm-slash-option[aria-selected] { background: var(--lk-wash) !important; color: var(--lk-ink) !important; }
+.markdown-editor .cm-slash-menu .cm-completionLabel { flex: 1; }
+.markdown-editor .cm-slash-menu .cm-completionDetail { margin: 0; color: var(--lk-faint); font: normal 11px var(--font-mono); }
+.markdown-editor .cm-slash-menu .cm-completionMatchedText { text-decoration: none; }
+
+/* The image popover (from a thumbnail) and the insert popover (from /图片). */
+.lk-image-pop { width: 320px; }
+.lk-image-form { display: grid; gap: 8px; padding: 6px; }
+.lk-image-layouts { justify-self: start; margin-bottom: 2px; }
+.lk-image-field { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--lk-muted); font-size: 12px; }
+.lk-image-field input { width: 100%; height: 30px; font-size: 13px; }
+.lk-image-field input[aria-invalid] { box-shadow: inset 0 0 0 1px var(--lk-danger); }
+.lk-image-error { margin: 0; color: var(--lk-danger); font-size: 12px; }
+.lk-pop-note { margin: 6px; color: var(--lk-muted); font-size: 13px; }
+.lk-insert-pop { width: 372px; }
+.lk-insert { display: grid; gap: 8px; padding: 6px; }
+.lk-insert-head { display: flex; align-items: center; gap: 8px; }
+.lk-insert-head input[type="search"] { flex: 1; min-width: 0; height: 30px; font-size: 13px; }
+.lk-insert-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.lk-insert-item { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: var(--lk-radius); background: var(--lk-wash); }
+.lk-insert-item img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.lk-insert-item:hover img { opacity: .85; }
+.lk-insert-item[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--lk-link); }
+.lk-insert-item:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+.lk-insert-order { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--lk-link); color: #fff; font: 11px/18px var(--font-sans); text-align: center; }
+.lk-insert-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--lk-faint); font-size: 12px; }
+
+/* An image on its way into the article: a card under the line it was pasted on, replaced by the image
+   Markdown once stored. It is not part of the text, so it never ends up in the draft. */
+.cm-image-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px var(--source-pad); padding: 10px 12px; border: 1px solid var(--admin-border); border-left: 3px solid var(--color-link); border-radius: var(--radius); background: #fafaf8; color: var(--admin-text); font: var(--fs-sm)/1.5 var(--font-sans); white-space: normal; cursor: default; user-select: none; }
+.cm-image-upload[data-state="failed"] { border-left-color: var(--color-danger); }
+.cm-image-upload-thumbs { display: flex; flex: none; align-items: center; gap: 4px; }
+.cm-image-upload-thumbs img { width: 44px; height: 44px; border-radius: var(--radius); background: var(--admin-neutral-bg); object-fit: cover; }
+.cm-image-upload-more { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius); background: var(--admin-neutral-bg); color: var(--admin-text-2); font-size: var(--fs-xs); }
+.cm-image-upload-text { display: grid; flex: 1 1 160px; min-width: 0; }
+.cm-image-upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-image-upload-status { color: var(--admin-text-2); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.cm-image-upload[data-state="failed"] .cm-image-upload-status { color: var(--color-danger); }
+.cm-image-upload progress { flex: 0 1 140px; width: 140px; height: 6px; accent-color: var(--color-link); }
+.cm-image-upload-actions { display: flex; flex: none; gap: 4px; margin-left: auto; }
+.cm-image-upload-actions .text-button { min-height: 30px; padding: 0 10px; border-radius: var(--radius); color: var(--color-link); font-size: var(--fs-sm); }
+.cm-image-upload-actions .text-button:hover { background: var(--admin-hover); }
+.cm-image-upload-actions .text-button.quiet { color: var(--admin-text-2); }
+
+/* ---------- The preview ----------
+   In the split view it is white like the source. In the preview view it is the public page: the paper,
+   820px, on the grey surround. The block the caret is in has a grey mark at its left (split view). */
+.preview-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.preview-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.preview-scroll:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
+.preview-shell { position: relative; max-width: 820px; margin: 0 auto; padding: 28px 32px 40vh; background: var(--color-paper); }
+.preview-current { position: absolute; top: 0; left: 12px; width: 2px; border-radius: 1px; background: var(--lk-line-2); pointer-events: none; transition: transform 120ms ease-out, height 120ms ease-out; }
+.preview-empty { margin: 0; color: var(--lk-faint); font-size: 14px; }
+.preview-behind { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 16px; background: var(--lk-wash); color: var(--lk-muted); font-size: 12px; }
+.editor-body[data-mode="preview"] .preview-scroll { padding: 32px 24px; background: var(--color-surround); }
+.editor-body[data-mode="preview"] .preview-shell { min-height: 100%; padding: 56px 42px 96px; }
+.preview-shell .prose [data-line] { cursor: text; }
+.editor-body[data-mode="preview"] .lk-heading { margin: 0 0 34px; padding: 0; }
+.editor-body[data-mode="preview"] .lk-title { font: 500 var(--fs-2xl)/1.5 var(--font-serif); }
+
+/* The heading: title and the property line, lined up with the text below. */
+.lk-heading { padding: 28px var(--source-pad) 12px; }
+.lk-title-field { display: flex; align-items: baseline; gap: 6px; }
+.lk-title-pin { flex: none; color: var(--lk-faint); font: 14px var(--font-sans); }
+.lk-title { flex: 1; width: 100%; min-height: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--lk-ink); font: 500 26px/1.45 var(--font-serif); resize: none; field-sizing: content; }
+.lk-title:focus { outline: none; }
+.lk-title::placeholder { color: var(--color-placeholder); }
+.lk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0; min-height: 28px; margin: 4px 0 0; color: var(--lk-muted); font: 13px/1.8 var(--font-sans); }
+.lk-meta-item { display: inline-flex; align-items: center; min-width: 0; }
+.lk-meta-item + .lk-meta-item::before { content: "/"; margin: 0 8px; color: var(--lk-line-2); }
+.lk-meta-button, .lk-meta-date { display: inline-flex; align-items: center; min-height: 26px; padding: 0 4px; margin: 0 -4px; border-radius: var(--lk-radius); color: var(--lk-muted); font: inherit; }
+.lk-meta-date time { font: 12px var(--font-mono); }
+.lk-meta-button:hover:not(:disabled), .lk-meta-button[data-state="open"] { background: var(--lk-hover); color: var(--lk-ink); }
+.lk-meta-button:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 0; }
+.lk-meta-button[data-empty] { color: var(--lk-faint); }
+/* "未分类" and the tag field only show while the pointer or focus is in the heading; at rest the line
+   reads like the public one, with no separator left hanging. */
+.lk-heading:not(:hover):not(:focus-within) .lk-meta-item:has(.lk-meta-button[data-empty]:not(.lk-meta-date)) { display: none; }
+.lk-heading:not(:hover):not(:focus-within) .lk-meta-tags[data-empty]::before { color: transparent; }
+.lk-meta-second { min-height: 0; max-height: 0; overflow: hidden; gap: 16px; margin: 0; opacity: 0; transition: opacity var(--lk-ease); }
+.lk-heading:is(:hover, :focus-within, [data-extra]) .lk-meta-second { min-height: 28px; max-height: none; margin-top: 2px; overflow: visible; opacity: 1; }
+.lk-pin-toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--lk-muted); font-size: 13px; cursor: pointer; }
+.lk-pin-toggle input { width: 14px; height: 14px; }
+
+/* The address. */
+.lk-slug { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.lk-slug-value { min-height: 26px; padding: 0 4px; margin: 0 -4px; border-radius: var(--lk-radius); color: var(--lk-muted); font: 12px var(--font-mono); overflow-wrap: anywhere; text-align: left; }
+.lk-slug-value:hover:not(:disabled) { background: var(--lk-hover); color: var(--lk-ink); }
+.lk-slug-value:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 0; }
+.lk-slug-mode { padding: 0 5px; border-radius: 3px; background: var(--lk-wash); color: var(--lk-faint); font-size: 11px; line-height: 18px; }
+.lk-slug[data-error] .lk-slug-value { color: var(--lk-danger); text-decoration: underline wavy; text-underline-offset: 4px; }
+.lk-slug-error { color: var(--lk-danger); font-size: 12px; }
+.lk-slug-editing { gap: 4px 6px; }
+.lk-slug-prefix { color: var(--lk-faint); font-size: 12px; }
+.lk-slug-input { width: min(36ch, 100%); height: 28px !important; padding: 0 6px !important; font-size: 12px !important; }
+.lk-slug-alt { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 12px; background: var(--lk-wash); color: var(--lk-ink-2); font-size: 12px; }
+.lk-slug-alt .mono { color: var(--lk-muted); font-size: 11px; }
+.lk-slug-alt:hover { background: var(--lk-selected); color: var(--lk-ink); }
+.lk-slug-note { color: var(--lk-warn); font-size: 12px; }
+
+/* The category list. */
+.lk-category-pop { min-width: 220px; }
+.lk-category-list { display: grid; gap: 1px; outline: none; }
+.lk-category-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: var(--lk-radius); color: var(--lk-ink); font-size: 13px; text-align: left; }
+.lk-category-option[data-active] { background: var(--lk-wash); }
+.lk-category-option[data-none] { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--lk-line); border-radius: 0 0 var(--lk-radius) var(--lk-radius); color: var(--lk-muted); }
+.lk-category-check { width: 12px; color: var(--lk-link); }
+.lk-category-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-category-count { color: var(--lk-faint); font-size: 12px; }
+.lk-category-digit { min-width: 16px; color: var(--lk-faint); font: 11px var(--font-mono); text-align: right; }
+.lk-category-new { color: var(--lk-link); }
+.lk-category-create { display: grid; gap: 6px; padding: 6px 8px 4px; border-top: 1px solid var(--lk-line); }
+.lk-category-create input { width: 100%; height: 30px; font-size: 13px; }
+.lk-category-slug { display: flex; align-items: center; gap: 0; color: var(--lk-faint); font: 11px var(--font-mono); }
+.lk-category-slug input { flex: 1; height: 24px !important; padding: 0 4px !important; background: transparent !important; font: 11px var(--font-mono) !important; }
+.lk-category-create-actions { display: flex; align-items: center; justify-content: space-between; color: var(--lk-faint); font-size: 11px; }
+.lk-pop-filter { width: 100%; height: 30px; margin-bottom: 4px; font-size: 13px; }
+.lk-pop-error { margin: 0; color: var(--lk-danger); font-size: 12px; }
+
+/* Tags typed in the line. */
+.lk-tags { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-width: 0; cursor: text; }
+.lk-tag { position: relative; display: inline-flex; align-items: center; padding: 0 2px; border-radius: var(--lk-radius); color: var(--lk-muted); white-space: nowrap; }
+.lk-tag-hash { color: var(--lk-faint); }
+.lk-tag[data-marked] { background: var(--lk-link); color: #fff; }
+.lk-tag[data-marked] .lk-tag-hash { color: rgba(255, 255, 255, .75); }
+.lk-tag-remove { display: none; position: absolute; top: -6px; right: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--lk-ink-2); color: #fff; font-size: 11px; line-height: 16px; }
+.lk-tag:hover .lk-tag-remove { display: block; }
+.lk-tag-field { position: relative; display: inline-flex; }
+.lk-tag-input { width: auto; min-width: 4ch; height: 26px !important; padding: 0 2px !important; border: 0 !important; background: transparent !important; color: var(--lk-ink); font: 13px var(--font-sans) !important; }
+.lk-tag-input::placeholder { color: var(--lk-faint); }
+.lk-heading:not(:hover):not(:focus-within) .lk-tag-input::placeholder { color: transparent; }
+.lk-tag-suggestions { position: absolute; top: calc(100% + 4px); left: -6px; z-index: 40; display: grid; min-width: 220px; max-width: 320px; max-height: 320px; overflow-y: auto; padding: 4px; border: 1px solid var(--lk-line-2); border-radius: var(--lk-radius-lg); background: var(--lk-paper); box-shadow: var(--lk-shadow-pop); }
+.lk-tag-group { display: grid; }
+.lk-tag-group + .lk-tag-group { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--lk-line); }
+.lk-tag-group-label { padding: 4px 8px 2px; color: var(--lk-faint); font-size: 11px; }
+.lk-tag-option { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: var(--lk-radius); color: var(--lk-ink); font-size: 13px; cursor: pointer; }
+.lk-tag-option[aria-selected="true"] { background: var(--lk-wash); }
+.lk-tag-option[data-create] { color: var(--lk-link); }
+.lk-tag-near { padding: 0 4px; border-radius: 3px; background: #fff4d6; color: #8a5a10; font-size: 11px; }
+.lk-tag-count { margin-left: auto; color: var(--lk-faint); font-size: 12px; }
+.lk-tag-left { color: var(--lk-faint); font-size: 12px; }
+
+/* Date. */
+.lk-date-field { display: grid; gap: 6px; padding: 6px 8px 2px; color: var(--lk-muted); font-size: 12px; }
+.lk-date-field input { height: 32px; }
+
+/* Version history replaces the writing area. */
+.lk-history { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 0; min-height: 0; }
+.lk-history-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lk-history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--lk-line); }
+.lk-history-preview { flex: 1; min-height: 0; overflow: hidden; }
+.lk-history-preview .preview-pane { height: 100%; }
+.lk-history-page .diff-source { flex: 1; min-height: 0; max-height: none; margin: 0; }
+.lk-history-loading { padding: 32px; color: var(--lk-muted); font-size: 14px; }
+.lk-history-list { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--lk-line); background: var(--lk-side); }
+.lk-history-list-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 6px 16px; }
+.lk-history-list-head h2 { margin: 0; font: 600 14px/1.5 var(--font-sans); }
+.lk-history-list ol { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0 8px 12px; list-style: none; }
+.lk-history-item { display: grid; gap: 0; width: 100%; padding: 8px 10px; border-radius: var(--lk-radius); color: var(--lk-ink); text-align: left; }
+.lk-history-item:hover { background: var(--lk-hover); }
+.lk-history-item[aria-current="true"] { background: var(--lk-selected); }
+.lk-history-number { font-size: 13px; font-weight: 500; }
+.lk-history-time { color: var(--lk-faint); font: 11px var(--font-mono); }
+.lk-history-flags { display: flex; gap: 8px; color: var(--lk-muted); font-size: 12px; }
+.lk-history-flags:empty { display: none; }
+.lk-history-list > .lk-quiet-button { margin: 0 16px 12px; justify-self: start; }
+
+/* ---------- Narrower windows ---------- */
+@media (max-width: 1100px) {
+  .editor-breadcrumb { display: flex; }
+  .editor-crumb { display: none; }
+}
+@media (max-width: 900px) {
+  .article-workspace { height: calc(100dvh - 52px); }
+  .editor-body[data-mode="split"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .editor-body[data-mode="split"] :is(.preview-pane, .editor-splitter) { display: none; }
+  .editor-modes [data-mode-choice="split"] { display: none; }
+  /* Room for the buttons: the save word is announced but not shown; the dot stays, the word is its tooltip. */
+  .editor-actions .save-status { gap: 0; min-width: 0; padding: 0 4px; }
+  .editor-actions .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lk-history { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .lk-history-list { border-left: 0; border-top: 1px solid var(--lk-line); }
+  .lk-history-preview { height: 70vh; flex: none; }
+}
+@media (max-width: 640px) {
+  .article-workspace { --source-pad: 16px; }
+  .editor-command-bar { padding: 6px 12px; }
+  .editor-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+  .editor-back, .editor-back:visited { min-width: 36px; min-height: 36px; }
+  .editor-mode { min-width: 44px; min-height: 38px; padding: 0 8px; }
+  .editor-public-link { display: none; }
+  .editor-alert { margin: 6px 12px 0; }
+  .lk-title { font-size: 22px; }
+  .lk-heading { padding-top: 20px; }
+  .preview-shell { padding: 24px 20px 60px; }
+  .editor-body[data-mode="preview"] .preview-scroll { padding: 0; }
+  .editor-body[data-mode="preview"] .preview-shell { padding: 28px 20px 72px; }
+}

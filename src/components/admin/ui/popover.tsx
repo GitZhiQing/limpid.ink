@@ -20,6 +20,25 @@ export function Popover({ trigger, children, open, onOpenChange, align = "start"
 }
 export const PopoverClose = RadixPopover.Close;
 
+/** A popover with no trigger of its own, placed at a point: the caret, or a widget inside the editor.
+ *  `anchor` is read whenever the popover is positioned; `within` is an element in the scrolling area,
+ *  so the popover follows it when that area scrolls. Closing calls `closed` instead of moving focus. */
+export function AnchoredPopover({ anchor, within, open, onOpenChange, closed, children, label, className = "", side = "bottom", align = "start" }: {
+  anchor: () => DOMRect; within?: Element | null; open: boolean; onOpenChange: (open: boolean) => void; closed?: () => void;
+  children: React.ReactNode; label: string; className?: string; side?: "top" | "bottom"; align?: "start" | "center" | "end";
+}) {
+  const virtual = { getBoundingClientRect: anchor, contextElement: within ?? undefined };
+  return <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
+    <RadixPopover.Anchor virtualRef={{ current: virtual }} />
+    <RadixPopover.Portal>
+      <RadixPopover.Content className={`lk-pop ${className}`.trim()} side={side} align={align} sideOffset={6} collisionPadding={12} aria-label={label}
+        onCloseAutoFocus={event => { event.preventDefault(); closed?.(); }}>
+        {children}
+      </RadixPopover.Content>
+    </RadixPopover.Portal>
+  </RadixPopover.Root>;
+}
+
 export type MenuEntry =
   | { kind?: "item"; label: string; onSelect: () => void; hint?: string; disabled?: boolean; tone?: "danger" }
   | { kind: "link"; label: string; href: string; external?: boolean; hint?: string }

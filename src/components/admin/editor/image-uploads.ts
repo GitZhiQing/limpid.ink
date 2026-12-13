@@ -184,6 +184,14 @@ function start(view: EditorView, files: File[], pos: number, replace?: { from: n
   for (const batch of created) batch.start();
 }
 
+/** Upload files chosen elsewhere (the insert-image popover) the same way: a card at the caret. */
+export function uploadAtCaret(view: EditorView, files: File[]) {
+  if (!files.length || view.state.readOnly) return;
+  const { from, to } = view.state.selection.main;
+  start(view, files, from, { from, to });
+  view.focus();
+}
+
 /** Paste and drop images straight into the editor. `pending` reports how many batches are uploading. */
 export function imageUploads(pending: (count: number) => void) {
   const tracker = ViewPlugin.fromClass(class {

@@ -35,29 +35,60 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     let post = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
     post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft: { title: "真实图片排版验证", slug: `photo-${suffix}`, markdown: `普通图片：\n\n![横图描述](/media/${wide.id} "普通图注")`, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
     await page.goto(`/admin/posts/${post.id}`);
-    await page.getByRole("button", { name: "插入图片", exact: true }).click();
-    await page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).click();
-    await page.getByRole("textbox", { name: "图片描述", exact: true }).fill("竖图的完整比例");
-    await page.getByRole("textbox", { name: "图注", exact: true }).fill("只属于当前文章的图注");
-    await page.getByRole("combobox", { name: "排版", exact: true }).selectOption("portrait");
-    await page.getByRole("button", { name: "插入图片", exact: true }).last().click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    // Inserting an image is an edit like any other; autosave stores it.
-    await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain('layout="portrait"');
+    // "/图片" at the start of a line opens the insert popover at the caret: recent images, a search.
+    const editor = page.locator(".cm-content");
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/tp");
+    await expect(page.locator(".cm-slash-menu .cm-slash-option")).toHaveText(["图片插入"]);
+    await page.keyboard.press("Enter");
+    const insert = page.getByRole("dialog", { name: "插入图片" });
+    await insert.getByRole("searchbox", { name: "搜索图片" }).fill(`竖图-${suffix}`);
+    await insert.getByRole("button", { name: `插入 竖图-${suffix}.jpg` }).click();
+    await expect(insert).toHaveCount(0);
+    await expect(editor).not.toContainText("/tp");
+    // The line ends in a thumbnail; it opens the layout, description and caption, which rewrite the line.
+    const thumbs = page.locator(".cm-image-thumb");
+    await expect(thumbs).toHaveCount(2);
+    await thumbs.nth(1).click();
+    const imagePop = page.getByRole("dialog", { name: "图片的排版和说明" });
+    await imagePop.getByRole("button", { name: "竖图", exact: true }).click();
+    await imagePop.getByRole("textbox", { name: "描述" }).fill("竖图的完整比例");
+    await imagePop.getByRole("textbox", { name: "图注" }).fill("只属于当前文章的图注");
+    await page.keyboard.press("Enter");
+    await expect(imagePop).toHaveCount(0);
+    // Inserting and changing an image are edits like any other; autosave stores them.
+    await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 })
+      .toContain(`::image{src="/media/${tall.id}" layout="portrait" alt="竖图的完整比例" caption="只属于当前文章的图注" source=""}`);
     await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite");
     const saved = await (await context.request.get(`/api/admin/posts/${post.id}`)).json();
     await expect(page.locator(".preview-shell .figure.portrait img")).toHaveAttribute("height", "1000");
-    await page.getByRole("button", { name: "插入图片", exact: true }).click();
-    // The picker uses the library's cards; each chosen card shows its place in the insertion order.
-    await page.getByRole("searchbox", { name: "搜索文件名" }).fill(suffix);
-    await page.getByRole("button", { name: `选择 横图-${suffix}.png`, exact: true }).click();
-    await page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).click();
-    await expect(page.getByRole("button", { name: `选择 横图-${suffix}.png`, exact: true }).locator(".media-pick-order")).toHaveText("1");
-    await expect(page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).locator(".media-pick-order")).toHaveText("2");
-    await expect(page.locator(".media-selection-heading")).toContainText("已选 2 张");
-    await page.getByRole("combobox", { name: "图组列数", exact: true }).selectOption("2");
-    await page.getByRole("button", { name: "插入图片", exact: true }).last().click();
-    await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain("columns=");
+    // Undo takes the popover's change back as one step.
+    await editor.click(); await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).not.toContain("只属于当前文章的图注");
+    await page.keyboard.press("ControlOrMeta+Shift+Z");
+    await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain("只属于当前文章的图注");
+    // Ctrl/⌘-click collects several into a gallery, numbered in order.
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/");
+    await expect(page.locator(".cm-slash-menu")).toBeVisible();
+    await page.keyboard.type("图片");
+    await expect(page.locator(".cm-slash-menu .cm-slash-option")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await insert.getByRole("searchbox", { name: "搜索图片" }).fill(suffix);
+    await insert.getByRole("button", { name: `插入 横图-${suffix}.png` }).click({ modifiers: ["ControlOrMeta"] });
+    await insert.getByRole("button", { name: `插入 竖图-${suffix}.jpg` }).click({ modifiers: ["ControlOrMeta"] });
+    await expect(insert.getByRole("button", { name: `插入 横图-${suffix}.png` }).locator(".lk-insert-order")).toHaveText("1");
+    await expect(insert.getByRole("button", { name: `插入 竖图-${suffix}.jpg` }).locator(".lk-insert-order")).toHaveText("2");
+    await insert.getByRole("button", { name: "插入图组（2 张）" }).click();
+    await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain('columns="2"');
+    // In a gallery the popover sets the columns instead of a layout.
+    await thumbs.last().click();
+    await imagePop.getByRole("button", { name: "三列", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain('columns="3"');
     await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite");
     await expect(page.locator(".preview-shell .image-grid img")).toHaveCount(2);
     await page.getByRole("button", { name: "发布", exact: true }).click();

@@ -106,60 +106,107 @@ test("中文输入合成不制造中间版本", async ({ page, context }) => {
   await autosaved(page, context, article.id, draft => draft.title === "输入合成中的中文标题");
 });
 
-test("Markdown 格式工具、撤销重做、查找替换和专注模式使用真实草稿", async ({ page, context }) => {
+test("选区工具条、/ 菜单、撤销重做、查找替换和专注模式使用真实草稿", async ({ page, context }) => {
   const faults: string[] = [];
   page.on("pageerror", error => faults.push(error.message));
   expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } })).status()).toBe(200);
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const initialMarkdown = "需要强调的文字";
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "写作工具验证", slug: `tools-${randomUUID().slice(0, 8)}`, markdown: initialMarkdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/admin/posts/${article.id}`);
   const editor = page.locator(".cm-content");
   await expect(editor).toHaveText(initialMarkdown);
   expect(await editor.evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
-  // Ctrl/⌘ S still saves at once, wherever focus is (here usually a toolbar button).
+  // There is no fixed toolbar any more.
+  await expect(page.getByRole("toolbar", { name: "Markdown 格式工具" })).toHaveCount(0);
+  // Ctrl/⌘ S still saves at once, wherever focus is.
   async function savedSource() {
     await page.keyboard.press("ControlOrMeta+s");
     await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite");
     return (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.markdown as string;
   }
+  // Selecting text with the mouse brings up the bar over it.
+  const box = (await editor.locator(".cm-line").first().boundingBox())!;
+  await page.mouse.move(box.x + 30, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + box.height / 2, { steps: 4 });
+  await expect(page.getByRole("toolbar", { name: "文字格式" })).toHaveCount(0);
+  await page.mouse.up();
+  const bar = page.getByRole("toolbar", { name: "文字格式" });
+  await expect(bar).toBeVisible();
   await editor.press("ControlOrMeta+a");
-  await page.getByRole("button", { name: "加粗", exact: true }).click();
+  await bar.getByRole("button", { name: "加粗", exact: true }).click();
   expect(await savedSource()).toBe(`**${initialMarkdown}**`);
   await expect(page.locator(".preview-shell strong")).toHaveText(initialMarkdown);
-  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  // The source shows the effect and keeps every character: the marks are only faint.
+  await expect(editor).toHaveText(`**${initialMarkdown}**`);
+  await editor.press("ControlOrMeta+z");
   expect(await savedSource()).toBe(initialMarkdown);
-  await page.getByRole("button", { name: "重做", exact: true }).click();
+  await editor.press("ControlOrMeta+Shift+Z");
   expect(await savedSource()).toBe(`**${initialMarkdown}**`);
-  await page.getByRole("button", { name: "二级标题", exact: true }).click();
-  expect(await savedSource()).toBe(`## **${initialMarkdown}**`);
-  await expect(page.locator(".preview-shell h2 strong")).toHaveText(initialMarkdown);
-  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await editor.press("ControlOrMeta+z");
   await editor.press("ControlOrMeta+a");
   await editor.press("ControlOrMeta+i");
-  expect(await savedSource()).toBe(`***${initialMarkdown}***`);
-  await page.getByRole("button", { name: "查找替换", exact: true }).click();
+  expect(await savedSource()).toBe(`*${initialMarkdown}*`);
+  await editor.press("ControlOrMeta+z");
+  await editor.press("ControlOrMeta+a");
+  await editor.press("ControlOrMeta+e");
+  expect(await savedSource()).toBe(`\`${initialMarkdown}\``);
+  await editor.press("ControlOrMeta+z");
+  // Find and replace: from ⋯, or Ctrl/⌘ F in the text.
+  await page.getByRole("button", { name: "更多操作" }).click();
+  await page.getByRole("menuitem", { name: /^查找替换/ }).click();
   await page.getByRole("textbox", { name: "查找", exact: true }).fill("需要");
   await page.getByRole("textbox", { name: "替换为", exact: true }).fill("值得");
   // CodeMirror replaces the selected match; select the next match before committing a replacement.
   await page.getByRole("button", { name: "下一个", exact: true }).click();
   await page.getByRole("button", { name: "替换", exact: true }).click();
   await page.getByRole("button", { name: "关闭查找", exact: true }).click();
-  expect(await savedSource()).toContain("值得强调的文字");
-  for (const [label, prefix] of [["引用", "> "], ["无序列表", "- "]]) {
-    await page.getByRole("button", { name: label, exact: true }).click();
-    expect(await savedSource()).toMatch(new RegExp(`^${prefix}`));
-    await page.getByRole("button", { name: "撤销", exact: true }).click();
+  expect(await savedSource()).toBe("值得强调的文字");
+  // "/" at the start of a line: a menu of blocks, narrowed by typing (pinyin initials work); Enter
+  // puts it in, the "/word" goes away. Each is one step of undo. Typed with a Chinese input method,
+  // the slash key gives "、", which opens it too.
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  // Enter after a quote or list item continues it; select that and type over it for the next one.
+  async function freshLine() { await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.keyboard.press("Shift+Home"); }
+  for (const [typed, expected] of [["/xbt", "## "], ["、yy", "> "], ["/lb", "- "], ["/有序", "1. "]] as const) {
+    await freshLine();
+    await page.keyboard.type(typed);
+    await expect(page.locator(".cm-slash-menu")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("内容");
+    expect((await savedSource()).split("\n").at(-1)).toBe(`${expected}内容`);
   }
-  await editor.press("ControlOrMeta+a");
-  await page.getByRole("button", { name: "代码块", exact: true }).click();
-  expect(await savedSource()).toMatch(/^```\n[\s\S]+\n```$/);
+  await freshLine();
+  await page.keyboard.type("/dmk");
+  await expect(page.locator(".cm-slash-menu")).toBeVisible();
+  await page.keyboard.press("Enter");
+  expect(await savedSource()).toMatch(/1\. 内容\n\n\`\`\`\n\n\`\`\`\s*$/);
+  // One step of undo takes the block back to what was typed.
+  await page.keyboard.press("ControlOrMeta+z");
+  expect((await savedSource()).trimEnd().split("\n").at(-1)).toBe("/dmk");
+  await page.keyboard.press("End"); await page.keyboard.press("Shift+Home");
+  await page.keyboard.type("/dmk");
+  await expect(page.locator(".cm-slash-menu")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("const x = 1;");
+  expect(await savedSource()).toMatch(/\n\`\`\`\nconst x = 1;\n\`\`\`\s*$/);
   await expect(page.locator(".preview-shell .code-block")).toHaveCount(1);
-  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  // Inside a code block "/" at the start of a line is only a character.
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await page.waitForTimeout(300);
+  await expect(page.locator(".cm-slash-menu")).toHaveCount(0);
+  await page.keyboard.press("Backspace"); await page.keyboard.press("Backspace");
   await editor.press("ControlOrMeta+a");
   await editor.press("ControlOrMeta+k");
   await editor.pressSequentially("https://example.test");
   expect(await savedSource()).toContain("](https://example.test)");
+  // The split view sets the article list aside below 1760px; the edit view brings it back.
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
   const beforeFocus = await editor.innerText();
   // Focus mode (⋯ or Ctrl/⌘ \) hides the sidebar and the article list; Esc or the shortcut brings them back.
   await expect(page.getByRole("complementary", { name: "侧栏" })).toBeVisible();
@@ -188,7 +235,7 @@ test("Markdown 格式工具、撤销重做、查找替换和专注模式使用�
   expect(faults).toEqual([]);
 });
 
-test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文", async ({ page, context }) => {
+test("写作区等高、小屏布局不裁切、不改写正文", async ({ page, context }) => {
   expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } })).status()).toBe(200);
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const markdown = "留一点空白，再开始写作。\n\n## 清晰的源码\n\nMarkdown 是唯一的正文来源，编辑和预览有各自的节奏。\n\n- 清晰的标题\n- 克制的颜色\n- 可以恢复的草稿\n\n```ts\nconst readingWidth = 720;\n```\n\n$$\n\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n}x_i\n$$";

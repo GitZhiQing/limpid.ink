@@ -373,54 +373,6 @@
 .media-repair-tools .management-form-actions { margin-top: 10px; }
 .media-repair-tools > .muted { font-size: var(--fs-xs); }
 
-/* ---------- Article editor ----------
-   The third column (workspace.css lays out the columns). One bar carries the title, the view switch,
-   tools and save/publish; under it, the writing area fills the rest of the window. */
-.article-workspace { --admin-gutter: 24px; --editor-column: calc(100% - 2 * var(--admin-gutter)); --workspace-height: calc(100dvh - 82px); }
-.article-workspace > :not(.editor-command-bar) { width: var(--editor-column); margin-inline: auto; }
-.editor-command-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; min-height: 56px; margin-bottom: 12px; padding: 8px 0; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
-.editor-bar { display: flex; align-items: center; gap: 12px; width: var(--editor-column); min-width: 0; margin: 0 auto; }
-.editor-breadcrumb { display: none; align-items: center; margin-left: calc(var(--admin-gutter) * -1 + 8px); }
-.editor-back, .editor-back:visited { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
-.editor-back:hover { background: var(--admin-hover); color: var(--admin-text); text-decoration: none; }
-.editor-back:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-.editor-actions { display: flex; align-items: center; gap: 12px; margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--admin-border); }
-/* The save state reads as a status: a coloured dot and a word. */
-/* Fixed width so "已保存" ↔ "保存中…" never nudges "发布"; longer error text may widen it. */
-.save-status { display: inline-flex; align-items: center; gap: 6px; min-width: 64px; color: var(--admin-text-2); font: var(--fs-xs)/1.6 var(--font-sans); white-space: nowrap; }
-.save-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #3d7a52; }
-.save-status[data-state="dirty"]::before, .save-status[data-state="saving"]::before { background: #b7791f; }
-.save-status.error { color: var(--color-danger); }
-.save-status.error::before { background: var(--color-danger); }
-.editor-modes { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--card-radius); background: #ebeae5; }
-.editor-mode { min-width: 52px; min-height: 28px; padding: 0 12px; border-radius: var(--radius); color: var(--admin-text-2); font: 400 var(--fs-sm)/1.6 var(--font-sans); }
-.editor-mode[aria-pressed="true"] { background: var(--admin-card); color: var(--admin-text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
-.editor-mode:hover { color: var(--admin-text); }
-.editor-mode:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-
-.editor-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; height: var(--workspace-height); overflow: hidden; border-top: 1px solid var(--lk-line); background: var(--lk-paper); }
-.editor-columns[data-mode="edit"], .editor-columns[data-mode="preview"] { grid-template-columns: minmax(0, 1fr); }
-.editor-columns[data-mode="edit"] .preview-pane, .editor-columns[data-mode="preview"] .source-pane { display: none; }
-.source-pane, .preview-pane { min-width: 0; min-height: 0; height: 100%; }
-.editor-columns[data-mode="split"] .preview-pane { border-left: 1px solid var(--lk-line); }
-.markdown-surface { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.source-toolbar, .preview-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 4px 10px; border-bottom: 1px solid var(--admin-border); background: #fafaf8; }
-.format-tools, .utility-tools { display: flex; align-items: center; gap: 2px; }
-.utility-tools { padding-left: 8px; border-left: 1px solid var(--admin-border); }
-.editor-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 4px; border: 1px solid transparent; border-radius: var(--radius); color: var(--admin-text-2); font: var(--fs-base)/1 var(--font-sans); }
-.editor-tool:disabled { opacity: .35; }
-.editor-tool:hover:not(:disabled) { background: var(--admin-hover); color: var(--admin-text); }
-.editor-tool:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
-.tool-bold { font-weight: 700; }
-.tool-italic { font: italic 17px/1 var(--font-serif); }
-.tool-heading { font-size: 15px; font-weight: 500; }
-.tool-heading span { align-self: flex-end; padding-bottom: 4px; font-size: 10px; }
-.markdown-editor { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.editor-loading { min-height: 440px; padding: 32px; color: var(--color-muted); font-size: var(--fs-sm); }
-.editor-position-bar, .preview-footer { display: flex; align-items: center; gap: 20px; min-height: 32px; padding: 4px 16px; border-top: 1px solid var(--admin-border); background: var(--admin-card); color: var(--admin-text-2); font: 11px/1.6 var(--font-mono); }
-.save-shortcut { margin-left: auto; font: var(--fs-xs)/1.6 var(--font-sans); }
-.upload-pending { color: var(--color-link); font: var(--fs-xs)/1.6 var(--font-sans); }
-
 /* ---------- Pasting and dropping images ----------
    Files dragged over a drop zone tint it and outline it in blue, with a short hint. The editor also
    shows CodeMirror's drop cursor, so the exact insertion point is visible. */
@@ -430,36 +382,6 @@
 .media-drop-zone { position: relative; border-radius: var(--card-radius); }
 .media-drop-zone[data-dropping] { background: color-mix(in srgb, var(--color-link) 4%, transparent); }
 .media-drop-zone[data-dropping]::after { position: fixed; top: 24px; }
-/* An image on its way into the article: a card under the line it was pasted on, replaced by the image
-   Markdown once stored. It is not part of the text, so it never ends up in the draft. */
-.cm-image-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 28px; padding: 10px 12px; border: 1px solid var(--admin-border); border-left: 3px solid var(--color-link); border-radius: var(--radius); background: #fafaf8; color: var(--admin-text); font: var(--fs-sm)/1.5 var(--font-sans); white-space: normal; cursor: default; user-select: none; }
-.cm-image-upload[data-state="failed"] { border-left-color: var(--color-danger); }
-.cm-image-upload-thumbs { display: flex; flex: none; align-items: center; gap: 4px; }
-.cm-image-upload-thumbs img { width: 44px; height: 44px; border-radius: var(--radius); background: var(--admin-neutral-bg); object-fit: cover; }
-.cm-image-upload-more { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius); background: var(--admin-neutral-bg); color: var(--admin-text-2); font-size: var(--fs-xs); }
-.cm-image-upload-text { display: grid; flex: 1 1 160px; min-width: 0; }
-.cm-image-upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cm-image-upload-status { color: var(--admin-text-2); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.cm-image-upload[data-state="failed"] .cm-image-upload-status { color: var(--color-danger); }
-.cm-image-upload progress { flex: 0 1 140px; width: 140px; height: 6px; accent-color: var(--color-link); }
-.cm-image-upload-actions { display: flex; flex: none; gap: 4px; margin-left: auto; }
-.cm-image-upload-actions .text-button { min-height: 30px; padding: 0 10px; border-radius: var(--radius); color: var(--color-link); font-size: var(--fs-sm); }
-.cm-image-upload-actions .text-button:hover { background: var(--admin-hover); }
-.cm-image-upload-actions .text-button.quiet { color: var(--admin-text-2); }
-.preview-pane { display: flex; flex-direction: column; }
-.preview-toolbar { flex-wrap: nowrap; padding: 4px 16px; color: var(--color-ink); font-size: var(--fs-xs); }
-.preview-status { color: var(--color-muted-strong); font-size: var(--fs-xs); }
-/* Positioned so absolutely placed children (screen-reader labels in the article) stay inside the scroll
-   area instead of stretching the page. */
-.preview-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.preview-scroll:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
-.preview-shell { max-width: 820px; margin: 0 auto; padding: 28px 32px 80px; background: var(--color-paper); }
-.preview-empty { padding: 52px 0; color: var(--color-muted); text-align: center; }
-.preview-empty p { margin: 0 0 8px; color: #96978e; font: 400 var(--fs-lg)/1.5 var(--font-serif); }
-.preview-empty span { font: var(--fs-xs)/1.8 var(--font-sans); }
-.preview-error { margin: 16px 24px 0; font-size: var(--fs-xs); }
-.preview-footer { justify-content: space-between; gap: 8px; font: var(--fs-xs)/1.6 var(--font-sans); }
-
 
 /* ---------- The page's scrollbar strip ----------
    The page always keeps room for its scrollbar (globals.css). The admin's sidebar starts at the left
@@ -569,17 +491,7 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .dialog-facts { display: grid; gap: 4px; margin: 0 0 12px; padding-left: 20px; font-size: var(--fs-sm); }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1199px) {
-  .preview-shell { padding-left: 28px; padding-right: 28px; }
-}
 @media (max-width: 900px) {
-  .editor-columns { grid-template-columns: minmax(0, 1fr); }
-  .editor-columns[data-mode="split"] .preview-pane { display: none; }
-  .editor-modes [data-mode-choice="split"] { display: none; }
-  /* Room for the title: the save word is announced but not shown; the dot stays as the indicator, and
-     the word appears as a tooltip. */
-  .editor-actions .save-status { gap: 0; min-width: 0; padding: 0 4px; }
-  .editor-actions .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .admin-split { grid-template-columns: minmax(0, 1fr); }
   .form-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .media-upload.in-heading { flex-direction: column; align-items: flex-end; }
@@ -627,13 +539,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
   .maintenance-tabs > button { padding: 0 10px; font-size: var(--fs-sm); }
   .save-bar { margin-bottom: -40px; }
 
-  /* Phones, like a mobile document app: row one is the way back, the title and its status, with save
-     state and "发布" at the right; row two is the view switch, with the tools at the right. */
-  .article-workspace { --admin-gutter: 16px; }
-  .editor-back, .editor-back:visited { min-width: 36px; min-height: 36px; }
-
-  .editor-mode { min-height: 38px; min-width: 48px; padding: 0 10px; }
-  .preview-shell { padding: 24px 20px 60px; }
   .confirm-dialog { padding: 24px 20px; }
 
   .merge-options { grid-template-columns: minmax(0, 1fr); }

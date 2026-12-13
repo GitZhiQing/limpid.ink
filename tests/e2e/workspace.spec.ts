@@ -13,6 +13,8 @@ test("三栏：侧栏筛选、同屏切换文章、行操作即时生效可撤�
   const category = await (await context.request.post("/api/admin/taxonomy", { headers: sameOrigin, data: { kind: "category", name: `三栏${suffix}`, slug: `columns-${suffix}` } })).json();
   const published = await publishArticle(context.request, await createArticle(context.request, { title: `三栏 ${suffix} 公开`, slug: `col-${suffix}-a`, markdown: "公开的正文", categoryId: category.id }));
   const draft = await createArticle(context.request, { title: `三栏 ${suffix} 草稿`, slug: `col-${suffix}-b`, markdown: "草稿的正文，比较长的一段话，用来显示两行摘要。", categoryId: category.id });
+  // The edit view keeps the list beside the editor; the split view sets it aside below 1760px.
+  await page.addInitScript(() => localStorage.setItem("limpid:editor-view", "edit"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin/posts");
 

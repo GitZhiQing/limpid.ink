@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -22,8 +22,16 @@ import { Menu, type MenuEntry } from "./ui/popover";
 import { useToast } from "./ui/toast";
 import { ArticleHeading } from "./editor/article-heading";
 import { liveCategories, liveTags, useTaxonomy } from "./editor/taxonomy-state";
+import { useScrollSync } from "./editor/scroll-sync";
+import { SPLIT_KEY, Splitter, clampSplit } from "./editor/splitter";
+import { EditorOutline } from "./editor/outline";
+import type { EditorHandle } from "./markdown-editor";
 
-const MarkdownEditor = dynamic(() => import("./markdown-editor"), { ssr: false, loading: () => <p className="muted editor-loading">正在加载 Markdown 编辑器…</p> });
+const MarkdownEditor = dynamic(() => import("./markdown-editor"), { ssr: false, loading: () => <p className="editor-loading">正在加载编辑器…</p> });
+type Mode = "edit" | "split" | "preview";
+/** The view is kept per browser, not per article (plan 5.2). */
+const VIEW_KEY = "limpid:editor-view";
+const modes: Mode[] = ["edit", "split", "preview"];
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 type Action = "publish" | "unpublish" | "recycle";
 const recoverySchema = z.object({ version: z.number().int().positive(), baseRevisionId: z.uuid().optional(), draft: draftSchema.extend({ slug: z.string().max(100) }) });
@@ -46,7 +54,19 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   // Live categories and tags, shared with the sidebar and the tag table (one query).
   const taxonomyQuery = useTaxonomy(initialTaxonomy);
   const taxonomy: Taxonomy = { categories: liveCategories(taxonomyQuery.data), tags: liveTags(taxonomyQuery.data) };
-  const [mode, setMode] = useState<"edit" | "split" | "preview">("split");
+  const [mode, setModeState] = useState<Mode>("split");
+  // Read by the shortcuts, whose listener is not renewed on every view change.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const [split, setSplit] = useState(0.5);
+  const [cursorLine, setCursorLine] = useState<number | null>(null);
+  const editorHandle = useRef<EditorHandle | null>(null);
+  const sourcePane = useRef<HTMLDivElement>(null);
+  const previewPane = useRef<HTMLDivElement>(null);
+  /** A line to go to once the edit view is showing (a double click in the preview view). */
+  const pendingLine = useRef<number | null>(null);
+  /** Switching views keeps the place: the source line at the top of what was showing (0: the top). */
+  const reveal = useRef<{ line: number; until: number } | null>(null);
   const [focused, setFocused] = useState(false);
   const [history, setHistory] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -81,15 +101,95 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   const recoveryKey = `limpid:unsubmitted:${initial.id}`;
   const hasUnsaved = signature !== savedSignature || slugMode !== serverArticle.current.slugMode;
 
+  // Desktop opens in the split view, narrow windows in the edit view (no room for two columns); after
+  // that, whichever view was chosen last in this browser.
+  const narrow = () => window.matchMedia("(max-width: 900px)").matches;
+  function setMode(value: Mode) {
+    const next = value === "split" && narrow() ? "edit" : value;
+    const line = topLine();
+    reveal.current = line === null ? null : { line, until: Date.now() + 2000 };
+    setModeState(next);
+    try { localStorage.setItem(VIEW_KEY, next); } catch { /* the default is fine */ }
+  }
   useEffect(() => {
+    let stored: string | null = null, ratio: string | null = null;
+    try { stored = localStorage.getItem(VIEW_KEY); ratio = localStorage.getItem(SPLIT_KEY); } catch { /* defaults */ }
+    if (ratio) setSplit(clampSplit(Number(ratio)));
     const single = window.matchMedia("(max-width: 900px)");
-    const sync = () => { if (single.matches) setMode(current => current === "split" ? "edit" : current); };
-    sync(); single.addEventListener("change", sync);
+    const wanted = modes.includes(stored as Mode) ? stored as Mode : "split";
+    const sync = () => setModeState(current => single.matches && current === "split" ? "edit" : current);
+    setModeState(wanted === "split" && single.matches ? "edit" : wanted);
+    single.addEventListener("change", sync);
     return () => single.removeEventListener("change", sync);
   }, []);
+  /** The first source line showing at the top of the visible side; 0 when that side is at its top. */
+  function topLine(): number | null {
+    const view = editorHandle.current?.view;
+    const source = sourcePane.current, preview = previewPane.current;
+    if (modeRef.current !== "preview") {
+      if (!view || !source) return null;
+      if (source.scrollTop < 40) return 0;
+      const block = view.lineBlockAtHeight(source.getBoundingClientRect().top - view.documentTop + 8);
+      return view.state.doc.lineAt(block.from).number;
+    }
+    if (!preview) return null;
+    if (preview.scrollTop < 40) return 0;
+    const top = preview.getBoundingClientRect().top;
+    for (const block of preview.querySelectorAll<HTMLElement>(".prose [data-line]")) if (block.getBoundingClientRect().bottom > top + 8) return Number(block.dataset.line);
+    return null;
+  }
+  /** Scroll the side now showing to `reveal`. The preview may still be rendering: it is tried again
+   *  when a render lands, for a moment after the switch. */
+  function showReveal(side: "source" | "preview") {
+    const target = reveal.current;
+    if (!target || Date.now() > target.until) { reveal.current = null; return; }
+    const view = editorHandle.current?.view;
+    if (side === "source") {
+      const pane = sourcePane.current;
+      if (!pane || !view) return;
+      if (!target.line) { pane.scrollTop = 0; return; }
+      const line = view.state.doc.line(Math.min(target.line, view.state.doc.lines));
+      pane.scrollTop += view.documentTop + view.lineBlockAt(line.from).top - pane.getBoundingClientRect().top - 8;
+      return;
+    }
+    const pane = previewPane.current;
+    if (!pane) return;
+    if (!target.line) { pane.scrollTop = 0; return; }
+    let best: HTMLElement | null = null;
+    for (const block of pane.querySelectorAll<HTMLElement>(".prose [data-line]")) { if (Number(block.dataset.line) <= target.line) best = block; else break; }
+    if (best) pane.scrollTop += best.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16;
+  }
+  useLayoutEffect(() => {
+    if (!reveal.current) return;
+    // CodeMirror measures again once it is visible; scroll after that.
+    const frame = requestAnimationFrame(() => {
+      if (mode === "preview") showReveal("preview");
+      else { showReveal("source"); if (mode === "edit") reveal.current = null; }
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+  // Once the writer scrolls the side now showing, the place is theirs: stop putting it back.
+  useEffect(() => {
+    const panes = [sourcePane.current, previewPane.current].filter((pane): pane is HTMLDivElement => !!pane);
+    const release = () => { reveal.current = null; };
+    for (const pane of panes) for (const name of ["wheel", "touchstart", "keydown", "pointerdown"]) pane.addEventListener(name, release, { passive: true });
+    return () => { for (const pane of panes) for (const name of ["wheel", "touchstart", "keydown", "pointerdown"]) pane.removeEventListener(name, release); };
+  }, [mode, history]);
+  useEffect(() => {
+    if (mode !== "edit" || pendingLine.current === null) return;
+    const line = pendingLine.current;
+    pendingLine.current = null;
+    requestAnimationFrame(() => editorHandle.current?.goToLine(line));
+  }, [mode]);
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "\\") { event.preventDefault(); setFocused(value => !value); return; }
+      // Ctrl/⌘ Alt 1 / 2 / 3: edit, split, preview. By key position, since Alt changes the character.
+      const digit = /^Digit([123])$/.exec(event.code);
+      if ((event.ctrlKey || event.metaKey) && event.altKey && !event.shiftKey && digit) {
+        event.preventDefault(); setHistory(false); setMode(modes[Number(digit[1]) - 1]); return;
+      }
       if (focused && event.key === "Escape" && !event.defaultPrevented) setFocused(false);
     };
     window.addEventListener("keydown", keys);
@@ -318,8 +418,18 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     : article.status === "draft" ? { label: "发布", disabled: false, quiet: false }
     : article.status === "withdrawn" ? { label: "重新发布", disabled: false, quiet: false }
     : { label: "更新公开版", disabled: false, quiet: false };
+  const follow = useScrollSync({ source: sourcePane, preview: previewPane, view: () => editorHandle.current?.view ?? null, active: mode === "split" && !history });
+  /** A double click in the preview: that line in the source, caret at its start. */
+  function toLine(line: number) {
+    if (mode === "split") { editorHandle.current?.goToLine(line); return; }
+    pendingLine.current = line; setMode("edit");
+  }
+  const heading = <ArticleHeading draft={draft} slugMode={slugMode} firstPublishedAt={article.firstPublishedAt} publicSlug={article.firstPublishedAt ? article.slug : null} slugError={slugError} disabled={busy || mergeOpen}
+    set={set} setSlug={(slug, mode) => { setSlugError(""); setSlugMode(mode); slugModeRef.current = mode; form.setValue("slug", slug, { shouldDirty: true }); }}
+    toBody={() => { if (mode === "preview") setMode("edit"); requestAnimationFrame(() => bodyFocus.current()); }} />;
   const more: MenuEntry[] = [
     { label: focused ? "退出专注" : "专注写作", hint: "Ctrl \\", onSelect: () => setFocused(value => !value) },
+    { label: "查找替换", hint: "Ctrl F", onSelect: () => { if (mode === "preview") setMode("edit"); requestAnimationFrame(() => editorHandle.current?.find()); } },
     { label: "版本历史", onSelect: () => setHistory(true) },
     { label: "导出 Markdown", onSelect: exportDraft },
     ...(publishedNow ? [{ label: "复制公开链接", onSelect: () => { void navigator.clipboard?.writeText(new URL(`/posts/${article.slug}`, location.origin).href).then(() => toast.show({ message: "已复制公开链接" })); } }] : []),
@@ -329,12 +439,12 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
       : { label: "移到回收站", tone: "danger", disabled: busy || composing, onSelect: () => void run("recycle") }
   ];
 
-  return <section className="article-workspace" data-focus={focused} data-history={history || undefined} onCompositionStartCapture={() => composition(true)} onCompositionEndCapture={() => queueMicrotask(() => composition(false))}>
+  return <section className="article-workspace" data-composing={composing || undefined} data-focus={focused} data-history={history || undefined} onCompositionStartCapture={() => composition(true)} onCompositionEndCapture={() => queueMicrotask(() => composition(false))}>
     <div className="editor-command-bar">
       <div className="editor-bar">
         <nav className="editor-breadcrumb" aria-label="写作位置"><Link href="/admin/posts" className="editor-back" title="返回文章列表"><span aria-hidden="true">←</span><span className="editor-back-label">文章</span></Link></nav>
         <span className="editor-crumb"><Link href="/admin/posts">文章</Link><span aria-hidden="true"> / </span><Link href={`/admin/posts?status=${article.status}`}>{statusLabels[article.status]}</Link></span>
-        <div className="editor-modes" role="group" aria-label="编辑器视图">{(["edit", "split", "preview"] as const).map(value => <button key={value} className="editor-mode" data-mode-choice={value} aria-pressed={!history && mode === value} onClick={() => { setHistory(false); setMode(value); }}>{value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"}</button>)}</div>
+        <div className="editor-modes" role="group" aria-label="编辑器视图">{modes.map((value, index) => <button key={value} className="editor-mode" data-mode-choice={value} aria-pressed={!history && mode === value} title={`${value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"} · Ctrl Alt ${index + 1}`} onClick={() => { setHistory(false); setMode(value); }}>{value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"}</button>)}</div>
         <div className="editor-actions">
           <span className={`save-status${saveState === "error" || saveState === "conflict" ? " error" : ""}`} role="status" data-testid="save-status" title={savingLabel} data-state={hasUnsaved && saveState === "saved" ? "dirty" : saveState}><span className="save-label">{savingLabel}</span>{savingLabel === "已保存" && <span className="sr-only">到 SQLite</span>}</span>
           {focused && <button type="button" className="text-button quiet editor-focus-exit" aria-pressed="true" onClick={() => setFocused(false)}>退出专注</button>}
@@ -356,14 +466,22 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     {recovery && <div className="editor-alert" role="status" data-tone="notice"><span>有一份没保存上的内容</span><button className="text-button" onClick={() => { form.reset(recovery.draft); if (recovery.version !== version.current) { mergeBase.current = recovery.baseRevisionId ?? null; status("conflict"); } setRecovery(null); }}>放回编辑器</button><button className="text-button quiet" onClick={() => { setRecovery(null); try { sessionStorage.removeItem(recoveryKey); } catch { /* optional */ } }}>丢掉</button></div>}
     {history
       ? <RevisionHistory id={initial.id} currentRevisionId={article.draft.id} publishedRevisionId={article.publishedRevisionId} taxonomy={taxonomy} busy={busy} restore={item => void restoreVersion(item)} close={() => setHistory(false)} />
-      : <>
-        <ArticleHeading draft={draft} slugMode={slugMode} firstPublishedAt={article.firstPublishedAt} publicSlug={article.firstPublishedAt ? article.slug : null} slugError={slugError} disabled={busy || mergeOpen}
-          set={set} setSlug={(slug, mode) => { setSlugError(""); setSlugMode(mode); slugModeRef.current = mode; form.setValue("slug", slug, { shouldDirty: true }); }} toBody={() => bodyFocus.current()} />
-        <div className="editor-columns" data-mode={mode}>
-          <section className="source-pane" aria-label="Markdown 编辑"><MarkdownEditor value={draft.markdown} onChange={value => form.setValue("markdown", value, { shouldDirty: true })} onComposition={composition} onUploads={setUploads} focusRef={bodyFocus} readOnly={busy || mergeOpen} /></section>
-          <MarkdownPreview draft={draft} taxonomy={taxonomy} composing={composing} publishedAt={article.firstPublishedAt} enabled={mode !== "edit"} />
-        </div>
-      </>}
+      : <div className="editor-body" data-mode={mode} style={mode === "split" ? { gridTemplateColumns: `minmax(0, ${split}fr) 1px minmax(0, ${1 - split}fr)` } : undefined}>
+        <section className="source-pane" aria-label="Markdown 编辑" ref={sourcePane}>
+          {mode === "edit" && <EditorOutline markdown={draft.markdown} handle={editorHandle} scroller={sourcePane} />}
+          <div className="source-column">
+            {mode !== "preview" && heading}
+            <MarkdownEditor value={draft.markdown} onChange={value => form.setValue("markdown", value, { shouldDirty: true })} onComposition={composition} onUploads={setUploads} onCursor={setCursorLine}
+              focusRef={bodyFocus} handleRef={editorHandle} readOnly={busy || mergeOpen} />
+          </div>
+        </section>
+        {mode === "split" && <Splitter value={split} onChange={(value, done) => {
+          setSplit(value);
+          if (done) try { localStorage.setItem(SPLIT_KEY, String(value)); } catch { /* the default is fine */ }
+        }} />}
+        <MarkdownPreview draft={draft} taxonomy={taxonomy} composing={composing} publishedAt={article.firstPublishedAt} enabled={mode !== "edit"}
+          header={mode === "preview" ? heading : undefined} scrollRef={previewPane} currentLine={mode === "split" ? cursorLine : null} onLine={toLine} onRendered={() => { if (mode === "preview") showReveal("preview"); else follow.current(); }} />
+      </div>}
     {mergeOpen && mergeBase.current && <ArticleMerge id={initial.id} baseRevisionId={mergeBase.current} localDraft={complete(form.getValues())} taxonomy={taxonomy} close={() => setMergeOpen(false)} saved={result => { adopt(result, true); setMergeOpen(false); setError(""); void queryClient.invalidateQueries({ queryKey: ["revisions", initial.id] }); }} />}
   </section>;
 }

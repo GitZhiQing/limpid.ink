@@ -1,0 +1,95 @@
+"use client";
+
+import { RangeSetBuilder, type EditorState, type Text } from "@codemirror/state";
+import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewUpdate } from "@codemirror/view";
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
+
+/* Styled source (plan 5.3, the iA Writer way): every character stays; the marks (`#` `**` `>` `-`,
+   link brackets, fences) are faint, headings are larger by level, bold and italic show as such, link
+   text is blue and its address faint. Code, formulas and image directives are set in the mono face. */
+
+const marks = "var(--editor-marker)";
+export const sourceHighlight = HighlightStyle.define([
+  { tag: tags.heading1, fontSize: "24px", fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.heading2, fontSize: "20px", fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.heading3, fontSize: "18px", fontWeight: "600", color: "var(--color-ink)" },
+  { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.strong, fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+  { tag: tags.link, color: "var(--color-link)" },
+  { tag: tags.url, color: marks },
+  { tag: tags.monospace, color: "var(--editor-code)", fontFamily: "var(--font-mono)", fontSize: "14px" },
+  { tag: tags.quote, color: "var(--color-muted-strong)" },
+  { tag: [tags.processingInstruction, tags.contentSeparator, tags.labelName, tags.meta, tags.string], color: marks }
+]);
+
+const lineClass = (name: string) => Decoration.line({ class: name });
+const headingLines = [1, 2, 3, 4, 5, 6].map(level => lineClass(`cm-heading-line cm-h${level}`));
+const codeLine = lineClass("cm-code-line"), mathLine = lineClass("cm-math-line"), directiveLine = lineClass("cm-directive-line");
+
+/** Line numbers inside display formulas (`$$` on lines of their own). The Markdown grammar does not
+ *  know formulas, so they are found by scanning, once per change of the text. */
+function mathLines(doc: Text) {
+  const lines = new Set<number>();
+  let open = false, fenced = false;
+  for (let number = 1; number <= doc.lines; number++) {
+    const text = doc.line(number).text.trim();
+    if (/^(```|~~~)/.test(text)) { if (!open) fenced = !fenced; continue; }
+    if (fenced) continue;
+    if (open) { lines.add(number); if (text.endsWith("$$")) open = false; continue; }
+    if (text.startsWith("$$")) { lines.add(number); open = !(text.length > 3 && text.endsWith("$$")); }
+  }
+  return lines;
+}
+
+function lineDecorations(view: EditorView, math: Set<number>) {
+  const builder = new RangeSetBuilder<Decoration>();
+  const tree = syntaxTree(view.state);
+  const marked = new Map<number, Decoration>();
+  for (const { from, to } of view.visibleRanges) {
+    tree.iterate({ from, to, enter: node => {
+      const heading = /^(?:ATX|Setext)Heading(\d)$/.exec(node.name);
+      if (heading) { marked.set(view.state.doc.lineAt(node.from).from, headingLines[Number(heading[1]) - 1]); return false; }
+      if (node.name === "FencedCode" || node.name === "CodeBlock") {
+        for (let position = node.from; position <= node.to;) {
+          const line = view.state.doc.lineAt(position);
+          marked.set(line.from, codeLine);
+          position = line.to + 1;
+        }
+        return false;
+      }
+    } });
+    for (let position = from; position <= to;) {
+      const line = view.state.doc.lineAt(position);
+      if (!marked.has(line.from)) {
+        if (math.has(line.number)) marked.set(line.from, mathLine);
+        else if (/^\s*:{2,3}(image|gallery|\s*$)/.test(line.text)) marked.set(line.from, directiveLine);
+      }
+      position = line.to + 1;
+    }
+  }
+  for (const [from, decoration] of [...marked].sort((a, b) => a[0] - b[0])) builder.add(from, from, decoration);
+  return builder.finish();
+}
+
+const lines = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+  math: Set<number>;
+  constructor(view: EditorView) { this.math = mathLines(view.state.doc); this.decorations = lineDecorations(view, this.math); }
+  update(update: ViewUpdate) {
+    if (update.docChanged) this.math = mathLines(update.state.doc);
+    if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) this.decorations = lineDecorations(update.view, this.math);
+  }
+}, { decorations: plugin => plugin.decorations });
+
+export const styledSource = [syntaxHighlighting(sourceHighlight), lines];
+
+/** Is `pos` inside a code block (where `/` is just a character)? */
+export function inCode(state: EditorState, pos: number) {
+  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (node.name === "FencedCode" || node.name === "CodeBlock" || node.name === "InlineCode") return true;
+  }
+  return false;
+}

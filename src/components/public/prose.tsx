@@ -1,10 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ImageViewer, imageGroup, type ImageViewerHandle } from "./image-viewer";
 
-export function Prose({ html }: { html: string }) {
+/** The article body. `update` (the editor's preview) takes over writing the HTML into the element, so
+ *  it can change only the blocks that changed; public pages leave it to React. */
+export function Prose({ html, update }: { html: string; update?: (element: HTMLDivElement, html: string) => void }) {
   const viewer = useRef<ImageViewerHandle>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (update && body.current) update(body.current, html); }, [html, update]);
   const [message, setMessage] = useState("");
 
   async function click(event: React.MouseEvent<HTMLDivElement>) {
@@ -32,9 +36,9 @@ export function Prose({ html }: { html: string }) {
     }
   }
   return <>
-    <div className="prose" onClick={click} onErrorCapture={event => {
+    <div ref={body} className="prose" onClick={click} onErrorCapture={event => {
       if (event.target instanceof HTMLImageElement) { event.target.closest("figure")?.setAttribute("data-image-failed", "true"); setMessage("图片加载失败，正文仍可阅读。"); }
-    }} dangerouslySetInnerHTML={{ __html: html }} />
+    }} {...(update ? {} : { dangerouslySetInnerHTML: { __html: html } })} />
     <span className="sr-only" role="status" aria-live="polite">{message}</span>
     <ImageViewer ref={viewer} />
   </>;
