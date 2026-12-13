@@ -26,13 +26,10 @@ npm run build
 
 ## README 截图
 
-`docs/brand/screens/` 里的截图来自一套演示数据，与 `data/` 和任何真实账号无关。在仓库根目录运行：
+`docs/brand/screens/` 里的截图来自一套演示数据，与 `data/` 和任何真实账号无关。在仓库根目录：
 
-```bash
-npx tsx scripts/brand/demo.mts seed      # 在 .test-data/brand-demo/ 建演示库：6 篇文章、3 条小记、1 篇草稿
-# 用演示库构建并在 127.0.0.1:3200 启动（环境变量来自 demo.mts env）
-npx tsx scripts/brand/demo.mts env       # 输出 DATABASE_PATH、AUTH_SECRET 等
-npx tsx scripts/brand/screenshots.mts    # 站点运行时截取首页、文章页和编辑器
-```
+1. `npx tsx scripts/brand/demo.mts seed`：在 `.test-data/brand-demo/` 建演示库（6 篇文章、3 条小记、1 篇草稿）。
+2. `npx tsx scripts/brand/demo.mts env`：输出 `DATABASE_PATH`、`AUTH_SECRET`、`APP_URL` 等。用这些环境变量和一份生产构建（`npm run build`，或 `npm run test:e2e` 留在 `node_modules/.cache/limpid-ink/builds/` 的构建，用 `LIMPID_DIST_DIR` 指过去）在 127.0.0.1:3200 启动 `next start`。
+3. `npx tsx scripts/brand/screenshots.mts`：截取首页、文章页和编辑器的分栏视图，保存到 `docs/brand/screens/`。
 
-截图为 2 倍分辨率，保存后用调色板 PNG 压缩。演示库只在 `.test-data/` 里，可以随时删除。
+截图为 2 倍分辨率，保存后用调色板 PNG 压缩（例如 sharp 的 `png({ palette: true })`）。演示库只在 `.test-data/` 里，可以随时删除。

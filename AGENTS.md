@@ -16,13 +16,17 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## 项目
+
+Limpid.Ink 是单机部署的 Markdown 博客：Next.js App Router + SQLite。前台规则见 `docs/product-and-visual.md`，后台、数据和接口见 `docs/technical-and-admin.md`，改了行为要同步更新。界面文字、提交信息和文档用简体中文，代码注释用英文。
+
 ## 测试
 
 | 什么时候 | 命令 | 用时 |
 | --- | --- | --- |
 | 每次提交前 | `npm run check` | 约 40 秒：类型检查和全部单元测试同时跑，最后一行说明结果 |
 | 只看某几个单元测试 | `npm run check -- tests/slug.test.ts` | 几秒 |
-| 改了页面、交互、接口或数据库 | `npm run test:e2e` | 约 3 分钟；改了 `src/` 等要先重新构建，再加一到四分钟 |
+| 改了页面、交互、接口或数据库 | `npm run test:e2e` | 约 5 分钟；改了 `src/` 等要先重新构建，再加一到两分钟 |
 | 只看某个浏览器测试 | `npx playwright test tests/e2e/editor.spec.ts` | 同上，构建能复用 |
 
 - **输出**：在编码 agent 里运行时（识别 `AI_AGENT`、`CLAUDECODE` 等环境变量，或设 `LIMPID_TEST_QUIET=1`），只打印失败的测试、它们的日志和汇总。设 `LIMPID_TEST_QUIET=0` 恢复逐条输出。
@@ -52,7 +56,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 示例：
 
 ```text
-feat(maintenance): 维护页拆成四个标签页
+feat(media): 素材页改为图片网格
 fix(public): 箭头链接的下划线连成一条
 docs: 补充首次容器部署的说明
 build(deps): 升级 next 到 16.5.2

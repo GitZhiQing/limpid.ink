@@ -1,6 +1,6 @@
 # 部署与运维
 
-这份文档写给用 Docker 部署 Limpid.Ink 的人。最短的步骤见 [README](../README.md#部署)；这里说明每个配置项的含义和常见情况。所有配置都写在 `deploy/compose.env`（从 `deploy/compose.env.example` 复制）和 compose 文件里，应用本身不提供部署方面的设置界面。
+写给用 Docker 部署 Limpid.Ink 的人。所有配置都在 `deploy/compose.env`（从 `deploy/compose.env.example` 复制）和 compose 文件里，应用本身不提供部署方面的设置界面。
 
 ## 1. 使用发布的镜像
 
@@ -10,13 +10,13 @@
 
 | 标签 | 含义 |
 | --- | --- |
-| `0.2.0` | 固定版本，**推荐**。升级和回滚都是改这一个版本号 |
-| `0.2` | 跟随这个次版本的最新修复 |
+| `0.7.0` | 固定版本，**推荐**。升级和回滚都是改这一个版本号 |
+| `0.7` | 跟随这个次版本的最新修复 |
 | `latest` | 最新发布 |
 
 `deploy/compose.env.example` 里的 `LIMPID_IMAGE` 已固定到所在版本的镜像。检出哪个版本的仓库，复制出来的配置就指向哪个版本的镜像，compose 文件和镜像自然配套。不建议使用 `latest`：一次 `pull` 可能跨过需要迁移的版本，回滚时也找不到原来的镜像。
 
-如果确实需要在服务器上自己构建，见[第 9 节](#9-在服务器上自己构建)。
+如果确实需要在服务器上自己构建，见[第 10 节](#10-在服务器上自己构建)。
 
 ## 2. 资源需求
 
@@ -133,23 +133,42 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 应用运行时持有数据目录锁（`/app/data/.app.lock`）。迁移命令拿不到这把锁时会拒绝执行并提示先停机，用 `run` 还是 `exec` 都一样；第二个应用实例也会因此拒绝启动并说明原因（退出码 75）。
 
-## 7. 确认运行的是哪个版本
+## 7. 备份与恢复的命令行
+
+后台「设置 → 备份」能做的事，在服务器上也能用命令完成；恢复的最后一步（切换）只能在服务器上做。容器里用 `node ops/backup.mjs <操作>`：
+
+```bash
+docker compose --env-file deploy/compose.env -f compose.yaml exec app node ops/backup.mjs create
+```
+
+| 操作 | 作用 |
+| --- | --- |
+| `create` | 完整备份数据库、全部图片和有效配置，并逐个核对 |
+| `list`、`verify --id <编号>` | 列出备份；核对一份备份是否完好 |
+| `export --id <编号> --to <新目录>` | 把备份复制到别处（含私人内容和密码哈希，放在受保护的位置） |
+| `retention` | 列出建议保留哪些备份，从不删除 |
+| `restore --id <编号>` | 把备份恢复到独立目录，不动现有数据；原数据丢失时用 `--from <备份目录>` |
+| `plan --id <恢复编号>` | 输出切换与回滚步骤 |
+
+在源码目录里对应的是 `npm run backup:create`、`npm run restore:stage -- --id …` 等，另有 `restore:preview` 在本机预览恢复出的副本；加 `--local` 时作用于开发数据。`npx tsx scripts/backup.ts --help` 查看完整说明。
+
+## 8. 确认运行的是哪个版本
 
 - `GET /api/health` 返回 `status`、`version` 和 `revision`（构建时的提交，前 12 位）。
-- 容器启动日志第一行是版本，例如 `Limpid.Ink 0.2.0（提交 0123456789ab）`。
+- 容器启动日志第一行是版本，例如 `Limpid.Ink 0.7.0（提交 0123456789ab）`。
 - 镜像带有 OCI 标签 `org.opencontainers.image.version` 和 `org.opencontainers.image.revision`：
 
   ```bash
   docker image inspect ghcr.io/gitzhiqing/limpid.ink:<版本> --format '{{json .Config.Labels}}'
   ```
 
-## 8. 搜索引擎收录
+## 9. 搜索引擎收录
 
 默认允许收录：`robots.txt` 只挡后台和接口，并列出站点地图。在 `compose.env` 里设 `LIMPID_ALLOW_INDEXING=0` 后重启，`robots.txt` 改为全站禁止抓取、不再列出站点地图，所有公开页面带上 `noindex, nofollow`。
 
 这只能阻止以后的收录。已经进入搜索结果的页面，需要到对应搜索引擎的站长工具里申请移除。
 
-## 9. 在服务器上自己构建
+## 10. 在服务器上自己构建
 
 只在需要修改代码、或者用不了 ghcr.io 时才这样做。构建至少要 1 GB 内存（见第 2 节）；服务器可用内存不到 1.5 GB 时，构建期间还要给正在运行的服务留出空间，容易失败。
 
