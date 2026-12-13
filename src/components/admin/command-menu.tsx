@@ -17,9 +17,10 @@ import type { SearchHit, SearchResults } from "@/lib/search";
 type Page = { label: string; href: string; keywords: string[] };
 const pages: Page[] = [
   { label: "文章", href: "/admin/posts", keywords: ["wenzhang", "posts", "articles"] },
-  { label: "回收站", href: "/admin/posts?view=recycled", keywords: ["huishouzhan", "trash", "recycled"] },
+  { label: "草稿", href: "/admin/posts?status=draft", keywords: ["caogao", "drafts"] },
+  { label: "回收站", href: "/admin/trash", keywords: ["huishouzhan", "trash", "recycled"] },
   { label: "小记", href: "/admin/moments", keywords: ["xiaoji", "moments"] },
-  { label: "媒体", href: "/admin/media", keywords: ["meiti", "tupian", "media", "images"] },
+  { label: "素材", href: "/admin/media", keywords: ["sucai", "meiti", "tupian", "media", "images"] },
   { label: "分类标签", href: "/admin/taxonomy", keywords: ["fenlei", "biaoqian", "categories", "tags"] },
   { label: "设置", href: "/admin/settings", keywords: ["shezhi", "settings"] },
   { label: "账号", href: "/admin/account", keywords: ["zhanghao", "mima", "account", "password"] },

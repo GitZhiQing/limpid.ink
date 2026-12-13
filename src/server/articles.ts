@@ -227,14 +227,14 @@ export function articleService(context: DatabaseContext = getDatabase()) {
 
   function plainExcerpt(markdown: string) {
     return markdown.replace(/```[\s\S]*?(```|$)/g, " ").replace(/!\[[^\]]*\]\([^)]*\)|::+[^\n]*/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/^[\s>#*+\-\d.]+/gm, "").replace(/[*_`~$\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+      .replace(/^[\s>#*+\-\d.]+/gm, "").replace(/[*_`~$\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
   }
   function listAdminArticles(keyword = "", status = "all"): ArticleListItem[] {
     const published = alias(articleRevisions, "public_revision");
     const conditions: SQL[] = [status === "recycled" ? isNotNull(articles.deletedAt) : isNull(articles.deletedAt)];
     if (keyword.trim()) conditions.push(sql`${articleRevisions.title} LIKE ${`%${escapeLike(keyword.trim().slice(0, 100))}%`} ESCAPE '\\'`);
-    // Only the head of the draft is read: enough to recognise an untitled draft in the list.
-    const head = sql<string>`substr(${articleRevisions.markdown}, 1, 160)`;
+    // Only the head of the draft is read: enough for two lines of excerpt in the list.
+    const head = sql<string>`substr(${articleRevisions.markdown}, 1, 400)`;
     // Length of the draft's plain text without whitespace, counted in SQLite so the text never leaves it.
     const characters = sql<number>`length(replace(replace(replace(replace(${articleRevisions.searchText}, ' ', ''), char(10), ''), char(13), ''), char(9), ''))`;
     const rows = db.select({ row: articles, title: articleRevisions.title, hash: articleRevisions.hash, draftSlug: articleRevisions.slug, savedAt: articleRevisions.createdAt, publicHash: published.hash, head, draftId: articleRevisions.id, draftNumber: articleRevisions.number, categoryId: articleRevisions.categoryId, pinned: articleRevisions.pinned, characters }).from(articles).innerJoin(articleRevisions, eq(articles.draftRevisionId, articleRevisions.id)).leftJoin(published, eq(articles.publishedRevisionId, published.id)).where(and(...conditions)).orderBy(desc(articleRevisions.createdAt), asc(articles.id)).all();

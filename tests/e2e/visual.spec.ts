@@ -64,7 +64,7 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   } finally { await withoutJS.close(); }
   expect((await context.request.get("/a-page-that-does-not-exist")).status()).toBe(404);
   // Reuses this session: an extra login per spec would exhaust the shared per-minute login limit.
-  await auditControls(page, ["/archive", `/posts/${slug}`, "/admin/posts", `/admin/posts/${article.id}/edit`, "/admin/moments", "/admin/media", "/admin/taxonomy", "/admin/settings", "/admin/account", "/admin/maintenance"]);
+  await auditControls(page, ["/archive", `/posts/${slug}`, "/admin/posts", `/admin/posts/${article.id}`, "/admin/moments", "/admin/media", "/admin/taxonomy", "/admin/trash", "/admin/settings", "/admin/account", "/admin/maintenance"]);
 
   // The signed-in owner gets a row of admin shortcuts above the paper; readers get no trace of it.
   const reader = await browser.newContext();
@@ -98,6 +98,6 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   await expect(page.getByRole("link", { name: "编辑关于" })).toHaveAttribute("href", "/admin/settings");
   await page.goto(`/posts/${slug}`);
   await page.getByRole("link", { name: "编辑本文" }).click();
-  await expect(page).toHaveURL(new RegExp(`/admin/posts/${article.id}/edit$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/posts/${article.id}$`));
   expect((await context.request.get("/admin/posts/by-slug/no-such-article")).status()).toBe(404);
 });

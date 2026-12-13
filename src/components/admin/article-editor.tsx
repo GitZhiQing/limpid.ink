@@ -16,7 +16,8 @@ import { MarkdownPreview } from "./markdown-preview";
 import { RevisionHistory } from "./revision-history";
 import { ArticleMerge } from "./article-merge";
 import { TaxonomyCreate } from "./taxonomy-create";
-import { statusLabels } from "./posts-workspace";
+import { statusLabels } from "@/lib/admin-format";
+import { overviewKey } from "./shell/sidebar";
 
 const MarkdownEditor = dynamic(() => import("./markdown-editor"), { ssr: false, loading: () => <p className="muted editor-loading">正在加载 Markdown 编辑器…</p> });
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
@@ -77,7 +78,9 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   const hasUnsaved = signature !== savedSignature;
 
   useEffect(() => {
-    const narrow = window.matchMedia("(max-width: 1199px)");
+    // The editor shares the window with the sidebar and the list (532px): the properties panel fits
+    // beside the writing area only on wide windows; elsewhere it opens as a sheet.
+    const narrow = window.matchMedia("(max-width: 1599px)");
     const single = window.matchMedia("(max-width: 900px)");
     const sync = () => {
       if (narrow.matches) setProperties(false);
@@ -89,12 +92,12 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     return () => { narrow.removeEventListener("change", sync); single.removeEventListener("change", sync); };
   }, []);
   useEffect(() => {
-    if (!focused) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) setFocused(false);
+    const keys = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "\\") { event.preventDefault(); setFocused(value => !value); return; }
+      if (focused && event.key === "Escape" && !event.defaultPrevented) setFocused(false);
     };
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
   }, [focused]);
 
   const save = useMutation({ mutationFn: (body: { expectedVersion: number; draft: DraftInput }) => apiRequest<ArticleData>(`/api/admin/posts/${initial.id}/draft`, { method: "PUT", body: JSON.stringify(body) }) });
@@ -141,6 +144,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
             status("saved");
             try { sessionStorage.removeItem(recoveryKey); } catch { /* a cache never counts as server persistence */ }
             await queryClient.invalidateQueries({ queryKey: ["revisions", initial.id] });
+            void queryClient.invalidateQueries({ queryKey: ["admin-posts"] }); void queryClient.invalidateQueries({ queryKey: overviewKey });
             return result;
           }
         }
@@ -250,14 +254,14 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
       const current = pending.article;
       if (pending.kind === "recycle") {
         await recycle.mutateAsync(current.version);
-        await queryClient.invalidateQueries({ queryKey: ["admin-posts"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin-posts"] }); void queryClient.invalidateQueries({ queryKey: overviewKey }); void queryClient.invalidateQueries({ queryKey: ["trash"] });
         try { sessionStorage.removeItem(recoveryKey); } catch { /* optional */ }
-        router.push("/admin/posts"); router.refresh();
+        router.push("/admin/posts");
         return;
       }
       const result = pending.kind === "publish" ? await publish.mutateAsync({ expectedVersion: current.version, revisionId: current.draft.id }) : await unpublish.mutateAsync(current.version);
       adopt(result); setPending(null);
-      await queryClient.invalidateQueries({ queryKey: ["admin-posts"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-posts"] }); void queryClient.invalidateQueries({ queryKey: overviewKey });
       await queryClient.invalidateQueries({ queryKey: ["revisions", initial.id] });
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) status("conflict");

@@ -33,7 +33,7 @@ export function searchAdmin(input: string, actorId: string, context = getDatabas
     .from(articles).innerJoin(articleRevisions, eq(articles.draftRevisionId, articleRevisions.id))
     .where(and(isNull(articles.deletedAt), or(like(articleRevisions.title), like(articleRevisions.searchText), like(articleRevisions.slug))))
     .orderBy(titleFirst, desc(articleRevisions.createdAt), asc(articles.id)).limit(SEARCH_LIMIT).all()
-    .map(row => ({ id: row.id, title: row.title || "未命名草稿", detail: row.title.toLowerCase().includes(query.toLowerCase()) ? `/posts/${row.slug}` : around(row.text, query), href: `/admin/posts/${row.id}/edit` }));
+    .map(row => ({ id: row.id, title: row.title || "未命名草稿", detail: row.title.toLowerCase().includes(query.toLowerCase()) ? `/posts/${row.slug}` : around(row.text, query), href: `/admin/posts/${row.id}` }));
 
   const momentHits: SearchHit[] = db.select({ id: moments.id, text: moments.text, updatedAt: moments.updatedAt }).from(moments)
     .where(like(moments.text)).orderBy(desc(moments.updatedAt), asc(moments.id)).limit(SEARCH_LIMIT).all()

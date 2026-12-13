@@ -9,6 +9,7 @@ import { MAX_UPLOAD_BYTES, DEFAULT_MEDIA_QUOTA_BYTES, mediaDescriptionSchema, me
 import { getDatabase, type DatabaseContext } from "./db";
 import { adminOwner, articles, articleRevisions, auditLog, media, mediaRepairs, momentMedia, moments, revisionMedia, settingsMedia } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
+import { recordUndo } from "./undo";
 
 export function uploadsRoot(context: Pick<DatabaseContext, "filename">) { return path.join(path.dirname(context.filename), "uploads"); }
 // Keep the gate shared across Next.js route bundles and hot reloads. This is not a queue:
@@ -250,15 +251,16 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
     return { item: mediaInfo(context, record(context, id)), references: mediaReferences(context, id) };
   }
   function recycle(id: string, expectedVersion: number, actor: string) {
-    db.transaction(tx => {
+    const undo = db.transaction(tx => {
       owner(context, actor); const before = record(context, id);
       if (before.version !== expectedVersion) throw conflict("媒体信息已变化，请重新加载。");
       if (activeUploads.has(id)) throw conflict("图片仍在上传，暂不能回收。");
       if (mediaReferences(context, id).length) throw conflict("图片仍被文章、历史版本、小记或关于页引用，不能回收。");
       tx.update(media).set({ state: "recycled", version: before.version + 1 }).where(eq(media.id, id)).run(); log(actor, "media.recycle", id);
       // Soft recycling preserves original and derivative files. There is no silent disk deletion.
+      return recordUndo(context, { actorId: actor, kind: "media.recycle", resourceId: id, before: { fields: { state: before.state } }, after: { fields: { state: "recycled" } } });
     }, { behavior: "immediate" });
-    return { recycled: true };
+    return { recycled: true, undo };
   }
   function restore(id: string, expectedVersion: number, actor: string) {
     db.transaction(tx => {

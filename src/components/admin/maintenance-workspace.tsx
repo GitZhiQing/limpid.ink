@@ -9,7 +9,7 @@ import { bytesLabel } from "@/lib/media";
 import { MaintenanceAudit, MaintenanceChecks, MaintenanceSessions } from "./maintenance-records";
 import { Pager } from "./pager";
 import { Card, PageHeading } from "./admin-page";
-import { Drawer, DrawerButton, DrawerHead, DrawerProvider, DrawerSection, useDrawer, useDrawerRow } from "./admin-drawer";
+import { OpenButton, PaneHead, PaneSection, SplitView, useSelection } from "./ui/detail-pane";
 import type { BackupList, BackupSummary, IntegrityReport, RecoveryResult, RetentionPlan, VerificationResult } from "@/lib/backup";
 import type { MaintenanceOverview, SessionList } from "@/lib/maintenance";
 
@@ -38,13 +38,8 @@ export function IntegrityDetails({ report }: { report: IntegrityReport }) {
 }
 
 type Props = { initial: BackupList; retention: RetentionPlan; overview: MaintenanceOverview; initialItem: string | null };
-export function MaintenanceWorkspace(props: Props) {
-  return <DrawerProvider initial={props.initialItem}><Maintenance {...props} /></DrawerProvider>;
-}
-
-function Maintenance({ initial, retention: initialRetention, overview: initialOverview }: Props) {
+export function MaintenanceWorkspace({ initial, retention: initialRetention, overview: initialOverview, initialItem }: Props) {
   const client = useQueryClient();
-  const drawer = useDrawer();
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const requested = params.get("tab");
   const [tab, setTab] = useState<Tab>(tabs.some(([value]) => value === requested) ? requested as Tab : "backups");
@@ -65,8 +60,9 @@ function Maintenance({ initial, retention: initialRetention, overview: initialOv
   const latest = (page === 1 ? query.data?.items : initial.items)?.find(item => item.status === "complete");
   const status = overview.data;
   const checks = status.checks;
-  const row = useDrawerRow();
   const items = query.data?.items ?? [];
+  const drawer = useSelection(initialItem, items.map(item => `backup:${item.id}`));
+  const row = drawer.row;
   const openBackup = drawer.open?.startsWith("backup:") ? items.find(item => `backup:${item.id}` === drawer.open) ?? null : null;
   const local = initial.mode === "development" ? "--local " : "";
 
@@ -137,9 +133,9 @@ function Maintenance({ initial, retention: initialRetention, overview: initialOv
   const checkOk = !!status.lastCheck?.ok;
   const summary = [latest?.createdAt ? `最近备份 ${relative(latest.createdAt)}` : "还没有备份", status.lastCheck ? (status.lastCheck.ok ? `数据检查正常（${relative(status.lastCheck.at)}）` : "上次数据检查发现问题") : "数据还没检查过", otherSessions ? `另有 ${otherSessions} 个设备登录中` : "只有当前设备登录"];
 
-  return <section className="management-workspace maintenance-workspace">
+  const content = <>
     <PageHeading title="维护" summary={<span className="maintenance-status">{summary.join(" · ")}</span>}>
-      <button className="btn btn-secondary" aria-expanded={drawer.open === ABOUT} onClick={event => drawer.open === ABOUT ? drawer.close() : drawer.show(ABOUT, event.currentTarget)}>关于备份</button>
+      <button className="btn btn-secondary" aria-expanded={drawer.open === ABOUT} onClick={() => drawer.open === ABOUT ? drawer.close() : drawer.show(ABOUT)}>关于备份</button>
       <button className="btn btn-primary" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "create" }); }}>立即备份</button>
     </PageHeading>
 
@@ -170,7 +166,7 @@ function Maintenance({ initial, retention: initialRetention, overview: initialOv
             <td className="cell-fill">{item.status === "complete" ? `${item.articles} 篇文章 · ${item.revisions} 个版本 · ${item.media} 张图片` : <span className="muted">{item.warnings.join(" ")}</span>}</td>
             <td className="cell-number">{item.status === "complete" ? bytesLabel(item.bytes) : "—"}</td>
             <td className="cell-nowrap">{badge(item)}</td>
-            <td className="cell-actions"><DrawerButton drawerKey={`backup:${item.id}`} label={`备份操作 ${item.id}`}>恢复…<span aria-hidden="true"> ›</span></DrawerButton></td>
+            <td className="cell-actions"><OpenButton selection={drawer} item={`backup:${item.id}`} label={`备份操作 ${item.id}`}>恢复…<span aria-hidden="true"> ›</span></OpenButton></td>
           </tr>)}</tbody>
         </table>}
         {!query.isFetching && !items.length && <p className="data-table-empty">还没有备份。点“立即备份”创建第一份。</p>}
@@ -182,30 +178,34 @@ function Maintenance({ initial, retention: initialRetention, overview: initialOv
     {tab === "sessions" && <div id="maintenance-panel-sessions" role="tabpanel" aria-labelledby="maintenance-tab-sessions" className="maintenance-panel"><MaintenanceSessions /></div>}
     {tab === "audit" && <div id="maintenance-panel-audit" role="tabpanel" aria-labelledby="maintenance-tab-audit" className="maintenance-panel"><MaintenanceAudit /></div>}
 
-    {drawer.open === ABOUT && <Drawer kind="维护" label="关于备份">
-      <DrawerHead title="关于备份" />
-      <DrawerSection title="备份里有什么"><p>文章（含草稿和全部历史版本）、小记、全部图片原图、站点设置，以及登录账号信息。回收站里的内容也在。</p></DrawerSection>
-      <DrawerSection title="存在哪里"><span className="command">{query.data?.root ?? initial.root}</span><p className="warn-text">与网站在同一块磁盘上，磁盘损坏会一起丢失。建议定期复制到别处：</p><span className="command">npm run backup:export -- {local}--id 备份编号 --to &quot;新目录&quot;</span></DrawerSection>
-      <DrawerSection title="旧备份"><p className="maintenance-retention">{retention.data.candidates.length ? `可以清理 ${retention.data.candidates.length} 份，共 ${bytesLabel(retention.data.reclaimableBytes)}。不会自动删除，清理前会列出文件再确认。` : `${total} 份都在建议保留范围内。`}保留最近 7 份，以及每周、每月各一份代表。</p></DrawerSection>
-      <DrawerSection title="怎么恢复"><p>在列表里点一份备份，按抽屉里的三步走：先核对，再生成恢复副本（在另一个目录里预览，不动现在的站点），确认没问题后在服务器上切换。</p></DrawerSection>
-    </Drawer>}
-    {openBackup && <Drawer kind="备份" label={`${openBackup.createdAt ? day(openBackup.createdAt) : "未完成"} 的备份`} steps={items.map(item => `backup:${item.id}`)}>
-      <DrawerHead eyebrow={badge(openBackup)} title={openBackup.createdAt ? `${day(openBackup.createdAt)} 的备份` : "未完成的备份"} sub={openBackup.id} />
-      {(error || notice || result || query.error) && <DrawerSection label="操作结果"><div className="drawer-feedback">{feedback}</div></DrawerSection>}
-      <DrawerSection title="内容">
+  </>;
+  return <section className="management-workspace maintenance-workspace">
+    <SplitView selection={drawer} list={content} label={drawer.open === ABOUT ? "关于备份" : openBackup ? `${openBackup.createdAt ? day(openBackup.createdAt) : "未完成"} 的备份` : undefined}>
+    {drawer.open === ABOUT && <>
+      <PaneHead title="关于备份" />
+      <PaneSection title="备份里有什么"><p>文章（含草稿和全部历史版本）、小记、全部图片原图、站点设置，以及登录账号信息。回收站里的内容也在。</p></PaneSection>
+      <PaneSection title="存在哪里"><span className="command">{query.data?.root ?? initial.root}</span><p className="warn-text">与网站在同一块磁盘上，磁盘损坏会一起丢失。建议定期复制到别处：</p><span className="command">npm run backup:export -- {local}--id 备份编号 --to &quot;新目录&quot;</span></PaneSection>
+      <PaneSection title="旧备份"><p className="maintenance-retention">{retention.data.candidates.length ? `可以清理 ${retention.data.candidates.length} 份，共 ${bytesLabel(retention.data.reclaimableBytes)}。不会自动删除，清理前会列出文件再确认。` : `${total} 份都在建议保留范围内。`}保留最近 7 份，以及每周、每月各一份代表。</p></PaneSection>
+      <PaneSection title="怎么恢复"><p>在列表里点一份备份，按抽屉里的三步走：先核对，再生成恢复副本（在另一个目录里预览，不动现在的站点），确认没问题后在服务器上切换。</p></PaneSection>
+    </>}
+    {openBackup && <div className="lk-backup-pane" data-kind="备份">
+      <PaneHead eyebrow={badge(openBackup)} title={openBackup.createdAt ? `${day(openBackup.createdAt)} 的备份` : "未完成的备份"} sub={openBackup.id} />
+      {(error || notice || result || query.error) && <PaneSection label="操作结果"><div className="lk-pane-feedback">{feedback}</div></PaneSection>}
+      <PaneSection title="内容">
         <dl className="facts">
           <dt>包括</dt><dd>{openBackup.status === "complete" ? `${openBackup.articles} 篇文章 · ${openBackup.revisions} 个版本 · ${openBackup.media} 张图片 · 小记 · 设置 · 账号` : openBackup.warnings.join(" ")}</dd>
           <dt>大小</dt><dd className="mono">{bytesLabel(openBackup.bytes)}</dd>
           <dt>位置</dt><dd><span className="command">{query.data?.root ?? initial.root}</span></dd>
         </dl>
-      </DrawerSection>
+      </PaneSection>
       {openBackup.status === "complete" ? <>
-        <DrawerSection title="① 核对是否完好"><p>逐一校验文件，确认这份备份能用。只读，不改任何东西。</p><button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void run({ action: "verify", id: openBackup.id })}>{busy ? "正在核对…" : "核对是否完好"}</button></DrawerSection>
-        <DrawerSection title="② 生成恢复副本"><p>把这份备份复制到一个新目录供你预览。<b>现在的站点不会有任何变化</b>；副本里的登录全部失效。</p><button className="btn btn-secondary btn-sm" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "restore", item: openBackup }); }}>生成恢复副本…</button></DrawerSection>
-        <DrawerSection title="③ 在服务器上切换"><p>预览确认没问题后，在服务器上查看切换步骤（后台不能直接切换）：</p><span className="command">npm run restore:plan -- {local}--id 恢复副本编号</span></DrawerSection>
-        <DrawerSection title="复制到别处"><p>备份和网站在同一块磁盘上，建议定期导出：</p><span className="command">npm run backup:export -- {local}--id {openBackup.id} --to &quot;新目录&quot;</span><button className="text-button" onClick={() => { void navigator.clipboard?.writeText(openBackup.id).then(() => setNotice(`已复制备份编号 ${openBackup.id}`), () => setNotice(openBackup.id)); }}>复制备份编号</button></DrawerSection>
-      </> : <DrawerSection title="不能使用"><p>这份备份没有完成或已损坏，不能用来恢复。</p></DrawerSection>}
-    </Drawer>}
+        <PaneSection title="① 核对是否完好"><p>逐一校验文件，确认这份备份能用。只读，不改任何东西。</p><button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void run({ action: "verify", id: openBackup.id })}>{busy ? "正在核对…" : "核对是否完好"}</button></PaneSection>
+        <PaneSection title="② 生成恢复副本"><p>把这份备份复制到一个新目录供你预览。<b>现在的站点不会有任何变化</b>；副本里的登录全部失效。</p><button className="btn btn-secondary btn-sm" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "restore", item: openBackup }); }}>生成恢复副本…</button></PaneSection>
+        <PaneSection title="③ 在服务器上切换"><p>预览确认没问题后，在服务器上查看切换步骤（后台不能直接切换）：</p><span className="command">npm run restore:plan -- {local}--id 恢复副本编号</span></PaneSection>
+        <PaneSection title="复制到别处"><p>备份和网站在同一块磁盘上，建议定期导出：</p><span className="command">npm run backup:export -- {local}--id {openBackup.id} --to &quot;新目录&quot;</span><button className="text-button" onClick={() => { void navigator.clipboard?.writeText(openBackup.id).then(() => setNotice(`已复制备份编号 ${openBackup.id}`), () => setNotice(openBackup.id)); }}>复制备份编号</button></PaneSection>
+      </> : <PaneSection title="不能使用"><p>这份备份没有完成或已损坏，不能用来恢复。</p></PaneSection>}
+    </div>}
+    </SplitView>
 
     <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !busy) setPending(null); }}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog" onCloseAutoFocus={event => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }}>
       <Dialog.Title>{pending?.action === "restore" ? "生成恢复副本" : "立即备份"}</Dialog.Title>

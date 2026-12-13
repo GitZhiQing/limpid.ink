@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase, type DatabaseContext } from "./db";
-import { adminOwner, articles, auditLog, redirects, undoActions } from "./db/schema";
+import { adminOwner, articles, auditLog, media, redirects, undoActions } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
 import type { UndoToken } from "@/lib/undo";
 
@@ -70,6 +70,15 @@ const handlers: Record<string, Handler> = {
     write(context, id, before) {
       const row = articleRow(context, id)!;
       context.db.update(articles).set({ deletedAt: date(before.fields.deletedAt), version: row.version + 1 }).where(eq(articles.id, id)).run();
+    },
+    paths: () => []
+  },
+  // An image back from the bin keeps its files and description; nothing referred to it when recycled.
+  "media.recycle": {
+    read: (context, id) => { const row = context.db.select({ state: media.state }).from(media).where(eq(media.id, id)).get(); return row ? { state: row.state } : null; },
+    write(context, id, before) {
+      const row = context.db.select({ version: media.version }).from(media).where(eq(media.id, id)).get()!;
+      context.db.update(media).set({ state: before.fields.state as typeof media.$inferSelect.state, version: row.version + 1 }).where(eq(media.id, id)).run();
     },
     paths: () => []
   }

@@ -64,13 +64,13 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const row = page.locator(`.backup-table tr[data-backup-id="${created.item.id}"]`);
   const opener = row.getByRole("button", { name: `备份操作 ${created.item.id}`, exact: true });
-  const backupDrawer = page.locator(".admin-drawer-panel[data-drawer-kind=备份]");
-  // Each backup's actions live in its drawer, in the order of a recovery: check, make a copy, switch.
+  const backupDrawer = page.locator(".lk-backup-pane");
+  // Each backup's actions live in its pane, in the order of a recovery: check, make a copy, switch.
   const step = async (name: string) => { if (!(await backupDrawer.count())) await opener.click(); await backupDrawer.getByRole("button", { name, exact: true }).click(); };
   // A new backup is verified as part of creating it, and the list remembers that across reloads.
   await expect(row.locator(".status-badge")).toHaveText("已核对");
   await page.reload(); await expect(row.locator(".status-badge")).toHaveText("已核对");
-  // The drawer opens from the keyboard and closes with Escape, returning focus to the row's button.
+  // The pane opens from the keyboard and closes with Escape, returning focus to the row's button.
   await opener.focus(); await page.keyboard.press("Enter");
   await expect(backupDrawer).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`\\?item=backup%3A${created.item.id}$`));
@@ -106,11 +106,11 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   expect(readFileSync(path.join(path.dirname(restored.databasePath), "uploads", media.id, "original.png")).equals(image)).toBe(true);
   expect((await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown).toBe("备份之后继续写作");
   expect((await context.request.get("/api/admin/session")).status()).toBe(200);
-  // Retention is stated in the "关于备份" drawer; nothing is ever deleted from this page. On this narrow
-  // window the backup's drawer fills the screen, so close it first.
-  await page.keyboard.press("Escape"); await expect(page.locator(".admin-drawer-panel")).toHaveCount(0);
+  // Retention is stated in the "关于备份" pane; nothing is ever deleted from this page. On this narrow
+  // window the backup's pane takes the page, so close it first.
+  await page.keyboard.press("Escape"); await expect(page.locator(".lk-pane")).toHaveCount(0);
   await page.getByRole("button", { name: "关于备份", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "关于备份" })).toContainText("建议保留范围内");
+  await expect(page.getByRole("region", { name: "关于备份" })).toContainText("建议保留范围内");
   await page.keyboard.press("Escape");
   // The activity log names what each entry is about and leaves sign-ins out unless asked.
   await page.getByRole("tab", { name: /^操作记录/ }).click();

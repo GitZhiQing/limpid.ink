@@ -10,7 +10,7 @@ import { apiRequest } from "@/lib/api-client";
 import { useUnsaved } from "@/lib/use-unsaved";
 import { Prose } from "@/components/public/prose";
 import { Card, FormRow, PageHeading } from "./admin-page";
-import { Drawer, DrawerHead, DrawerProvider, DrawerSection, useDrawer } from "./admin-drawer";
+import { PaneHead, PaneSection, SplitView, useSelection } from "./ui/detail-pane";
 
 type Field = "title" | "subtitle" | "description" | "homePinnedCount" | "homeRecentCount" | "aboutMarkdown";
 type View = "home" | "search" | "about";
@@ -19,7 +19,7 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone
 const length = (text: string) => [...text].length;
 
 export function SettingsWorkspace({ initial, candidates, initialItem }: { initial: SettingsData; candidates: HomeCandidate[]; initialItem: string | null }) {
-  return <DrawerProvider initial={initialItem === PREVIEW ? PREVIEW : null}><Settings initial={initial} candidates={candidates} /></DrawerProvider>;
+  return <Settings initial={initial} candidates={candidates} initialItem={initialItem === PREVIEW ? PREVIEW : null} />;
 }
 
 /** The home page for a pair of counts, in words: how many, pinned first, what does not fit. */
@@ -49,8 +49,8 @@ function MiniHome({ values, candidates, focus }: { values: SettingsValues; candi
   </div>;
 }
 
-function Settings({ initial, candidates }: { initial: SettingsData; candidates: HomeCandidate[] }) {
-  const drawer = useDrawer();
+function Settings({ initial, candidates, initialItem }: { initial: SettingsData; candidates: HomeCandidate[]; initialItem: string | null }) {
+  const drawer = useSelection(initialItem);
   const [version, setVersion] = useState(initial.version);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -94,9 +94,9 @@ function Settings({ initial, candidates }: { initial: SettingsData; candidates: 
   const recentCount = Number.isFinite(values.homeRecentCount) ? values.homeRecentCount : 1;
   const safeValues = { ...values, homePinnedCount: pinnedCount, homeRecentCount: recentCount };
 
-  return <section className="management-workspace settings-workspace">
-    <PageHeading title="站点设置" summary="站名、首页与关于页面。保存后立即生效于公开站点">
-      <button type="button" className="btn btn-secondary" aria-expanded={previewOpen} onClick={event => previewOpen ? drawer.close() : drawer.show(PREVIEW, event.currentTarget)}>前台预览</button>
+  const editor = <>
+    <PageHeading title="站点设置">
+      <button type="button" className="btn btn-secondary" aria-expanded={previewOpen} onClick={() => previewOpen ? drawer.close() : drawer.show(PREVIEW)}>前台预览</button>
     </PageHeading>
     <form className="settings-form" onSubmit={submit} noValidate>
       <Card title="站点信息">
@@ -143,23 +143,25 @@ function Settings({ initial, candidates }: { initial: SettingsData; candidates: 
         <button className="btn btn-primary" type="submit" disabled={save.isPending || !dirty}>保存设置</button>
       </div>
     </form>
-    {previewOpen && <Drawer kind="站点设置" label="前台预览">
-      <DrawerHead title="前台预览">
+  </>;
+  return <section className="management-workspace settings-workspace">
+    <SplitView selection={drawer} list={editor} label="前台预览">{previewOpen && <>
+      <PaneHead title="前台预览">
         <div className="view-switch" role="group" aria-label="预览视图">{([["home", "首页"], ["search", "搜索结果"], ["about", "关于"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setFocus(null); }}>{label}</button>)}</div>
-      </DrawerHead>
-      <DrawerSection>
+      </PaneHead>
+      <PaneSection>
         {view === "home" && <>
           <div className="preview-window"><div className="preview-tab" data-highlight={focus === "title" || focus === "subtitle" ? "" : undefined}>{values.title} · {values.subtitle}</div><MiniHome values={safeValues} candidates={candidates} focus={focus} /></div>
-          <p className="drawer-note">浏览器标签、页头和首页列表。点进左边的输入框，这里会标出它的位置。</p>
+          <p className="lk-note">浏览器标签、页头和首页列表。点进左边的输入框，这里会标出它的位置。</p>
         </>}
         {view === "search" && <>
-          <p className="drawer-note preview-label">搜索引擎列出首页时大致是这样</p>
+          <p className="lk-note preview-label">搜索引擎列出首页时大致是这样</p>
           <div className="serp"><p className="serp-url">limpid.ink</p><p className="serp-title" data-highlight={focus === "title" || focus === "subtitle" ? "" : undefined}>{values.title} · {values.subtitle}</p><p className="serp-text" data-highlight={focus === "description" ? "" : undefined}>{values.description ? (length(values.description) > 80 ? `${[...values.description].slice(0, 80).join("")}…` : values.description) : <span className="muted">（没有描述时，搜索引擎会自己从页面里摘一段）</span>}</p></div>
-          <p className="drawer-note preview-label">RSS 阅读器里</p>
+          <p className="lk-note preview-label">RSS 阅读器里</p>
           <div className="serp"><p className="serp-title rss" data-highlight={focus === "title" ? "" : undefined}>{values.title}</p><p className="serp-text" data-highlight={focus === "description" ? "" : undefined}>{values.description}</p></div>
         </>}
         {view === "about" && <div className="settings-about-preview">{aboutHtml === null ? <p className="muted" role="status">正在生成预览…</p> : <Prose html={aboutHtml} />}</div>}
-      </DrawerSection>
-    </Drawer>}
+      </PaneSection>
+    </>}</SplitView>
   </section>;
 }

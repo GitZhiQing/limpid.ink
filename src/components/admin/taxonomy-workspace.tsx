@@ -7,7 +7,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { apiRequest } from "@/lib/api-client";
 import { type ManagedTaxonomy, type ManagedTaxonomyItem, type TaxonomyUsage } from "@/lib/management";
 import { Checklist, PageHeading } from "./admin-page";
-import { Drawer, DrawerButton, DrawerHead, DrawerProvider, DrawerSection, useDrawer, useDrawerRow } from "./admin-drawer";
+import { OpenButton, PaneHead, PaneSection, SplitView, useSelection, type Selection } from "./ui/detail-pane";
+import { overviewKey } from "./shell/sidebar";
+import { useQueryClient } from "@tanstack/react-query";
 
 type Kind = "category" | "tag";
 const word = (kind: Kind) => kind === "category" ? "分类" : "标签";
@@ -22,20 +24,19 @@ function usage(item: ManagedTaxonomyItem) {
 }
 
 export function TaxonomyWorkspace({ initial, initialItem }: { initial: ManagedTaxonomy; initialItem: string | null }) {
-  return <DrawerProvider initial={initialItem}><Taxonomy initial={initial} /></DrawerProvider>;
-}
-
-function Taxonomy({ initial }: { initial: ManagedTaxonomy }) {
-  const drawer = useDrawer();
-  const [data, setData] = useState(initial);
-  const row = useDrawerRow();
-  async function refresh() { setData(await apiRequest<ManagedTaxonomy>("/api/admin/taxonomy?managed=1")); }
-  const openKey = drawer.open;
-  const found = (["category", "tag"] as const).flatMap(kind => listOf(data, kind).map(item => ({ kind, item }))).find(entry => `${entry.kind}:${entry.item.id}` === openKey) ?? null;
+  const client = useQueryClient();
+  const [data, setStoredData] = useState(initial);
   const steps = [...data.categories.map(item => `category:${item.id}`), ...data.tags.map(item => `tag:${item.id}`)];
-  return <section className="management-workspace">
-    <PageHeading title="分类与标签" summary={`${data.categories.length} 个分类 · ${data.tags.length} 个标签 · 名称随时可改；网址名创建后固定，已发布的链接不会失效`}>
-      <button className="btn btn-primary" aria-expanded={openKey === NEW} onClick={event => drawer.show(NEW, event.currentTarget)}>新增</button>
+  const selection = useSelection(initialItem, steps);
+  // Names and counts show in the sidebar too.
+  const setData = (next: ManagedTaxonomy) => { setStoredData(next); void client.invalidateQueries({ queryKey: overviewKey }); };
+  async function refresh() { setData(await apiRequest<ManagedTaxonomy>("/api/admin/taxonomy?managed=1")); }
+  const openKey = selection.open;
+  const found = (["category", "tag"] as const).flatMap(kind => listOf(data, kind).map(item => ({ kind, item }))).find(entry => `${entry.kind}:${entry.item.id}` === openKey) ?? null;
+  const row = selection.row;
+  const list = <>
+    <PageHeading title="分类与标签">
+      <button className="btn btn-primary" aria-expanded={openKey === NEW} onClick={() => selection.show(NEW)}>新增</button>
     </PageHeading>
     <div className="admin-split">{(["category", "tag"] as const).map(kind => <section key={kind} className="admin-card table-card" aria-labelledby={`taxonomy-${kind}`}>
       <div className="card-heading"><h2 id={`taxonomy-${kind}`}>{word(kind)}</h2><div className="card-heading-aside">{listOf(data, kind).length} 项 · {kind === "category" ? "每篇文章最多一个" : "每篇文章可以有多个"}</div></div>
@@ -45,20 +46,24 @@ function Taxonomy({ initial }: { initial: ManagedTaxonomy }) {
           <td className="cell-fill taxonomy-name">{kind === "tag" && <span className="tag-hash" aria-hidden="true">#</span>}{item.name}</td>
           <td className="cell-date">/{item.slug}</td>
           <td className="cell-nowrap" title={item.references ? `被 ${item.references} 个文章版本（含草稿和历史版本）使用` : undefined}>{usage(item)}</td>
-          <td className="cell-actions"><DrawerButton drawerKey={`${kind}:${item.id}`} label={`${word(kind)}“${item.name}”详情`} /></td>
+          <td className="cell-actions"><OpenButton selection={selection} item={`${kind}:${item.id}`} label={`${word(kind)}“${item.name}”详情`} /></td>
         </tr>)}</tbody>
       </table>}
       {!listOf(data, kind).length && <p className="data-table-empty">暂无{word(kind)}。</p>}
     </section>)}</div>
-    {openKey === NEW && <CreateDrawer data={data} created={async (kind, id) => { await refresh(); drawer.show(`${kind}:${id}`); }} />}
-    {found && <ItemDrawer key={`${found.kind}:${found.item.id}`} kind={found.kind} item={found.item} steps={steps} updated={setData} />}
+  </>;
+  return <section className="management-workspace">
+    <SplitView selection={selection} list={list} label={openKey === NEW ? "新增分类或标签" : found ? `${word(found.kind)}“${found.item.name}”详情` : undefined}>
+      {openKey === NEW && <CreatePane selection={selection} data={data} created={async (kind, id) => { await refresh(); selection.show(`${kind}:${id}`); }} />}
+      {found && <ItemPane key={`${found.kind}:${found.item.id}`} selection={selection} kind={found.kind} item={found.item} updated={setData} />}
+    </SplitView>
   </section>;
 }
 
 /** Create a category or tag. The address name is checked as it is typed: its format and whether the same
  *  kind already uses it. */
-function CreateDrawer({ data, created }: { data: ManagedTaxonomy; created: (kind: Kind, id: string) => Promise<void> }) {
-  const { close, guard } = useDrawer();
+function CreatePane({ selection, data, created }: { selection: Selection; data: ManagedTaxonomy; created: (kind: Kind, id: string) => Promise<void> }) {
+  const { close, guard } = selection;
   const [kind, setKind] = useState<Kind>("category");
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -75,32 +80,33 @@ function CreateDrawer({ data, created }: { data: ManagedTaxonomy; created: (kind
     try { const item = await create.mutateAsync(); guard(null); await created(kind, item.id); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "创建失败。"); }
   }
-  return <Drawer kind="分类标签" label={`新增${word(kind)}`} footer={<><span className="grow" /><button type="button" className="btn btn-secondary btn-sm" onClick={close}>取消</button><button type="submit" form="taxonomy-create" className="btn btn-primary btn-sm" disabled={!ok || create.isPending}>{create.isPending ? "创建中…" : `创建${word(kind)}`}</button></>}>
+  return <>
     <form id="taxonomy-create" onSubmit={submit}>
-      <DrawerHead title={`新增${word(kind)}`} />
-      <DrawerSection title="类型">
+      <PaneHead title={`新增${word(kind)}`} />
+      <PaneSection title="类型">
         <div className="view-switch" role="group" aria-label="类型"><button type="button" aria-pressed={kind === "category"} onClick={() => setKind("category")}>分类</button><button type="button" aria-pressed={kind === "tag"} onClick={() => setKind("tag")}>标签</button></div>
-        <p className="drawer-note">{kind === "category" ? "每篇文章最多属于一个分类，适合大的栏目。" : "每篇文章可以有多个标签，适合具体的话题。"}</p>
-      </DrawerSection>
-      <DrawerSection title="名称">
+        <p className="lk-note">{kind === "category" ? "每篇文章最多属于一个分类，适合大的栏目。" : "每篇文章可以有多个标签，适合具体的话题。"}</p>
+      </PaneSection>
+      <PaneSection title="名称">
         <label className="sr-only" htmlFor="taxonomy-name">名称</label>
         <input id="taxonomy-name" value={name} onChange={event => setName(event.target.value)} required maxLength={40} placeholder={kind === "category" ? "如：设计" : "如：排版"} />
-        <p className="drawer-note">显示在文章页和归档里，以后随时可改。</p>
-      </DrawerSection>
-      <DrawerSection title="网址名（英文）">
+        <p className="lk-note">显示在文章页和归档里，以后随时可改。</p>
+      </PaneSection>
+      <PaneSection title="网址名（英文）">
         <label className="sr-only" htmlFor="taxonomy-slug">网址名（英文）</label>
         <input id="taxonomy-slug" className="mono" value={slug} onChange={event => setSlug(event.target.value)} required maxLength={100} autoCapitalize="none" spellCheck={false} placeholder={kind === "category" ? "如：design" : "如：typography"} aria-describedby="taxonomy-slug-checks" />
         <Checklist id="taxonomy-slug-checks" items={[{ ok: pattern, text: "只用小写字母、数字和单个连字符" }, { ok: !!value && !taken, text: taken ? `已经有${word(kind)}在用“${value}”` : "没有和已有的重复" }]} />
-        <p className="drawer-note">归档链接会是 <code>/archive?{kind}={value || "…"}</code>。<b>创建后不能改</b>，这样分享出去的链接一直有效；名称可以随时改。</p>
-      </DrawerSection>
-      {error && <DrawerSection><p className="error" role="alert">{error}</p></DrawerSection>}
+        <p className="lk-note">归档链接会是 <code>/archive?{kind}={value || "…"}</code>。<b>创建后不能改</b>，这样分享出去的链接一直有效；名称可以随时改。</p>
+      </PaneSection>
+      {error && <PaneSection><p className="error" role="alert">{error}</p></PaneSection>}
+      <div className="lk-pane-footer"><button type="button" className="btn btn-secondary btn-sm" onClick={close}>取消</button><button type="submit" className="btn btn-primary btn-sm" disabled={!ok || create.isPending}>{create.isPending ? "创建中…" : `创建${word(kind)}`}</button></div>
     </form>
-  </Drawer>;
+  </>;
 }
 
 /** One category or tag: rename, why the address name is fixed, the articles that use it, and deleting. */
-function ItemDrawer({ kind, item, steps, updated }: { kind: Kind; item: ManagedTaxonomyItem; steps: string[]; updated: (data: ManagedTaxonomy) => void }) {
-  const { close, guard } = useDrawer();
+function ItemPane({ selection, kind, item, updated }: { selection: Selection; kind: Kind; item: ManagedTaxonomyItem; updated: (data: ManagedTaxonomy) => void }) {
+  const { close, guard } = selection;
   const [name, setName] = useState(item.name);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -110,36 +116,36 @@ function ItemDrawer({ kind, item, steps, updated }: { kind: Kind; item: ManagedT
   const remove = useMutation({ mutationFn: () => apiRequest<ManagedTaxonomy>(`/api/admin/taxonomy/${item.id}`, { method: "DELETE", body: JSON.stringify({ kind, expectedVersion: item.version }) }) });
   const dirty = name.trim() !== item.name;
   useEffect(() => { guard(dirty ? () => window.confirm("新名称还没保存，确定放弃？") : null); return () => guard(null); }, [dirty, guard]);
-  return <Drawer kind={word(kind)} label={`${word(kind)}“${item.name}”详情`} steps={steps}>
-    <DrawerHead eyebrow={word(kind)} title={<>{kind === "tag" && <span className="tag-hash" aria-hidden="true">#</span>}{item.name}</>} sub={`/archive?${kind}=${item.slug}`} />
-    {error && <DrawerSection><p className="error" role="alert">{error}</p></DrawerSection>}
-    <DrawerSection title="名称">
+  return <>
+    <PaneHead eyebrow={word(kind)} title={<>{kind === "tag" && <span className="tag-hash" aria-hidden="true">#</span>}{item.name}</>} sub={`/archive?${kind}=${item.slug}`} />
+    {error && <PaneSection><p className="error" role="alert">{error}</p></PaneSection>}
+    <PaneSection title="名称">
       <form className="inline-form" onSubmit={event => { event.preventDefault(); if (!dirty || !name.trim()) return; setError(""); setNotice(""); void rename.mutateAsync().then(result => { guard(null); updated(result); setNotice("名称已修改。"); }).catch(failure => setError(failure instanceof Error ? failure.message : "修改失败。")); }}>
         <label className="sr-only" htmlFor="taxonomy-rename">名称</label>
         <input id="taxonomy-rename" value={name} onChange={event => { setName(event.target.value); setNotice(""); }} maxLength={40} disabled={rename.isPending} />
         <button className="btn btn-secondary" disabled={!dirty || !name.trim() || rename.isPending}>{rename.isPending ? "保存中…" : "改名"}</button>
       </form>
-      <p className="drawer-note">{notice ? <span role="status">{notice}</span> : "随时可改。文章页和归档里显示的就是这个名字，链接不变。"}</p>
-    </DrawerSection>
-    <DrawerSection title="网址名">
+      <p className="lk-note">{notice ? <span role="status">{notice}</span> : "随时可改。文章页和归档里显示的就是这个名字，链接不变。"}</p>
+    </PaneSection>
+    <PaneSection title="网址名">
       <p><code className="mono">{item.slug}</code> · 已固定</p>
       <p>归档的筛选链接用它，例如 <code>/archive?{kind}={item.slug}</code>。创建后不能改，这样已经分享出去的链接不会失效。</p>
-    </DrawerSection>
-    <DrawerSection title="在用的文章" aside={item.references ? `${item.references} 个文章版本` : undefined}>
+    </PaneSection>
+    <PaneSection title="在用的文章" aside={item.references ? `${item.references} 个文章版本` : undefined}>
       {!item.references && <p>没有任何文章（包括草稿和历史版本）用到它。</p>}
       {used.isPending && item.references > 0 && <p role="status">正在读取…</p>}
       {used.error && <p className="error" role="alert">{used.error.message}</p>}
-      {used.data && <ul className="plain-list">{used.data.items.map(entry => <li key={entry.id}><span className="list-label">{entry.scope}</span><Link href={entry.scope === "回收站" ? `/admin/posts?view=recycled&item=post:${entry.id}` : `/admin/posts/${entry.id}/edit`}>{entry.title}</Link></li>)}</ul>}
-    </DrawerSection>
-    <DrawerSection title="删除">
+      {used.data && <ul className="plain-list">{used.data.items.map(entry => <li key={entry.id}><span className="list-label">{entry.scope}</span><Link href={entry.scope === "回收站" ? "/admin/trash" : `/admin/posts/${entry.id}`}>{entry.title}</Link></li>)}</ul>}
+    </PaneSection>
+    <PaneSection title="删除">
       <p>{item.references ? "还有文章版本在用，不能删除。先在这些文章里换掉它；历史版本也算在用，可以只改名。" : "没有任何文章在用，可以删除。删除后不能恢复。"}</p>
       <button ref={trigger} className="text-button danger" disabled={item.references > 0} title={item.references ? "仍有文章（含草稿或历史版本）在用，不能删除" : undefined} onClick={() => setDeleting(true)}>{item.references > 0 ? "删除（在用）" : "删除…"}</button>
-    </DrawerSection>
+    </PaneSection>
     <Dialog.Root open={deleting} onOpenChange={open => { if (!open && !remove.isPending) setDeleting(false); }}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
       <Dialog.Title>删除{word(kind)}</Dialog.Title>
       <Dialog.Description>删除后不能恢复。只有没有任何文章（包括草稿和历史版本）在用的项目才能删除。</Dialog.Description>
       <p className="publish-object"><strong>{item.name}</strong><span className="mono">{item.slug}</span></p>
       <div className="dialog-actions"><Dialog.Close asChild><button className="btn btn-secondary" disabled={remove.isPending}>取消</button></Dialog.Close><button className="btn btn-danger" disabled={remove.isPending} onClick={() => { setError(""); void remove.mutateAsync().then(result => { setDeleting(false); guard(null); close(); updated(result); }).catch(failure => { setError(failure.message); setDeleting(false); }); }}>{remove.isPending ? "删除中…" : "确认删除"}</button></div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
-  </Drawer>;
+  </>;
 }

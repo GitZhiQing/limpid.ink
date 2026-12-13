@@ -33,13 +33,13 @@ test("⌘K 命令面板：跳转页面、搜索内容；编辑器里留给“插
   await page.goto("/admin/posts");
 
   // The sidebar's search entry and the shortcut open the same menu; Esc closes it.
-  await page.getByRole("button", { name: /^搜索/ }).click();
+  await page.getByRole("complementary", { name: "侧栏" }).getByRole("button", { name: /^搜索/ }).click();
   const menu = page.getByRole("dialog", { name: "搜索与跳转" });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("combobox", { name: "搜索" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^搜索/ })).toBeFocused();
+  await expect(page.getByRole("complementary", { name: "侧栏" }).getByRole("button", { name: /^搜索/ })).toBeFocused();
   await page.keyboard.press("Control+k");
   await expect(menu).toBeVisible();
 
@@ -57,7 +57,7 @@ test("⌘K 命令面板：跳转页面、搜索内容；编辑器里留给“插
   await expect(hit).toBeVisible();
   await expect(hit).toContainText(`${suffix}-secret`);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/admin/posts/${found.id}/edit$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/posts/${found.id}$`));
 
   // In the Markdown editor Ctrl+K still inserts a link; outside it, it opens the menu.
   const editor = page.locator(".cm-content");

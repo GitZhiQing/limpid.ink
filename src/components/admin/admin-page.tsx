@@ -15,14 +15,13 @@ export function Toolbar({ children, label }: { children: React.ReactNode; label?
   return <div className="admin-toolbar" role={label ? "group" : undefined} aria-label={label}>{children}</div>;
 }
 
-/** Status filters: one row of labelled counts. The recycle bin, if any, comes last after a divider. */
-export function FilterChips<T extends string>({ label, value, options, onChange, trailing }: { label: string; value: T; options: { value: T; label: string; count?: number; hidden?: boolean }[]; onChange: (value: T) => void; trailing?: { value: T; label: string; count?: number } }) {
+/** Status filters: one row of labelled counts. */
+export function FilterChips<T extends string>({ label, value, options, onChange}: { label: string; value: T; options: { value: T; label: string; count?: number; hidden?: boolean }[]; onChange: (value: T) => void }) {
   const chip = (option: { value: T; label: string; count?: number }) => <button key={option.value} type="button" className="filter-chip" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
     {option.label}{option.count !== undefined && <span className="filter-chip-count">{option.count}</span>}
   </button>;
   return <div className="filter-chips" role="group" aria-label={label}>
     {options.filter(option => !option.hidden).map(chip)}
-    {trailing && <><span className="filter-chip-divider" aria-hidden="true" />{chip(trailing)}</>}
   </div>;
 }
 

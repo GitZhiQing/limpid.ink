@@ -10,5 +10,5 @@ export default async function EditBySlug({ params }: { params: Promise<{ slug: s
   if (!slug.success) notFound();
   const id = articleService().articleIdForSlug(slug.data);
   if (!id) notFound();
-  redirect(`/admin/posts/${id}/edit`);
+  redirect(`/admin/posts/${id}`);
 }

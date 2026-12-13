@@ -14,14 +14,16 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   const signInRequests: string[] = [];
   page.on("pageerror", error => faults.push(error.message));
   page.on("request", outgoing => { if (outgoing.url().includes("/api/auth/")) signInRequests.push(`${outgoing.method()} ${new URL(outgoing.url()).pathname}`); });
+  // The properties panel, with the address field, sits beside the writing area from 1600px wide.
+  await page.setViewportSize({ width: 1700, height: 960 });
   await page.goto("/admin/login");
   await page.getByRole("textbox", { name: "邮箱", exact: true }).fill(owner.email);
   await page.getByLabel("密码", { exact: true }).fill(owner.password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/posts$/, { timeout: 15000 }).catch(error => { throw new Error(`登录未跳转；浏览器发出的认证请求：${JSON.stringify(signInRequests)}\n${error.message}`); });
-  await page.getByRole("button", { name: "新建文章" }).click();
-  await expect(page).toHaveURL(/\/admin\/posts\/[^/]+\/edit$/);
-  const id = page.url().split("/").at(-2)!;
+  await page.getByRole("button", { name: "＋ 新文章" }).click();
+  await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").at(-1)!;
   const slug = `browser-${randomUUID().slice(0, 8)}`;
   await page.getByRole("textbox", { name: "文章标题", exact: true }).fill("浏览器真实写作验证");
   await page.getByRole("textbox", { name: "文章地址", exact: true }).fill(slug);
@@ -87,7 +89,8 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
 test("中文输入合成不制造中间版本", async ({ page, context }) => {
   await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
   const article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
-  await page.goto(`/admin/posts/${article.id}/edit`);
+  await page.setViewportSize({ width: 1700, height: 960 });
+  await page.goto(`/admin/posts/${article.id}`);
   const title = page.getByRole("textbox", { name: "文章标题", exact: true });
   await title.dispatchEvent("compositionstart");
   await title.fill("输入合成中的中文标题");
@@ -107,8 +110,9 @@ test("Markdown 格式工具、撤销重做、查找替换和专注模式使用�
   expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } })).status()).toBe(200);
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const initialMarkdown = "需要强调的文字";
+  await page.setViewportSize({ width: 1700, height: 960 });
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "写作工具验证", slug: `tools-${randomUUID().slice(0, 8)}`, markdown: initialMarkdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
-  await page.goto(`/admin/posts/${article.id}/edit`);
+  await page.goto(`/admin/posts/${article.id}`);
   const editor = page.locator(".cm-content");
   await expect(editor).toHaveText(initialMarkdown);
   expect(await editor.evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
@@ -156,15 +160,25 @@ test("Markdown 格式工具、撤销重做、查找替换和专注模式使用�
   await editor.pressSequentially("https://example.test");
   expect(await savedSource()).toContain("](https://example.test)");
   const beforeFocus = await editor.innerText();
-  // The editor never shows the admin sidebar; focus mode additionally hides the command bar's tools.
-  await expect(page.locator(".admin-header")).not.toBeVisible();
+  // Focus mode hides the sidebar, the article list and the command bar's tools; Esc or Ctrl/⌘ \ brings them back.
+  await expect(page.getByRole("complementary", { name: "侧栏" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeVisible();
+  await expect(page.locator(".article-properties")).toBeVisible();
   await page.getByRole("button", { name: "专注", exact: true }).click();
   await expect(page.getByRole("button", { name: "发布", exact: true })).not.toBeVisible();
+  await expect(page.getByRole("complementary", { name: "侧栏" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
   await expect(page.locator(".article-properties")).toHaveCount(0);
   expect(await editor.innerText()).toBe(beforeFocus);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "发布", exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "侧栏" })).toBeVisible();
   await expect(page.locator(".article-properties")).toBeVisible();
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+\\");
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+\\");
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeVisible();
   await page.getByText("更多", { exact: true }).click();
   await page.getByRole("button", { name: "版本历史", exact: true }).click();
   await expect(page.getByRole("region", { name: "版本历史", exact: true })).toBeVisible();
@@ -178,7 +192,7 @@ test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文",
   const markdown = "留一点空白，再开始写作。\n\n## 清晰的源码\n\nMarkdown 是唯一的正文来源，编辑和预览有各自的节奏。\n\n- 清晰的标题\n- 克制的颜色\n- 可以恢复的草稿\n\n```ts\nconst readingWidth = 720;\n```\n\n$$\n\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n}x_i\n$$";
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "把注意力留给文字", slug: `layout-${randomUUID().slice(0, 8)}`, markdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.goto(`/admin/posts/${article.id}/edit`);
+  await page.goto(`/admin/posts/${article.id}`);
   await expect(page.locator(".preview-shell .prose")).toContainText("留一点空白");
   const sourceBounds = await page.locator(".source-pane").boundingBox();
   const previewBounds = await page.locator(".preview-pane").boundingBox();
@@ -207,6 +221,6 @@ test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文",
   expect(unchanged.draft.markdown).toBe(markdown);
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/admin/posts");
-  await expect(page.locator(".post-table")).toContainText("把注意力留给文字");
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toContainText("把注意力留给文字");
   await page.screenshot({ path: artifact("admin-posts-after.png"), fullPage: true });
 });

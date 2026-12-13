@@ -20,6 +20,7 @@ const labels: Record<string, string> = {
   "article.publish-undo": "撤销发布文章",
   "article.unpublish-undo": "撤销撤回文章",
   "article.recycle-undo": "撤销移到回收站",
+  "media.recycle-undo": "撤销回收图片",
   "moment.create": "新建小记",
   "moment.save": "保存小记",
   "moment.publish": "发布小记",

@@ -5,8 +5,8 @@
    The reading site deliberately quietens its controls; the admin is a tool and must show what can be
    clicked. Inside the admin (and its dialogs, which render in a portal) the shared tokens are
    redefined: a light gray canvas, white cards, bordered fields, rounded buttons, sans-serif headings. */
-:is(.admin-shell, .login-shell, .dialog-overlay, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .admin-drawer) {
-  --admin-canvas: #f4f4f1;
+:is(.lk-app, .login-shell, .dialog-overlay, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog, .lk-side-sheet) {
+  --admin-canvas: #ffffff;
   --admin-card: #ffffff;
   --admin-border: #e3e1da;
   --admin-border-strong: #cfccc3;
@@ -30,20 +30,20 @@
 /* Fields use the reading site's style unchanged (globals.css): a barely-there fill, a reserved 2px
    transparent border, and focus only turns that border blue. On white cards this reads exactly as on
    the public pages. The few fields that sit directly on the gray canvas swap the fill to white. */
-:is(.admin-shell, .login-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .form-field { color: var(--admin-text-2); font-size: var(--fs-sm); }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .btn-secondary { border-color: var(--admin-border-strong); }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .btn-secondary:hover:not(:disabled) { border-color: var(--admin-border-strong); background: var(--admin-hover); color: var(--admin-text); }
+:is(.lk-app, .login-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .form-field { color: var(--admin-text-2); font-size: var(--fs-sm); }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .btn-secondary { border-color: var(--admin-border-strong); }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .btn-secondary:hover:not(:disabled) { border-color: var(--admin-border-strong); background: var(--admin-hover); color: var(--admin-text); }
 
 /* Inline actions read as buttons: padded, rounded, a tinted background on hover. */
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .text-button { min-height: 30px; padding: 0 10px; margin: 0 -2px; border-radius: var(--radius); color: var(--color-link); font-size: var(--fs-sm); text-decoration: none; }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .text-button:hover:not(:disabled) { background: var(--admin-hover); text-decoration: none; }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .text-button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; text-decoration: none; }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .text-button.quiet { color: var(--admin-text-2); }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .text-button.quiet:hover:not(:disabled) { color: var(--admin-text); }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .text-button.danger:hover:not(:disabled) { background: #fdecea; color: var(--color-danger); }
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .text-button:disabled { color: #b9b7ae; }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button { min-height: 30px; padding: 0 10px; margin: 0 -2px; border-radius: var(--radius); color: var(--color-link); font-size: var(--fs-sm); text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button:hover:not(:disabled) { background: var(--admin-hover); text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button.quiet { color: var(--admin-text-2); }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button.quiet:hover:not(:disabled) { color: var(--admin-text); }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button.danger:hover:not(:disabled) { background: #fdecea; color: var(--color-danger); }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button:disabled { color: #b9b7ae; }
 /* Admin buttons show hover as a tinted background, so arrow buttons (the pager) get no underline. */
-:is(.admin-shell, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer) .arrow-link .arrow-link-label { text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .media-picker-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .arrow-link .arrow-link-label { text-decoration: none; }
 /* Row-level actions get a visible outline so they are recognisable as buttons at a glance. */
 .btn-row { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 1px solid var(--admin-border); border-radius: var(--radius); background: var(--admin-card); color: var(--admin-text); font: var(--fs-xs)/1.4 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer; }
 .btn-row:visited { color: var(--admin-text); }
@@ -54,14 +54,14 @@
 .btn-row:disabled { cursor: not-allowed; border-color: var(--admin-border); background: var(--admin-card); color: #b9b7ae; }
 
 /* View switches become a segmented control: the selected option is a raised white pill. */
-.admin-shell .view-switch, .media-picker-dialog .view-switch { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: var(--card-radius); background: #ebeae5; }
-.admin-shell .view-switch > button, .media-picker-dialog .view-switch > button { min-height: 28px; padding: 0 12px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
-.admin-shell .view-switch > button:hover { color: var(--admin-text); }
-.admin-shell .view-switch > button[aria-pressed="true"] { background: var(--admin-card); color: var(--admin-text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); text-decoration: none; }
-.admin-shell .view-switch > button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; text-decoration: none; }
+.lk-app .view-switch, .media-picker-dialog .view-switch { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: var(--card-radius); background: #ebeae5; }
+.lk-app .view-switch > button, .media-picker-dialog .view-switch > button { min-height: 28px; padding: 0 12px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
+.lk-app .view-switch > button:hover { color: var(--admin-text); }
+.lk-app .view-switch > button[aria-pressed="true"] { background: var(--admin-card); color: var(--admin-text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); text-decoration: none; }
+.lk-app .view-switch > button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; text-decoration: none; }
 
 /* Disclosures in the admin: plain sans text with a caret, darker than before. */
-.admin-shell .disclosure > summary, .admin-shell .disclosure-section > summary { color: var(--admin-text-2); }
+.lk-app .disclosure > summary, .lk-app .disclosure-section > summary { color: var(--admin-text-2); }
 
 /* Status badge: a dot and a word in a tinted pill. Shared by articles and moments. */
 .status-badge { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 1px 9px 1px 8px; border-radius: var(--radius); background: var(--admin-neutral-bg); color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.7; white-space: nowrap; }
@@ -88,7 +88,7 @@
 @media (prefers-reduced-motion: reduce) { .disclosure > summary::before, .disclosure-section > summary::before { transition: none; } }
 
 /* ---------- Login ---------- */
-.login-shell { display: grid; place-items: center; min-height: 100vh; min-height: 100svh; padding: 56px 24px 88px; background: var(--admin-canvas); }
+.login-shell { display: grid; place-items: center; min-height: 100vh; min-height: 100svh; padding: 56px 24px 88px; background: #f4f4f1; }
 .login-frame { width: 100%; max-width: 400px; }
 .login-panel { width: 100%; padding: 36px 40px 30px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); }
 .login-title { margin: 0; font: 400 28px/1.3 var(--font-serif); letter-spacing: -.4px; }
@@ -114,56 +114,6 @@
 }
 @media (max-height: 620px) { .login-shell { align-items: start; padding-top: 24px; padding-bottom: 24px; } }
 
-/* ---------- Shell ----------
-   Desktop: a fixed left sidebar and a centred content column. Narrow screens: a slim top bar with a
-   menu drawer. The article editor hides the shell and supplies its own top bar (see "Article editor"). */
-.admin-shell {
-  --admin-sidebar: 208px;
-  --admin-width: 1560px;
-  --admin-gutter: 32px;
-  --drawer-width: 400px;
-  --admin-bar-height: 0px;
-  --editor-marker: #777a72;
-  --editor-code: #556a59;
-  --editor-active-line: #f8f8f5;
-  --editor-selection: #dce6fc;
-  display: grid;
-  grid-template-columns: var(--admin-sidebar) minmax(0, 1fr);
-  min-height: 100vh;
-  color: var(--admin-text);
-  /* White sidebar and its rule are painted on the shell so they run the full page height. */
-  background: linear-gradient(to right, var(--admin-card) calc(var(--admin-sidebar) - 1px), var(--admin-border) calc(var(--admin-sidebar) - 1px), var(--admin-border) var(--admin-sidebar), transparent var(--admin-sidebar)) no-repeat, var(--admin-canvas);
-  font: 400 var(--fs-base)/1.7 var(--font-sans);
-}
-/* Content starts a fixed distance from the sidebar rather than floating centred, and every page shares
-   one width, so headings and toolbars line up from page to page. */
-.admin-content { width: 100%; min-width: 0; max-width: calc(var(--admin-width) + 2 * var(--admin-gutter)); margin: 0; padding: 28px var(--admin-gutter) 56px; }
-
-.admin-header { position: sticky; top: 0; z-index: 30; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding: 28px 14px 18px; }
-.admin-brand-lockup { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 0 10px; }
-.admin-brand, .admin-brand:visited { color: var(--color-ink); font: 400 20px/1.3 var(--font-serif); letter-spacing: -.3px; white-space: nowrap; }
-.admin-brand:hover { color: var(--color-ink); text-decoration: none; }
-.admin-brand-note { color: var(--color-muted); font-size: var(--fs-xs); white-space: nowrap; }
-.admin-sidebar-body { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 32px; }
-.admin-nav { display: grid; gap: 24px; }
-.admin-nav-group { display: grid; gap: 2px; }
-.admin-nav-label { margin: 0 0 4px; padding: 0 10px; color: var(--color-placeholder); font-size: var(--fs-xs); letter-spacing: .08em; }
-.admin-nav-link, .admin-nav-link:visited { display: flex; align-items: center; width: 100%; min-height: 34px; padding: 0 10px; border-radius: var(--radius); color: var(--admin-text-2); font: 400 var(--fs-base)/1.4 var(--font-sans); text-align: left; text-decoration: none; }
-.admin-nav-link:hover:not(:disabled) { background: var(--admin-hover); color: var(--admin-text); text-decoration: none; }
-.admin-nav-link[aria-current="page"] { background: var(--admin-selected); color: var(--color-link); font-weight: 500; }
-.admin-nav-link:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
-.admin-nav-external { margin-left: 6px; color: var(--color-placeholder); font-size: var(--fs-xs); }
-.admin-nav-search { margin-bottom: 18px; }
-.admin-nav-shortcut { margin-left: auto; color: var(--color-placeholder); font: 11px/1 var(--font-mono); }
-.admin-nav-foot { display: grid; gap: 2px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--admin-border); }
-.admin-logout .error { margin: 6px 10px 0; font-size: var(--fs-xs); white-space: normal; }
-.admin-menu-button { display: none; }
-.admin-drawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 61; display: flex; flex-direction: column; width: min(280px, 100% - 56px); padding: 18px 14px; overflow-y: auto; border-right: 1px solid var(--admin-border); background: var(--admin-card); color: var(--admin-text); }
-.admin-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; padding-right: 6px; }
-.admin-drawer-head .admin-brand-lockup { padding: 0 10px; }
-.admin-drawer .admin-nav-foot { margin-top: 32px; }
-.admin-drawer .admin-nav-link { min-height: 44px; }
-
 /* ---------- Page frame: heading, toolbar, main card ----------
    Admin headings are sans-serif: serif type stays with the reading site. */
 .admin-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; min-height: 52px; margin-bottom: 16px; }
@@ -184,7 +134,6 @@
 .filter-chip[aria-pressed="true"] { background: var(--admin-card); color: var(--admin-text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--admin-border); }
 .filter-chip:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
 .filter-chip-count { color: #8a8980; font: 400 var(--fs-xs)/1 var(--font-sans); }
-.filter-chip-divider { width: 1px; height: 16px; margin: 0 6px; background: var(--admin-border-strong); }
 @media (min-width: 641px) { .admin-toolbar { flex-wrap: nowrap; } .filter-chips { flex-wrap: nowrap; } }
 /* Cards: an optional heading row, then content flush with the edges (tables) or padded (.card-body). */
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 18px; border-bottom: 1px solid #efeee9; }
@@ -207,7 +156,7 @@
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .data-table thead tr:first-child th:first-child { border-top-left-radius: var(--card-radius); }
 .data-table thead tr:first-child th:last-child { border-top-right-radius: var(--card-radius); }
-.data-table tr[data-drawer-key] { cursor: pointer; }
+.data-table tr[data-item] { cursor: pointer; }
 .data-table tbody tr:hover td { background: var(--admin-row-hover); }
 .data-table tr[aria-current="true"] td { background: var(--admin-selected); }
 .data-table tr[aria-current="true"] td:first-child { box-shadow: inset 2px 0 0 var(--color-link); }
@@ -251,91 +200,15 @@
 .save-bar [data-dirty] { color: var(--admin-warn); }
 .save-bar [data-dirty]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #b7791f; vertical-align: 1px; }
 
-/* ---------- Drawer ----------
-   Fixed to the window's right edge. Not a dialog: nothing dims, the list stays usable. On wide windows
-   the content leaves room for it ("推开"); narrower ones lay it over the right of the list. */
-.admin-drawer-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; width: var(--drawer-width); max-width: 100%; border-left: 1px solid var(--admin-border); background: var(--admin-card); color: var(--admin-text); font-size: var(--fs-sm); animation: drawer-in .18s ease-out; }
-.admin-drawer-panel:focus { outline: none; }
-@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .admin-drawer-panel { animation: none; } }
-.drawer-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 10px 0 24px; border-bottom: 1px solid #efeee9; }
-.drawer-kind { flex: 1; color: #8a8980; font-size: var(--fs-xs); letter-spacing: .04em; }
-.drawer-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radius); color: var(--admin-text-2); }
-.drawer-icon:hover:not(:disabled) { background: var(--admin-hover); color: var(--admin-text); }
-.drawer-icon:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
-.drawer-icon:disabled { color: #c9c7be; cursor: default; }
-.drawer-divider { width: 1px; height: 16px; margin: 0 4px; background: var(--admin-border); }
-/* The drawer keeps room for its own scrollbar too, so stepping between a short item and a long one
-   never changes the width of its text. */
-.drawer-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-.drawer-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--admin-border); background: #fcfcfa; }
-.drawer-footer > .grow { flex: 1; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.drawer-head { padding: 18px 24px 16px; border-bottom: 1px solid #efeee9; }
-.drawer-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; color: #8a8980; font-size: var(--fs-xs); }
-.drawer-head h2 { margin: 0; font: 600 17px/1.45 var(--font-sans); overflow-wrap: anywhere; }
-.drawer-sub { margin: 2px 0 0; color: #8a8980; font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.drawer-section { padding: 16px 24px; border-bottom: 1px solid #efeee9; }
-.drawer-section > h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; color: var(--admin-text-2); font: 600 var(--fs-xs)/1.5 var(--font-sans); letter-spacing: .04em; }
-.drawer-section > h3 > span { font-weight: 400; letter-spacing: 0; }
-.drawer-section > p { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.8; }
-.drawer-section > p + p, .drawer-section > p + :is(.btn, .text-button, .stack) { margin-top: 8px; }
-.drawer-section > .text-button { margin: 6px 0 0 -10px; }
-.drawer-media { display: grid; place-items: center; height: 220px; padding: 12px; border-bottom: 1px solid #efeee9; background: var(--admin-canvas); }
-.drawer-media img { max-width: 100%; max-height: 196px; object-fit: contain; }
-.facts { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 7px 12px; margin: 0; font-size: var(--fs-sm); }
-.facts dt { color: var(--admin-text-2); }
-.facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.facts .mono { font-size: var(--fs-xs); }
-.plain-list { margin: 0; padding: 0; list-style: none; }
-.plain-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid #efeee9; font-size: var(--fs-sm); }
-.plain-list > li:first-child { border-top: 0; }
-.plain-list .list-label { color: #8a8980; font-size: var(--fs-xs); }
-.plain-list .grow { flex: 1; min-width: 0; }
-.stack { display: grid; gap: 12px; }
-.command { display: block; margin-top: 6px; padding: 6px 8px; border-radius: var(--radius); background: var(--admin-row-hover); color: var(--admin-text-2); font: 11px/1.7 var(--font-mono); overflow-wrap: anywhere; }
-/* Room for the drawer: wide windows push the content aside instead of covering it. */
-@media (min-width: 1280px) {
-  .admin-shell:has(.admin-drawer-panel) .admin-content { padding-right: calc(var(--drawer-width) + var(--admin-gutter)); max-width: calc(var(--admin-width) + 2 * var(--admin-gutter) + var(--drawer-width)); }
-}
-@media (max-width: 1279px) {
-  .admin-drawer-panel { box-shadow: -10px 0 28px rgba(0, 0, 0, .10); }
-}
-@media (min-width: 1400px) { .admin-shell { --drawer-width: 420px; } }
-@media (min-width: 1700px) { .admin-shell { --drawer-width: 480px; } }
-@media (max-width: 900px) {
-  .admin-drawer-panel { width: 100%; border-left: 0; }
-  .drawer-bar { height: 52px; padding-left: 16px; }
-  .drawer-icon { width: 44px; height: 44px; }
-  .drawer-head, .drawer-section, .drawer-footer { padding-left: 16px; padding-right: 16px; }
-}
-.management-workspace, .posts-workspace { min-width: 0; }
-.management-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--control-sm); margin-bottom: 12px; }
-.management-section-heading h2, .settings-section > h2, .revision-heading h2, .maintenance-result h2 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
-.management-section-heading > span, .management-section-heading > div { display: flex; align-items: center; gap: 12px; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.management-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 20px; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.management-save-status:empty { display: none; }
-.management-error { margin: 16px 0; padding: 12px 16px; border: 1px solid #f3c3bd; border-radius: var(--card-radius); background: #fdf3f2; font-size: var(--fs-sm); }
-.management-error p { margin: 0 0 6px; color: var(--color-danger); }
-.management-error > span { color: var(--color-muted-strong); font-size: var(--fs-xs); }
-
-/* ---------- Article library ---------- */
+/* ---------- Notices and empty states ---------- */
 .admin-notice { margin: 0 0 12px; padding: 8px 12px; border: 1px solid #cfe3d6; border-radius: var(--radius); background: var(--admin-ok-bg); color: var(--admin-ok); font-size: var(--fs-sm); }
-.admin-recycle-note { margin: 0 0 12px; color: var(--admin-text-2); font-size: var(--fs-xs); }
 .table-card { overflow: hidden; }
-/* The title opens the editor (underline on hover); the rest of the row opens the drawer (row highlight). */
-.post-title, .post-title:visited { color: var(--admin-text); font: 500 var(--fs-base)/1.5 var(--font-sans); text-decoration: none; }
-a.post-title:hover { color: var(--color-link); text-decoration: underline; text-underline-offset: 4px; }
-a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
-.post-title[data-untitled] { color: var(--admin-text-2); font-weight: 400; }
-.post-slug { margin-left: 10px; color: #8a8980; font: var(--fs-xs) var(--font-mono); }
-.pin-mark { margin-right: 6px; color: #8a8980; font-size: var(--fs-xs); }
 .admin-empty-card { margin: 0; padding: 48px 16px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); color: var(--admin-text-2); font-size: var(--fs-base); text-align: center; }
 
-/* ---------- Import and export (a drawer) ---------- */
+/* ---------- Import and export (a dialog) ---------- */
 /* Page actions: secondary tools sit to the left of the one primary button. */
 .admin-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-/* A button that opens a drawer reads as pressed while its drawer is open. */
+/* A button that opens a pane reads as pressed while its pane is open. */
 .admin-page-actions .btn-secondary[aria-expanded="true"] { border-color: var(--color-link); background: var(--admin-selected); color: var(--color-link); }
 .transfer-actions { display: grid; justify-items: start; gap: 6px; margin-bottom: 8px; }
 .content-transfer .disclosure { display: block; width: 100%; margin-top: 8px; }
@@ -354,7 +227,6 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 .step-list > li { position: relative; padding-left: 26px; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; counter-increment: step; }
 .step-list > li::before { content: counter(step); position: absolute; left: 0; top: 2px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--admin-selected); color: var(--color-link); font: 600 11px/1 var(--font-sans); }
 .step-list b { color: var(--admin-text); font-weight: 500; }
-.drawer-note { margin: 8px 0 0 !important; color: var(--admin-text-2); font-size: var(--fs-xs); }
 
 /* ---------- Moments ----------
    A full-width list; writing and editing happen in the drawer. */
@@ -428,7 +300,6 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 .usage-unused { color: var(--admin-warn); }
 .inline-form { display: flex; gap: 8px; }
 .inline-form input { flex: 1; min-width: 0; }
-.drawer-section code { font-family: var(--font-mono); font-size: var(--fs-xs); }
 
 /* ---------- Media library ---------- */
 .media-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 20px; color: var(--admin-text-2); font-size: var(--fs-xs); }
@@ -461,7 +332,6 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 .media-pager { margin-top: 12px; }
 .media-pager .pager { margin: 0; }
 .media-note { margin: 16px 0 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.8; }
-.drawer-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--admin-text-2); font-size: var(--fs-xs); }
 @media (prefers-reduced-motion: reduce) { .media-card { transition: none; } }
 
 /* Media details and picker dialogs */
@@ -504,19 +374,13 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 .media-repair-tools > .muted { font-size: var(--fs-xs); }
 
 /* ---------- Article editor ----------
-   Writing gets the whole window: the admin shell is hidden and one sticky bar carries the way back,
-   the view switch, tools and save/publish. */
-/* The editor page uses the whole window. The top bar runs edge to edge; the bar's own row and everything
-   under it share one centred column (--editor-column), so the title starts exactly at the writing area's
-   left edge and "发布" ends at its right edge. "← 文章" sits apart, at the window's left edge. */
-.admin-shell:has(.article-workspace) { display: block; --admin-width: 1400px; --admin-gutter: 32px; background: var(--admin-canvas); }
-.admin-shell:has(.article-workspace) .admin-header { display: none; }
-.admin-shell:has(.article-workspace) .admin-content { max-width: none; margin: 0; padding: 0 0 24px; }
-.article-workspace { --editor-column: min(var(--admin-width), 100% - 2 * var(--admin-gutter)); --workspace-height: clamp(440px, calc(100dvh - 102px), 960px); }
+   The third column (workspace.css lays out the columns). One bar carries the title, the view switch,
+   tools and save/publish; under it, the writing area fills the rest of the window. */
+.article-workspace { --admin-gutter: 24px; --editor-column: calc(100% - 2 * var(--admin-gutter)); --workspace-height: calc(100dvh - 82px); }
 .article-workspace > :not(.editor-command-bar) { width: var(--editor-column); margin-inline: auto; }
-.editor-command-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; min-height: 56px; margin-bottom: 20px; padding: 8px 0; border-bottom: 1px solid var(--admin-border); background: var(--admin-card); }
+.editor-command-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; min-height: 56px; margin-bottom: 12px; padding: 8px 0; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
 .editor-bar { display: flex; align-items: center; gap: 12px; width: var(--editor-column); min-width: 0; margin: 0 auto; }
-.editor-breadcrumb { position: absolute; top: 50%; left: 16px; display: flex; align-items: center; transform: translateY(-50%); }
+.editor-breadcrumb { display: none; align-items: center; margin-left: calc(var(--admin-gutter) * -1 + 8px); }
 .editor-back, .editor-back:visited { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
 .editor-back:hover { background: var(--admin-hover); color: var(--admin-text); text-decoration: none; }
 .editor-back:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; }
@@ -534,15 +398,6 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 .editor-heading .editor-title:focus { border-color: var(--color-link); background: var(--color-field); outline: none; }
 .editor-heading .status-badge { flex: none; }
 .editor-actions { display: flex; align-items: center; gap: 12px; margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--admin-border); }
-/* When the margin left of the writing area is too narrow for "← 文章", only the arrow shows (its name
-   stays in the accessible name and the tooltip), and the editor keeps a wider gutter so the arrow still
-   sits outside the column and the title stays aligned with the writing area. */
-@media (max-width: 1620px) {
-  .admin-shell:has(.article-workspace) { --admin-gutter: 56px; }
-  .editor-breadcrumb { left: 10px; }
-  .editor-back, .editor-back:visited { padding: 0; }
-  .editor-back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
 /* The save state reads as a status: a coloured dot and a word. */
 /* Fixed width so "已保存" ↔ "保存中…" never nudges "发布"; longer error text may widen it. */
 .save-status { display: inline-flex; align-items: center; gap: 6px; min-width: 64px; color: var(--admin-text-2); font: var(--fs-xs)/1.6 var(--font-sans); white-space: nowrap; }
@@ -580,11 +435,11 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
 /* Shared-height editing surface: one boundary, two columns, no nested preview card. */
 .editor-workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
 .editor-workspace-grid.with-properties { grid-template-columns: minmax(0, 1fr) 264px; }
-.editor-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; height: var(--workspace-height); overflow: hidden; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-card); }
+.editor-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; height: var(--workspace-height); overflow: hidden; border-top: 1px solid var(--lk-line); background: var(--lk-paper); }
 .editor-columns[data-mode="edit"], .editor-columns[data-mode="preview"] { grid-template-columns: minmax(0, 1fr); }
 .editor-columns[data-mode="edit"] .preview-pane, .editor-columns[data-mode="preview"] .source-pane { display: none; }
 .source-pane, .preview-pane { min-width: 0; min-height: 0; height: 100%; }
-.editor-columns[data-mode="split"] .preview-pane { border-left: 1px solid var(--admin-border); }
+.editor-columns[data-mode="split"] .preview-pane { border-left: 1px solid var(--lk-line); }
 .markdown-surface { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .source-toolbar, .preview-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 4px 10px; border-bottom: 1px solid var(--admin-border); background: #fafaf8; }
 .format-tools, .utility-tools { display: flex; align-items: center; gap: 2px; }
@@ -690,13 +545,11 @@ a.post-title:focus-visible { outline: 2px solid var(--color-link); outline-offse
    edge, so the room is reserved on the right only. Nothing can be drawn over that strip: it shows the
    root background, so the root takes the colour of whatever sits next to it — the canvas, a white
    drawer, or the dimmed page behind a dialog — and the strip never shows as a seam. */
-html:root:has(:is(.admin-shell, .login-shell)) { scrollbar-gutter: stable; background-color: #f4f4f1; }
-html:root:has(.admin-drawer-panel) { background-color: #ffffff; }
-html:root:has(.dialog-overlay) { background-color: color-mix(in srgb, #f4f4f1 60%, #1a1a16); }
-html:root:has(.admin-drawer-panel):has(.dialog-overlay) { background-color: color-mix(in srgb, #ffffff 60%, #1a1a16); }
+html:root:has(.lk-app) { scrollbar-gutter: stable; background-color: #ffffff; }
+html:root:has(.login-shell) { scrollbar-gutter: stable; background-color: #f4f4f1; }
+html:root:has(.lk-app):has(:is(.dialog-overlay, .lk-side-overlay)) { background-color: color-mix(in srgb, #ffffff 60%, #1a1a16); }
 /* The ⌘K menu dims the page less (workspace.css), so the strip dims less with it. */
-html:root:has(.lk-command-overlay) { background-color: color-mix(in srgb, #f4f4f1 82%, #1a1a16); }
-html:root:has(.admin-drawer-panel):has(.lk-command-overlay) { background-color: color-mix(in srgb, #ffffff 82%, #1a1a16); }
+html:root:has(.lk-app):has(.lk-command-overlay) { background-color: color-mix(in srgb, #ffffff 82%, #1a1a16); }
 /* The editor fills the window and does not scroll by design: no strip there, so its top bar reaches the
    edge. It is a different layout from the list pages, so there is nothing to line up with. */
 html:root:has(.article-workspace) { scrollbar-gutter: auto; }
@@ -714,7 +567,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
 
 /* Focus mode: the command bar recedes to just the way out, and the page narrows for a calmer column. */
-.admin-shell:has(.article-workspace[data-focus="true"]) { --admin-width: 1160px; }
 .article-workspace[data-focus="true"] .editor-command-bar { border-bottom-color: transparent; }
 .article-workspace[data-focus="true"] :is(.editor-breadcrumb, .editor-modes, .editor-view-actions > :not([aria-pressed="true"]), .editor-actions) { visibility: hidden; }
 .article-workspace[data-focus="true"] .editor-view-actions > [aria-pressed="true"]::after { content: "  Esc"; color: var(--color-placeholder); font: var(--fs-xs) var(--font-mono); white-space: pre; }
@@ -769,10 +621,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .health-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--admin-ok-bg); color: var(--admin-ok); font-size: var(--fs-base); font-weight: 700; }
 [data-state="attention"] > .health-icon { background: var(--admin-warn-bg); color: var(--admin-warn); }
 @media (max-width: 1100px) { .health-card { grid-template-columns: minmax(0, 1fr); } .health-card > div { border-left: 0; border-top: 1px solid #efeee9; } .health-card > div:first-child { border-top: 0; } }
-@media (min-width: 1280px) and (max-width: 1599px) { .admin-shell:has(.admin-drawer-panel) .health-card { grid-template-columns: minmax(0, 1fr); } .admin-shell:has(.admin-drawer-panel) .health-card > div { border-left: 0; border-top: 1px solid #efeee9; } .admin-shell:has(.admin-drawer-panel) .health-card > div:first-child { border-top: 0; } }
-.drawer-feedback > * + * { margin-top: 10px; }
-.drawer-feedback :is(.management-error, .maintenance-result, .admin-notice) { margin: 0; }
-.drawer-feedback .maintenance-result { padding: 12px 14px; }
 .backup-when { font-weight: 500; }
 .backup-ago { margin-left: 8px; color: #8a8980; font-size: var(--fs-xs); }
 .warn-text { margin-top: 6px !important; color: var(--admin-warn) !important; }
@@ -806,20 +654,9 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1199px) {
-  .admin-shell { --admin-sidebar: 188px; }
   .preview-shell { padding-left: 28px; padding-right: 28px; }
 }
-/* Below 900px the sidebar becomes a slim top bar; the same links open in a drawer from "菜单". */
 @media (max-width: 900px) {
-  .admin-shell { display: block; --admin-bar-height: 52px; background: var(--admin-canvas); }
-  .admin-header { flex-direction: row; align-items: center; justify-content: space-between; height: var(--admin-bar-height); padding: 0 var(--admin-gutter); border-bottom: 1px solid var(--admin-border); background: var(--admin-card); }
-  .admin-brand-lockup { padding: 0; }
-  .admin-brand, .admin-brand:visited { font-size: 19px; }
-  .admin-sidebar-body { display: none; }
-  .admin-menu-button { display: inline-flex; gap: 8px; min-height: 44px; font-size: var(--fs-sm); }
-  .admin-menu-icon { width: 14px; height: 10px; border-top: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; position: relative; }
-  .admin-menu-icon::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid currentColor; transform: translateY(-50%); }
-  .admin-content { margin: 0 auto; padding-top: 24px; }
   .editor-columns { grid-template-columns: minmax(0, 1fr); }
   .editor-columns[data-mode="split"] .preview-pane { display: none; }
   .editor-modes [data-mode-choice="split"] { display: none; }
@@ -834,15 +671,11 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 /* Phones: tables become stacked rows. The first cell (title, time) takes the whole first line; status
    and the row's button sit on the right; other cells follow in small type. */
 @media (max-width: 640px) {
-  .admin-shell { --admin-gutter: 16px; }
-  .admin-content { padding-top: 20px; padding-bottom: 40px; }
   .admin-page-heading { flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; min-height: 0; }
   .admin-page-actions { width: 100%; justify-content: flex-start; }
   .admin-page-heading h1 { font-size: 19px; }
   .admin-toolbar input[type="search"] { width: 100%; }
   .admin-toolbar-count, .admin-toolbar-note { margin-left: auto; }
-  /* The drawer covers the screen: the page under it must not scroll along. */
-  html:has(.admin-drawer-panel) { overflow: hidden; }
   .data-table thead { display: none; }
   .data-table, .data-table tbody { display: block; }
   .data-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; border-bottom: 1px solid #efeee9; }
@@ -880,7 +713,7 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 
   /* Phones, like a mobile document app: row one is the way back, the title and its status, with save
      state and "发布" at the right; row two is the view switch, with the tools at the right. */
-  .admin-shell:has(.article-workspace) { --admin-gutter: 16px; }
+  .article-workspace { --admin-gutter: 16px; }
   .editor-command-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "back heading heading actions" "modes modes tools tools"; gap: 6px 8px; min-height: 0; margin-bottom: 14px; padding: 6px var(--admin-gutter); }
   .editor-bar { display: contents; }
   .editor-breadcrumb { grid-area: back; position: static; transform: none; margin-left: -8px; }

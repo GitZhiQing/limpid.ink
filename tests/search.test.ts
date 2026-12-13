@@ -48,7 +48,7 @@ describe("后台搜索", () => {
     expect(result.articles.map(item => item.id)).toEqual([ids.body]);
     expect(result.articles[0].detail).toContain("备份目录");
     expect(result.articles[0].detail.length).toBeLessThanOrEqual(40);
-    expect(result.articles[0].href).toBe(`/admin/posts/${ids.body}/edit`);
+    expect(result.articles[0].href).toBe(`/admin/posts/${ids.body}`);
     expect(result.moments.map(item => item.id)).toEqual([ids.moment]);
     expect(result.moments[0].href).toBe(`/admin/moments?item=moment:${ids.moment}`);
     expect(result.media.map(item => item.id)).toEqual([ids.media]);

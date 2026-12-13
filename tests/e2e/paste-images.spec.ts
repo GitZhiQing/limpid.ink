@@ -40,7 +40,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   const avif = await payload(`远山-${suffix}.avif`, "image/avif", await sharp({ create: { width: 500, height: 400, channels: 3, background: { r: 200, g: 200, b: 230 } } }).avif().toBuffer());
 
   const created = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
-  await page.goto(`/admin/posts/${created.id}/edit`);
+  await page.goto(`/admin/posts/${created.id}`);
   const editor = page.locator(".cm-content");
   await editor.click();
   await page.keyboard.type("第一段文字");
@@ -120,7 +120,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   await expect(page.locator(".moment-image-edit:not(.moment-image-pending)")).toHaveCount(2, { timeout: 20000 });
   await page.getByRole("textbox", { name: "第2张描述", exact: true }).fill("拖进来的照片");
   await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-  await expect(page.locator(".drawer-footer [role=status]")).toContainText("已保存");
+  await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("已保存");
   const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { text: string }) => item.text === `粘贴图片的小记 ${suffix}`);
   expect(moment.images).toHaveLength(2);
   expect(moment.images[1].alt).toBe("拖进来的照片");
@@ -144,9 +144,9 @@ test("一次粘贴超过 9 张时，小记只收前 9 张并说明原因", async
   await page.route("**/api/admin/media", route => route.request().method() === "POST" ? route.abort("failed") : route.continue());
   // Pasting images on the page itself (not in a field) opens a new moment with them.
   await paste(page.locator("body"), files);
-  await expect(page.getByRole("complementary", { name: "写一条小记" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "写一条小记" })).toBeVisible();
   await expect(page.locator(".moment-image-pending")).toHaveCount(9);
   await expect(page.locator(".moment-image-notice")).toContainText("已忽略多出的 1 张");
-  await expect(page.locator(".drawer-footer [role=status]")).toContainText("有图片上传失败", { timeout: 20000 });
+  await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("有图片上传失败", { timeout: 20000 });
 });
 

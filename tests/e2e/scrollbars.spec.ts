@@ -9,7 +9,7 @@ const edges = (page: Page, selectors: string[]) => page.evaluate(list => ({
   scrolls: document.documentElement.scrollHeight > innerHeight
 }), selectors);
 
-test("页面切换、打开抽屉和确认框时，内容不因滚动条出现而左右跳动", async () => {
+test("页面切换、打开详情栏和确认框时，内容不因滚动条出现而左右跳动", async () => {
   const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : undefined, ignoreDefaultArgs: ["--hide-scrollbars"] });
   try {
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 700 } });
@@ -35,28 +35,23 @@ test("页面切换、打开抽屉和确认框时，内容不因滚动条出现�
     expect(Math.abs(left - (1440 - right))).toBeLessThanOrEqual(1);
 
     const admin: Record<string, Awaited<ReturnType<typeof edges>>> = {};
-    for (const route of ["/admin/posts", "/admin/account", "/admin/settings", "/admin/taxonomy"]) { await page.goto(route); admin[route] = await edges(page, [".admin-content", ".admin-page-heading"]); }
+    for (const route of ["/admin/account", "/admin/settings", "/admin/taxonomy", "/admin/media", "/admin/trash"]) { await page.goto(route); admin[route] = await edges(page, [".lk-side", ".admin-page-heading, .lk-page-head"]); }
     expect(Object.values(admin).some(value => value.scrolls)).toBe(true);
     expect(Object.values(admin).some(value => !value.scrolls)).toBe(true);
     expect(new Set(Object.values(admin).map(value => JSON.stringify(value.boxes))).size, JSON.stringify(admin)).toBe(1);
 
-    // A confirmation over the drawer locks scrolling without pushing the page aside.
-    await page.goto("/admin/posts");
-    await page.locator("[data-drawer-trigger]").first().click();
-    // Measure once the drawer has finished sliding in.
-    await page.locator(".admin-drawer-panel").evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
-    const withDrawer = await edges(page, [".admin-page-heading", ".admin-drawer-panel"]);
-    await page.locator(".admin-drawer-panel .text-button.danger").click();
+    // A detail pane opens beside the list in the page; a confirmation over it locks scrolling without
+    // pushing anything aside.
+    await page.goto("/admin/maintenance");
+    const before = await edges(page, [".lk-side", ".admin-page-heading"]);
+    await page.getByRole("button", { name: "关于备份", exact: true }).click();
+    await expect(page.locator(".lk-pane")).toBeVisible();
+    const withPane = await edges(page, [".lk-side", ".lk-pane"]);
+    expect(withPane.boxes[0]).toEqual(before.boxes[0]);
+    await page.getByRole("button", { name: "立即备份", exact: true }).click();
     await expect(page.locator(".confirm-dialog")).toBeVisible();
     expect(await page.evaluate(() => document.body.hasAttribute("data-scroll-locked"))).toBe(true);
-    expect((await edges(page, [".admin-page-heading", ".admin-drawer-panel"])).boxes).toEqual(withDrawer.boxes);
+    expect((await edges(page, [".lk-side", ".lk-pane"])).boxes).toEqual(withPane.boxes);
     await page.keyboard.press("Escape");
-    // Stepping through items keeps the drawer's text column the same width.
-    const widths: number[] = [];
-    for (let step = 0; step < 3; step++) {
-      widths.push(await page.locator(".drawer-scroll").evaluate(element => element.clientWidth));
-      await page.locator(".admin-drawer-panel").focus(); await page.keyboard.press("ArrowDown");
-    }
-    expect(new Set(widths).size).toBe(1);
   } finally { await browser.close(); }
 });

@@ -34,7 +34,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
 
     let post = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
     post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft: { title: "真实图片排版验证", slug: `photo-${suffix}`, markdown: `普通图片：\n\n![横图描述](/media/${wide.id} "普通图注")`, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
-    await page.goto(`/admin/posts/${post.id}/edit`);
+    await page.goto(`/admin/posts/${post.id}`);
     await page.getByRole("button", { name: "插入图片", exact: true }).click();
     await page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).click();
     await page.getByRole("textbox", { name: "图片描述", exact: true }).fill("竖图的完整比例");
@@ -136,7 +136,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await page.getByRole("button", { name: "上移第2张", exact: true }).click();
     await page.getByRole("textbox", { name: "第1张图注", exact: true }).fill("小记独立图注");
     await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".drawer-footer [role=status]")).toContainText("已保存");
+    await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("已保存");
     const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { images: { mediaId: string }[] }) => item.images[0]?.mediaId === tall.id);
     expect(moment.images.map((item: { mediaId: string }) => item.mediaId)).toEqual([tall.id, wide.id]);
     await page.getByRole("button", { name: "发布小记", exact: true }).click();
@@ -153,24 +153,29 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await page.getByLabel("上传图片", { exact: true }).setInputFiles({ name: `未引用-${suffix}.png`, mimeType: "image/png", buffer: horizontal });
     const unused = await (await unusedUpload).json();
     const unusedCard = page.locator(".media-card").filter({ hasText: `未引用-${suffix}.png` });
-    // "未被使用" lists exactly the images that can be recycled; the drawer replaces the details dialog.
+    // "未被使用" lists exactly the images that can be recycled; the pane beside the grid shows one.
     await page.getByRole("button", { name: /^未被使用/ }).click();
     await expect(unusedCard).toBeVisible();
     await expect(page.locator(".media-card").filter({ hasText: `横图-${suffix}.png` })).toHaveCount(0);
     await unusedCard.getByRole("button", { name: `查看 未引用-${suffix}.png`, exact: true }).click();
-    const mediaDrawer = page.getByRole("complementary", { name: `未引用-${suffix}.png 详情` });
+    const mediaDrawer = page.getByRole("region", { name: `未引用-${suffix}.png 详情` });
     await expect(page).toHaveURL(new RegExp(`\\?item=media%3A${unused.id}$`));
     await expect(mediaDrawer.locator("[aria-label=引用位置]")).toContainText("可以回收");
-    await mediaDrawer.getByRole("button", { name: "回收图片…", exact: true }).click();
-    await page.getByRole("button", { name: "确认", exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator(".admin-drawer-panel")).toHaveCount(0);
+    // Recycling happens at once, without a confirmation; the toast offers undo.
+    await mediaDrawer.getByRole("button", { name: "回收图片", exact: true }).click();
+    await expect(page.locator(".lk-toast")).toContainText("已移到回收站");
+    await expect(page.locator(".lk-pane")).toHaveCount(0);
     expect((await context.request.get(`/media/${unused.id}`)).status()).toBe(404);
-    await page.getByRole("button", { name: /^回收站/ }).click();
+    await page.locator(".lk-toast").getByRole("button", { name: "撤销" }).click();
+    await expect(page.locator(".lk-toast")).toContainText("已撤销");
+    expect((await context.request.get(`/media/${unused.id}`)).status()).toBe(200);
+    // Recycle again, then restore from the shared recycle bin.
     await unusedCard.getByRole("button", { name: `查看 未引用-${suffix}.png`, exact: true }).click();
-    await mediaDrawer.getByRole("button", { name: "恢复图片…", exact: true }).click();
-    await page.getByRole("button", { name: "确认", exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await mediaDrawer.getByRole("button", { name: "回收图片", exact: true }).click();
+    await expect(page.locator(".lk-toast")).toContainText("已移到回收站");
+    await page.goto("/admin/trash");
+    await page.getByRole("button", { name: `恢复《未引用-${suffix}.png》` }).click();
+    await expect(page.locator(".lk-toast")).toContainText("已恢复");
     const recovered = await context.request.get(`/media/${unused.id}`);
     expect(recovered.status()).toBe(200);
     expect(createHash("sha256").update(await recovered.body()).digest("hex")).toBe(createHash("sha256").update(horizontal).digest("hex"));
