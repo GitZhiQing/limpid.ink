@@ -5,5 +5,5 @@ import { renderMarkdown } from "@/server/markdown";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
-  return adminWrite(request, body => renderMarkdown(z.object({ markdown: z.string() }).strict().parse(body).markdown), { preview: true });
+  return adminWrite(request, body => renderMarkdown(z.object({ markdown: z.string() }).strict().parse(body).markdown, undefined, { lines: true }), { preview: true });
 }

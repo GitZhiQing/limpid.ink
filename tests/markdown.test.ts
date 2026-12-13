@@ -33,6 +33,30 @@ describe("安全 Markdown 与真实渲染", () => {
     const same = await Promise.all(Array.from({ length: 5 }, () => renderMarkdown(shared, undefined, { wait: true })));
     expect(new Set(same.map(page => page.html)).size).toBe(1);
   });
+  it("后台预览的块带源码行号，公开渲染不带", async () => {
+    const source = [
+      "# 标题", "", "第一段", "第二行", "", "- 甲", "- 乙", "", "> 引用", "", "```ts", "const a = 1;", "```", "",
+      "$$", "x^2", "$$", "", "![图](https://example.test/a.jpg \"图注\")", "", "| a | b |", "| - | - |", "| 1 | 2 |", "", "---", "", "最后一段"
+    ].join("\n");
+    const preview = (await renderMarkdown(source, undefined, { lines: true })).html;
+    const lines = (pattern: RegExp) => [...preview.matchAll(pattern)].map(match => Number(match[1]));
+    expect(lines(/<h1 data-line="(\d+)"/g)).toEqual([1]);
+    expect(lines(/<p data-line="(\d+)"/g)).toEqual([3, 27]);
+    expect(lines(/<ul data-line="(\d+)"/g)).toEqual([6]);
+    expect(lines(/<li data-line="(\d+)"/g)).toEqual([6, 7]);
+    expect(lines(/<blockquote data-line="(\d+)"/g)).toEqual([9]);
+    expect(lines(/<div class="code-block" data-line="(\d+)"/g)).toEqual([11]);
+    expect(lines(/<div class="math-block" data-line="(\d+)"/g)).toEqual([15]);
+    expect(preview).toMatch(/<div class="math-block" data-line="15"><span class="katex-display">/);
+    expect(lines(/<figure class="figure" data-line="(\d+)"/g)).toEqual([19]);
+    expect(lines(/<table data-line="(\d+)"/g)).toEqual([21]);
+    expect(lines(/<hr data-line="(\d+)"/g)).toEqual([25]);
+    // The same source for a reader: no lines, no wrapper, and the cache keeps the two apart.
+    const page = (await renderMarkdown(source)).html;
+    expect(page).not.toContain("data-line");
+    expect(page).not.toContain("math-block");
+    expect((await renderMarkdown(source, undefined, { lines: true })).html).toBe(preview);
+  });
   it("正文和公式超限明确失败，而不是假成功", async () => {
     await expect(renderMarkdown("中".repeat(100000))).rejects.toMatchObject({ status: 413 });
     await expect(renderMarkdown(`$${"x".repeat(11000)}$`)).rejects.toMatchObject({ status: 413 });

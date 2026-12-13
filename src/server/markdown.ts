@@ -80,7 +80,7 @@ function codePlugin() {
           { type: "element", tagName: "button", properties: { type: "button", dataCodeCopy: "", ariaLabel: "复制代码" }, children: [{ type: "text", value: "复制" }] }
         ]
       };
-      parent.children[index] = { type: "element", tagName: "div", properties: { className: ["code-block"] }, children: [toolbar, pre] };
+      parent.children[index] = { type: "element", tagName: "div", properties: { className: ["code-block"], ...line(node) }, children: [toolbar, pre] };
       return SKIP;
     });
   };
@@ -95,7 +95,7 @@ function figurePlugin() {
       const caption = typeof image.properties.title === "string" ? image.properties.title : "";
       delete image.properties.title;
       node.tagName = "figure";
-      node.properties = { className: ["figure"] };
+      node.properties = { className: ["figure"], ...line(node) };
       image.properties.loading = "lazy";
       image.properties.decoding = "async";
       const button: Element = { type: "element", tagName: "button", properties: { type: "button", className: ["image-trigger"], dataImageView: "", dataFullSrc: image.properties.dataFullSrc ?? image.properties.src, ariaLabel: `查看完整图片：${String(image.properties.alt ?? "图片")}` }, children: [image] };
@@ -104,6 +104,29 @@ function figurePlugin() {
     });
   };
 }
+
+/** Admin previews only: each top-level block, and each item of a top-level list, carries the source line
+ *  it starts on (`data-line`), so the editor can line the preview up with the source. Runs straight after
+ *  remark-rehype, while blocks still have positions; the plugins after it keep the attribute. KaTeX
+ *  replaces a display formula's element, so the formula is wrapped in a block that keeps the line. */
+function linePlugin() {
+  return (tree: Root) => {
+    tree.children.forEach((node, index) => {
+      if (node.type !== "element" || !node.position) return;
+      const dataLine = node.position.start.line;
+      const code = node.tagName === "pre" ? node.children.find(child => child.type === "element" && child.tagName === "code") as Element | undefined : undefined;
+      const classes = code && Array.isArray(code.properties.className) ? code.properties.className.map(String) : [];
+      if (classes.includes("language-math")) {
+        tree.children[index] = { type: "element", tagName: "div", properties: { className: ["math-block"], dataLine }, children: [node] };
+        return;
+      }
+      node.properties.dataLine = dataLine;
+      if (node.tagName !== "ul" && node.tagName !== "ol") return;
+      for (const item of node.children) if (item.type === "element" && item.tagName === "li" && item.position) item.properties.dataLine = item.position.start.line;
+    });
+  };
+}
+const line = (node: Element) => node.properties.dataLine === undefined ? {} : { dataLine: node.properties.dataLine };
 
 const mathTags = ["math", "mrow", "mi", "mo", "mn", "msup", "msub", "mfrac", "mover", "munder", "munderover", "msubsup", "mroot", "msqrt", "mtext", "mtable", "mtr", "mtd", "semantics", "annotation", "mpadded", "mspace", "mstyle", "menclose", "mphantom", "mmultiscripts", "mprescripts", "none", "svg", "path"];
 const sanitizeSchema: typeof defaultSchema = {
@@ -130,6 +153,8 @@ const sanitizeSchema: typeof defaultSchema = {
   },
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"], src: ["http", "https"] }
 };
+// The preview's schema allows one more attribute: the source line. Public pages never carry it.
+const previewSchema: typeof defaultSchema = { ...sanitizeSchema, attributes: { ...sanitizeSchema.attributes, "*": [...(sanitizeSchema.attributes?.["*"] ?? []), "dataLine"] } };
 
 function mediaPlugin(records: ReturnType<typeof imageRecordMap>) {
   function properties(src: string, square = false) {
@@ -203,46 +228,50 @@ function forget(hash: string) {
 }
 
 /** Render Markdown to sanitized HTML. `wait` queues the render when the renderer is busy (public
- *  pages); without it a busy renderer refuses with 429 (editor previews). */
-export async function renderMarkdown(source: string, context?: DatabaseContext, { wait = false } = {}) {
+ *  pages); without it a busy renderer refuses with 429 (editor previews). `lines` marks blocks with
+ *  their source line, for the editor's preview. */
+export async function renderMarkdown(source: string, context?: DatabaseContext, { wait = false, lines = false } = {}) {
   const hash = sourceHash(source);
+  const cacheKey = lines ? `${hash}:lines` : hash;
   // A source rendered before already passed validation; only its image records need checking again.
-  const known = renders.cache.get(hash);
+  const known = renders.cache.get(cacheKey) ?? renders.cache.get(hash);
   const ids = known?.ids ?? documentMediaIds(validateMarkdown(source));
   const database = ids.length ? context ?? getDatabase() : null;
   if (database) assertMediaReady(database, ids, false);
   const records = database ? imageRecordMap(database, ids) : new Map();
   const recordKey = JSON.stringify([...records].sort(([a], [b]) => a.localeCompare(b)));
-  const key = `${hash}:${sourceHash(recordKey)}`;
-  if (known && known.records === recordKey) {
-    renders.cache.delete(hash); renders.cache.set(hash, known);
-    return { html: known.html, sourceHash: hash };
+  const key = `${cacheKey}:${sourceHash(recordKey)}`;
+  const cached = renders.cache.get(cacheKey);
+  if (cached && cached.records === recordKey) {
+    renders.cache.delete(cacheKey); renders.cache.set(cacheKey, cached);
+    return { html: cached.html, sourceHash: hash };
   }
   const running = renders.running.get(key) ?? start();
   function start() {
     const slot = takeSlot(wait);
     const task = (async () => {
       await slot;
-      try { return await renderHtml(source, records); } finally { releaseSlot(); }
+      try { return await renderHtml(source, records, lines); } finally { releaseSlot(); }
     })();
     renders.running.set(key, task);
-    void task.then(html => remember(hash, { ids, records: recordKey, html }), () => undefined).finally(() => renders.running.delete(key));
+    void task.then(html => remember(cacheKey, { ids, records: recordKey, html }), () => undefined).finally(() => renders.running.delete(key));
     return task;
   }
   return { html: await running, sourceHash: hash };
 }
 
-async function renderHtml(source: string, records: ReturnType<typeof imageRecordMap>) {
+async function renderHtml(source: string, records: ReturnType<typeof imageRecordMap>, lines: boolean) {
   const start = performance.now();
   // Raw HTML/JSX is never parsed into elements. Only the renderer creates styles and math nodes.
   const result = await unified()
     .use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
     .use(mediaPlugin(records))
     .use(remarkRehype, { allowDangerousHtml: false })
+    .use(lines ? linePlugin : () => undefined)
     .use(codePlugin)
     .use(rehypeKatex, { trust: false, strict: "ignore", maxExpand: 1000, maxSize: 10, output: "htmlAndMathml" })
     .use(figurePlugin)
-    .use(rehypeSanitize, sanitizeSchema)
+    .use(rehypeSanitize, lines ? previewSchema : sanitizeSchema)
     .use(rehypeStringify)
     .process(source);
   if (performance.now() - start > 5000) throw new AppError(413, "RENDER_BUDGET_EXCEEDED", "正文渲染耗时超限，请简化内容后重试。");
