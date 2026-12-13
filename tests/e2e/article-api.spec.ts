@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { origin, owner } from "./support";
 
-const origin = "http://127.0.0.1:3100";
 test("真实 HTTP 草稿、预览、发布、409、撤回与恢复", async ({ request, playwright }) => {
   const anonymous = await playwright.request.newContext({ baseURL: origin });
   try {
     expect((await anonymous.post("/api/admin/preview", { headers: { Origin: origin }, data: { markdown: "私人内容" } })).status()).toBe(401);
-    const login = await request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
+    const login = await request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
     expect(login.status()).toBe(200);
     const created = await request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} });
     expect(created.status()).toBe(201);

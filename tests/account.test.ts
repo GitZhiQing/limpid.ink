@@ -1,14 +1,13 @@
 /// <reference types="vitest/globals" />
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import path from "node:path";
+import { scratch } from "./support/scratch";
 import { accountService } from "../src/server/account";
 import { initializeAdmin } from "../src/server/admin-account";
 import { createAuthentication, requireAdmin, type Authentication } from "../src/server/auth";
 import { readConfig } from "../src/server/config";
 import { applyMigrations, openDatabase, type DatabaseContext } from "../src/server/db";
 
-const testRoot = path.resolve(".test-data");
 const config = readConfig({ APP_URL: "http://127.0.0.1:3000", AUTH_SECRET: randomBytes(48).toString("base64url"), DATABASE_PATH: "unused-by-factory" });
 let context: DatabaseContext, auth: Authentication, ownerId: string;
 const email = "owner@example.test", password = randomBytes(24).toString("base64url");
@@ -21,8 +20,7 @@ const sessionOf = async (cookie: string) => requireAdmin(new Headers({ cookie })
 const audits = () => context.sqlite.prepare("SELECT action, details FROM audit_log WHERE action LIKE 'admin.%-change' ORDER BY created_at").all() as { action: string; details: string }[];
 
 beforeEach(async () => {
-  if (!existsSync(testRoot)) mkdirSync(testRoot);
-  context = openDatabase(path.join(mkdtempSync(path.join(testRoot, "account-")), "blog.sqlite"));
+  context = openDatabase(path.join(scratch("account"), "blog.sqlite"));
   applyMigrations(context);
   ownerId = await initializeAdmin(context, { email, password });
   auth = createAuthentication(context, config);

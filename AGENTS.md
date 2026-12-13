@@ -16,6 +16,21 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## 测试
+
+| 什么时候 | 命令 | 用时 |
+| --- | --- | --- |
+| 每次提交前 | `npm run check` | 约 40 秒：类型检查和全部单元测试同时跑，最后一行说明结果 |
+| 只看某几个单元测试 | `npm run check -- tests/slug.test.ts` | 几秒 |
+| 改了页面、交互、接口或数据库 | `npm run test:e2e` | 约 3 分钟；改了 `src/` 等要先重新构建，再加一到四分钟 |
+| 只看某个浏览器测试 | `npx playwright test tests/e2e/editor.spec.ts` | 同上，构建能复用 |
+
+- **输出**：在编码 agent 里运行时（识别 `AI_AGENT`、`CLAUDECODE` 等环境变量，或设 `LIMPID_TEST_QUIET=1`），只打印失败的测试、它们的日志和汇总。设 `LIMPID_TEST_QUIET=0` 恢复逐条输出。
+- **临时文件**：数据库、上传的图片、备份、截图都在系统临时目录的 `limpid-ink-tests/<时间>-<unit|e2e>-…/` 下，不进项目目录；超过一天的在下次运行时自动清理。浏览器测试开始时会打印这次的目录和服务地址；服务日志在其中的 `server.log`，截图在 `artifacts/`，失败的截图和 trace 在 `limpid-ink-tests/playwright-results/`。
+- **构建**：浏览器测试用生产构建，放在 `node_modules/.cache/limpid-ink/builds/e2e-<源文件指纹>/`，源文件没变就直接复用，只保留最近两个。不要为了“重新构建”去删缓存：改了 `src/`、`public/`、配置或锁文件，指纹自然会变。`npm run build:local` 也用同样的方式，构建名为 `local-<指纹>`。
+- **写新的浏览器测试**：从 `tests/e2e/support.ts` 取服务地址 `origin`、登录 `session(context)`、建文章 `createArticle()`；不要写死端口，不要另写登录函数。截图用 `artifact("名字.png")`。
+- **写新的单元测试**：需要文件或数据库时用 `scratch("名字")` 拿一个空目录（`tests/support/scratch.ts`）。各测试文件并行运行，彼此不能共用数据库或全局状态。
+
 ## 提交信息：约定式提交
 
 本仓库的每个提交都遵循 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，**提交信息全部小写，主体使用简体中文**：

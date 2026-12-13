@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { auditControls } from "./control-audit";
+import { origin, owner } from "./support";
 
-const origin = "http://127.0.0.1:3100";
 test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ page, context, browser }) => {
   test.setTimeout(150000);
-  await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
+  await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const slug = `visual-${randomUUID().slice(0, 8)}`;
   const markdown = "版式验证内容由真实接口写入 SQLite。\n\n## 代码\n\n```ts\nconst bilingualText = '中文 English 123，。';\nconst longLine = '" + "code-".repeat(150) + "';\n```\n\n$$\n\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i\n$$\n\n| 中文 | English |\n| --- | --- |\n| 字体与数字 | 123 |";

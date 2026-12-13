@@ -1,8 +1,8 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { scratch } from "./support/scratch";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { initializeAdmin } from "../src/server/admin-account";
 import { articleService } from "../src/server/articles";
@@ -15,11 +15,9 @@ import { SEARCH_LIMIT } from "../src/lib/search";
 
 let context: DatabaseContext;
 let owner: string;
-const root = path.resolve(".test-data");
 const ids: Record<string, string> = {};
 beforeAll(async () => {
-  if (!existsSync(root)) mkdirSync(root);
-  context = openDatabase(path.join(mkdtempSync(path.join(root, "search-")), "blog.sqlite")); applyMigrations(context);
+  context = openDatabase(path.join(scratch("search"), "blog.sqlite")); applyMigrations(context);
   owner = await initializeAdmin(context, { email: `owner-${randomBytes(6).toString("hex")}@example.test`, password: randomBytes(24).toString("base64url") });
   const articles = articleService(context);
   const write = (title: string, slug: string, markdown: string) => {

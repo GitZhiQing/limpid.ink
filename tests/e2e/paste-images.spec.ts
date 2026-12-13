@@ -1,20 +1,9 @@
 import { expect, test, type BrowserContext, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import sharp from "sharp";
-import { openDatabase } from "../../src/server/db";
-import { createAuthentication } from "../../src/server/auth";
-import { readConfig } from "../../src/server/config";
+import { origin, session } from "./support";
+import { artifact } from "../support/scratch";
 
-const origin = "http://127.0.0.1:3100";
-async function session(context: BrowserContext) {
-  const database = openDatabase(process.env.E2E_DATABASE_PATH!);
-  try {
-    const config = readConfig({ APP_URL: origin, DATABASE_PATH: process.env.E2E_DATABASE_PATH, AUTH_SECRET: process.env.E2E_AUTH_SECRET });
-    const response = await createAuthentication(database, config).handler(new Request(`${origin}/api/auth/sign-in/email`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD }) }));
-    for (const cookie of response.headers.getSetCookie()) { const first = cookie.split(";")[0], equal = first.indexOf("="); await context.addCookies([{ name: first.slice(0, equal), value: first.slice(equal + 1), url: origin, httpOnly: true, sameSite: "Lax" }]); }
-  } finally { database.sqlite.close(); }
-}
 type Payload = { name: string; type: string; bytes: number[] };
 const payload = async (name: string, type: string, bytes: Buffer): Promise<Payload> => ({ name, type, bytes: [...bytes] });
 
@@ -96,7 +85,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   const converted = (await (await context.request.get(`/api/admin/media?q=${encodeURIComponent(`远山-${suffix}`)}`)).json()).items[0];
   expect(converted.originalName).toBe(`远山-${suffix}.webp`);
   expect(converted.mime).toBe("image/webp");
-  await page.screenshot({ path: path.resolve(".test-data", "paste-images-editor.png") });
+  await page.screenshot({ path: artifact("paste-images-editor.png") });
 
   // 4. A failed upload says why and offers retry; cancelling removes it without touching the text.
   const before = (await draft(context, created.id)).markdown;
@@ -104,7 +93,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   await paste(editor, [second]);
   await expect(card).toContainText("上传失败");
   await expect(card.getByRole("button", { name: "重试" })).toBeVisible();
-  await page.screenshot({ path: path.resolve(".test-data", "paste-images-failed.png") });
+  await page.screenshot({ path: artifact("paste-images-failed.png") });
   await page.unroute("**/api/admin/media");
   await card.getByRole("button", { name: "移除" }).click();
   await expect(card).toHaveCount(0);
@@ -135,7 +124,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { text: string }) => item.text === `粘贴图片的小记 ${suffix}`);
   expect(moment.images).toHaveLength(2);
   expect(moment.images[1].alt).toBe("拖进来的照片");
-  await page.screenshot({ path: path.resolve(".test-data", "paste-images-moment.png") });
+  await page.screenshot({ path: artifact("paste-images-moment.png") });
 
   // 6. Media library: drop onto the page to upload; a file dropped outside any drop zone never navigates away.
   await page.goto("/admin/media");
@@ -160,5 +149,4 @@ test("一次粘贴超过 9 张时，小记只收前 9 张并说明原因", async
   await expect(page.locator(".moment-image-notice")).toContainText("已忽略多出的 1 张");
   await expect(page.locator(".drawer-footer [role=status]")).toContainText("有图片上传失败", { timeout: 20000 });
 });
-
 

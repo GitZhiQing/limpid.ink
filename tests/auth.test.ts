@@ -1,8 +1,9 @@
 /// <reference types="vitest/globals" />
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { scratch } from "./support/scratch";
 import { createAuthentication, requireAdmin, type Authentication } from "../src/server/auth";
 import { initializeAdmin, resetAdminPassword, ensureDevelopmentAdmin } from "../src/server/admin-account";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
@@ -12,7 +13,6 @@ import { checkWriteOrigin, readJson } from "../src/server/http";
 
 const password = randomBytes(24).toString("base64url");
 const email = `owner-${randomBytes(6).toString("hex")}@example.test`;
-const testRoot = path.resolve(".test-data");
 let context: DatabaseContext;
 let auth: Authentication;
 let filename: string;
@@ -24,8 +24,7 @@ function request(action: string, body: unknown) {
 }
 
 beforeAll(async () => {
-  if (!existsSync(testRoot)) mkdirSync(testRoot);
-  filename = path.join(mkdtempSync(path.join(testRoot, "auth-")), "blog.sqlite");
+  filename = path.join(scratch("auth"), "blog.sqlite");
   context = openDatabase(filename);
   applyMigrations(context);
   auth = createAuthentication(context, config);
@@ -103,10 +102,14 @@ describe("固定开发账号的真实认证与环境隔离", () => {
   let localCookie: string;
   const localEmail = `developer-${randomBytes(5).toString("hex")}@example.test`;
   const localPassword = randomBytes(4).toString("hex");
+  // Development accounts may only live under data/development/ (readConfig enforces it), so this one
+  // database cannot go to the scratch directory; it is removed again when the tests finish.
+  let localDirectory: string;
   beforeAll(async () => {
     const directory = path.resolve("data/development");
     if (!existsSync(directory)) mkdirSync(directory, { recursive: true });
-    const localFilename = path.join(mkdtempSync(path.join(directory, "auth-check-")), "blog.sqlite");
+    localDirectory = mkdtempSync(path.join(directory, "auth-check-"));
+    const localFilename = path.join(localDirectory, "blog.sqlite");
     localConfig = readConfig({
       APP_URL: "http://127.0.0.1:3000", DATABASE_PATH: localFilename,
       AUTH_SECRET: randomBytes(48).toString("base64url"), LIMPID_LOCAL_DEVELOPMENT: "1", NODE_ENV: "production"
@@ -115,7 +118,7 @@ describe("固定开发账号的真实认证与环境隔离", () => {
     await ensureDevelopmentAdmin(development, localConfig, { email: localEmail, password: localPassword });
     developmentAuth = createAuthentication(development, localConfig);
   });
-  afterAll(() => development.sqlite.close());
+  afterAll(() => { development.sqlite.close(); rmSync(localDirectory, { recursive: true, force: true }); });
 
   function signIn(passwordValue = localPassword) {
     return developmentAuth.handler(new Request(`${localConfig.origin}/api/auth/sign-in/email`, {

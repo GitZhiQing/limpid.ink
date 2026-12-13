@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
+import { origin, owner } from "./support";
+import { artifact } from "../support/scratch";
 
-const origin = "http://127.0.0.1:3100";
 test("真实内容管理：设置、分类标签、小记与归档历史恢复", async ({ page, context, browser }) => {
   const faults: string[] = [];
   page.on("pageerror", error => faults.push(error.message));
-  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } })).status()).toBe(200);
+  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } })).status()).toBe(200);
   const suffix = randomUUID().slice(0, 8);
   const anonymous = await browser.newContext();
   try {
@@ -229,7 +229,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     expect((await context.request.put("/api/admin/settings", { headers: { Origin: origin }, data: { expectedVersion: updatedSettings.version, values: originalSettings.values } })).status()).toBe(200);
 
     // Account page: changes need the current password; every change is reverted for later specs.
-    const ownerEmail = process.env.E2E_ADMIN_EMAIL!, ownerPassword = process.env.E2E_ADMIN_PASSWORD!;
+    const ownerEmail = owner.email, ownerPassword = owner.password;
     expect((await anonymous.request.get(`${origin}/api/admin/account`)).status()).toBe(401);
     await page.goto("/admin/account");
     await expect(page.locator(".account-current")).toContainText(ownerEmail);
@@ -269,7 +269,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
       await reader.goto(filtered);
       await expect(reader.locator(".archive-summary")).toContainText("1 /");
       expect(await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-      await reader.screenshot({ path: path.resolve(".test-data", `archive-interactive-${width}.png`), fullPage: true });
+      await reader.screenshot({ path: artifact(`archive-interactive-${width}.png`), fullPage: true });
     }
     expect(faults).toEqual([]);
   } finally { await anonymous.close(); }

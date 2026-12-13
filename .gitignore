@@ -1,7 +1,8 @@
 # Dependencies
 node_modules/
 
-# Next.js builds (development, e2e and local-preview builds use separate folders)
+# Next.js builds. Test and local-preview builds live in node_modules/.cache (scripts/build-cache.ts);
+# .next-e2e/ and .next-local/ are where they used to be.
 .next/
 .next-e2e/
 .next-local/
@@ -24,7 +25,7 @@ deploy/tls/
 # Data: SQLite databases, uploaded media, backups and restore copies
 data/
 
-# Tests
+# Tests write to the system temp folder (tests/support/scratch.ts); .test-data/ is where they used to.
 .test-data/
 test-results/
 playwright-report/

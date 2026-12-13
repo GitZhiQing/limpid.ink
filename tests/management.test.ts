@@ -1,9 +1,10 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { eq } from "drizzle-orm";
+import { scratch } from "./support/scratch";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { initializeAdmin } from "../src/server/admin-account";
 import { momentService, parseMomentCursor } from "../src/server/moments";
@@ -14,20 +15,18 @@ import { draftValues } from "../src/lib/content";
 import { parseArchive, archiveHref } from "../src/lib/archive";
 import { moments } from "../src/server/db/schema";
 
-const root = path.resolve(".test-data");
 let context: DatabaseContext;
 let actor: string;
 let filename: string;
 beforeAll(async () => {
-  if (!existsSync(root)) mkdirSync(root);
-  filename = path.join(mkdtempSync(path.join(root, "management-")), "blog.sqlite");
+  filename = path.join(scratch("management"), "blog.sqlite");
   context = openDatabase(filename); applyMigrations(context);
   actor = await initializeAdmin(context, { email: `owner-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url") });
 });
 afterAll(() => context.sqlite.close());
 
 it("旧小记升级完整保留正文、时间、版本并隔离私人文字", () => {
-  const old = openDatabase(path.join(mkdtempSync(path.join(root, "upgrade-")), "blog.sqlite"));
+  const old = openDatabase(path.join(scratch("upgrade"), "blog.sqlite"));
   try {
     old.sqlite.exec("CREATE TABLE categories(id TEXT PRIMARY KEY, slug TEXT UNIQUE, name TEXT NOT NULL); CREATE TABLE tags(id TEXT PRIMARY KEY, slug TEXT UNIQUE, name TEXT NOT NULL); CREATE TABLE moments(id TEXT PRIMARY KEY, text TEXT NOT NULL, published_at INTEGER, version INTEGER NOT NULL DEFAULT 1); CREATE INDEX moments_cursor_idx ON moments(published_at,id);");
     const publicId = randomUUID(), privateId = randomUUID(), at = Date.now();

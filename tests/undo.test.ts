@@ -1,8 +1,8 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
+import { scratch } from "./support/scratch";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { initializeAdmin } from "../src/server/admin-account";
 import { articleService } from "../src/server/articles";
@@ -14,10 +14,8 @@ import { articles, auditLog, redirects, undoActions } from "../src/server/db/sch
 let context: DatabaseContext;
 let owner: string;
 let service: ReturnType<typeof articleService>;
-const root = path.resolve(".test-data");
 beforeAll(async () => {
-  if (!existsSync(root)) mkdirSync(root);
-  context = openDatabase(path.join(mkdtempSync(path.join(root, "undo-")), "blog.sqlite")); applyMigrations(context);
+  context = openDatabase(path.join(scratch("undo"), "blog.sqlite")); applyMigrations(context);
   owner = await initializeAdmin(context, { email: `owner-${randomBytes(6).toString("hex")}@example.test`, password: randomBytes(24).toString("base64url") });
   service = articleService(context);
 });

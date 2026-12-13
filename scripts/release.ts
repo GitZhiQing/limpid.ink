@@ -65,7 +65,7 @@ const run = (script: string) => {
   console.log(`\n→ npm run ${script}`);
   if (spawnSync("npm", ["run", script], { stdio: "inherit", shell: process.platform === "win32" }).status !== 0) fail(`npm run ${script} 未通过，已停止，没有做任何改动。`);
 };
-run("typecheck"); run("test"); if (!values["skip-e2e"]) run("test:e2e");
+run("check"); if (!values["skip-e2e"]) run("test:e2e");
 
 // 4. Bump, commit, tag, push. The tag push triggers the release workflow.
 for (const file of ["package.json", "package-lock.json"]) {

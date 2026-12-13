@@ -1,8 +1,9 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { scratch } from "./support/scratch";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { initializeAdmin } from "../src/server/admin-account";
 import { mediaService, isMediaPublic, assertMediaReady, uploadsRoot, safeMediaPath } from "../src/server/media";
@@ -15,11 +16,9 @@ import { imagesMarkdown, imageDirective, MAX_UPLOAD_BYTES, type MediaUse, type M
 
 let context: DatabaseContext, actor: string, original: Buffer, portrait: Buffer;
 let first: MediaInfo, second: MediaInfo;
-const root = path.resolve(".test-data");
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 beforeAll(async () => {
-  if (!existsSync(root)) mkdirSync(root);
-  context = openDatabase(path.join(mkdtempSync(path.join(root, "media-")), "blog.sqlite")); applyMigrations(context);
+  context = openDatabase(path.join(scratch("media"), "blog.sqlite")); applyMigrations(context);
   actor = await initializeAdmin(context, { email: `owner-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url") });
   original = await sharp({ create: { width: 1200, height: 800, channels: 3, background: { r: 92, g: 132, b: 98 } } }).png().toBuffer();
   portrait = await sharp({ create: { width: 600, height: 1000, channels: 3, background: { r: 142, g: 92, b: 81 } } }).jpeg().toBuffer();
@@ -73,7 +72,7 @@ describe("真实图片上传与文件保存", () => {
     expect(mediaService(context).list().total).toBe(count);
   });
   it("真实磁盘故障记为失败，不把未完成上传标为ready", async () => {
-    const disk = openDatabase(path.join(mkdtempSync(path.join(root, "broken-storage-")), "blog.sqlite"));
+    const disk = openDatabase(path.join(scratch("broken-storage"), "blog.sqlite"));
     try {
       applyMigrations(disk);
       const owner = await initializeAdmin(disk, { email: `owner-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url") });

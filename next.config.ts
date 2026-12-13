@@ -8,8 +8,12 @@ const fontsVersion = createHash("sha256").update(readFileSync(path.resolve("publ
 const forever = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
 
 const nextConfig: NextConfig = {
-  // End-to-end builds must not rename or rewrite a running development server's cache.
-  distDir: process.env.LIMPID_E2E === "1" ? ".next-e2e" : process.env.LIMPID_LOCAL_DEVELOPMENT === "1" ? ".next-local" : ".next",
+  // Test and local-preview builds each live in their own directory under node_modules/.cache
+  // (scripts/build-cache.ts chooses it through LIMPID_DIST_DIR), so they never rewrite a running
+  // development server's cache or each other.
+  distDir: process.env.LIMPID_DIST_DIR ?? (process.env.LIMPID_LOCAL_DEVELOPMENT === "1" ? ".next-local" : ".next"),
+  // Those builds add their own type paths to a tsconfig next to them instead of the project's.
+  typescript: process.env.LIMPID_TSCONFIG ? { tsconfigPath: process.env.LIMPID_TSCONFIG } : undefined,
   serverExternalPackages: ["better-sqlite3", "drizzle-orm", "sharp"],
   output: process.env.LIMPID_DOCKER === "1" ? "standalone" : undefined,
   poweredByHeader: false,

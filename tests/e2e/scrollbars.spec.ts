@@ -1,21 +1,9 @@
-import { expect, test, chromium, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, chromium, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { openDatabase } from "../../src/server/db";
-import { createAuthentication } from "../../src/server/auth";
-import { readConfig } from "../../src/server/config";
+import { origin, session } from "./support";
 
 // Headless browsers hide scrollbars, which hides the very jump this guards against: launch one that
 // draws them, as a desktop browser does.
-const origin = "http://127.0.0.1:3100";
-async function session(context: BrowserContext) {
-  const database = openDatabase(process.env.E2E_DATABASE_PATH!);
-  try {
-    const config = readConfig({ APP_URL: origin, DATABASE_PATH: process.env.E2E_DATABASE_PATH, AUTH_SECRET: process.env.E2E_AUTH_SECRET });
-    const response = await createAuthentication(database, config).handler(new Request(`${origin}/api/auth/sign-in/email`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD }) }));
-    expect(response.status).toBe(200);
-    for (const cookie of response.headers.getSetCookie()) { const first = cookie.split(";")[0], equal = first.indexOf("="); await context.addCookies([{ name: first.slice(0, equal), value: first.slice(equal + 1), url: origin, httpOnly: true, sameSite: "Lax" }]); }
-  } finally { database.sqlite.close(); }
-}
 const edges = (page: Page, selectors: string[]) => page.evaluate(list => ({
   boxes: list.map(selector => { const box = document.querySelector(selector)!.getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)]; }),
   scrolls: document.documentElement.scrollHeight > innerHeight

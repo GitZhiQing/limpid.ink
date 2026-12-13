@@ -1,43 +1,30 @@
 import { defineConfig } from "@playwright/test";
-import { randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
+import { quietOutput } from "./tests/support/agent";
+import { TEST_ROOT } from "./tests/support/scratch";
 
-process.env.E2E_ADMIN_EMAIL ??= `owner-${randomUUID()}@example.test`;
-process.env.E2E_ADMIN_PASSWORD ??= randomBytes(24).toString("base64url");
-process.env.E2E_AUTH_SECRET ??= randomBytes(48).toString("base64url");
-process.env.E2E_DATABASE_PATH ??= path.resolve(".test-data", `e2e-${randomUUID()}`, "blog.sqlite");
+/* Browser tests run against a production build of the current sources, served on a free port from a
+   fresh database in the system temp folder (tests/e2e/global-setup.ts). The build is reused while the
+   sources are unchanged, so a run after editing only tests starts in seconds.
 
+   One worker: the tests share one server and one owner account, and several of them measure layout.
+   The global setup exports the server's address (PLAYWRIGHT_TEST_BASE_URL, which `baseURL` reads) and
+   the owner's credentials; tests get them through ./tests/e2e/support.ts. */
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   workers: 1,
   fullyParallel: false,
   timeout: 60000,
   expect: { timeout: 10000 },
-  reporter: "list",
+  // Failure screenshots and traces stay out of the project, next to the other test files.
+  outputDir: path.join(TEST_ROOT, "playwright-results"),
+  // A coding agent reads the output in full: print only failures and the summary there.
+  reporter: process.env.CI ? [["list"], ["github"]] : [[quietOutput() ? "failures" : "list"]],
   use: {
-    baseURL: "http://127.0.0.1:3100",
     headless: true,
     channel: process.platform === "win32" ? "msedge" : undefined,
-    trace: "off",
+    trace: "retain-on-failure",
     screenshot: "only-on-failure"
-  },
-  webServer: {
-    // Run against the production build: it is the deployed shape and it does not rewrite the
-    // dev cache on every request. The build and cache are isolated in .next-e2e.
-    command: "node --import tsx tests/e2e/prepare.ts && node node_modules/next/dist/bin/next build --webpack && node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100",
-    url: "http://127.0.0.1:3100/api/auth/get-session",
-    reuseExistingServer: false,
-    timeout: 600000,
-    env: {
-      LIMPID_E2E: "1",
-      APP_URL: "http://127.0.0.1:3100",
-      DATABASE_PATH: process.env.E2E_DATABASE_PATH,
-      AUTH_SECRET: process.env.E2E_AUTH_SECRET,
-      ADMIN_EMAIL: process.env.E2E_ADMIN_EMAIL,
-      ADMIN_PASSWORD: process.env.E2E_ADMIN_PASSWORD,
-      BACKUP_ROOT: path.join(path.dirname(process.env.E2E_DATABASE_PATH), "backups"),
-      RESTORE_ROOT: path.join(path.dirname(process.env.E2E_DATABASE_PATH), "restore-checks"),
-      NEXT_TELEMETRY_DISABLED: "1"
-    }
   }
 });

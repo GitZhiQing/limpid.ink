@@ -1,20 +1,7 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
-import { openDatabase } from "../../src/server/db";
-import { createAuthentication } from "../../src/server/auth";
-import { readConfig } from "../../src/server/config";
-
-const origin = "http://127.0.0.1:3100";
-async function session(context: BrowserContext) {
-  const database = openDatabase(process.env.E2E_DATABASE_PATH!);
-  try {
-    const config = readConfig({ APP_URL: origin, DATABASE_PATH: process.env.E2E_DATABASE_PATH, AUTH_SECRET: process.env.E2E_AUTH_SECRET });
-    const response = await createAuthentication(database, config).handler(new Request(`${origin}/api/auth/sign-in/email`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD }) }));
-    expect(response.status).toBe(200);
-    for (const cookie of response.headers.getSetCookie()) { const first = cookie.split(";")[0], equal = first.indexOf("="); await context.addCookies([{ name: first.slice(0, equal), value: first.slice(equal + 1), url: origin, httpOnly: true, sameSite: "Lax" }]); }
-  } finally { database.sqlite.close(); }
-}
+import { origin, session } from "./support";
+import { artifact } from "../support/scratch";
 
 // The page frame and the drawer (docs/technical-and-admin.md, "页面骨架" and "抽屉").
 test("文章列表：抽屉打开、切换、地址、键盘，回收站与恢复", async ({ page, context }) => {
@@ -97,7 +84,7 @@ test("文章列表：抽屉打开、切换、地址、键盘，回收站与恢�
   expect(Math.round((await page.locator(".admin-drawer-panel").boundingBox())!.width)).toBe(Math.round(room));
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(255, 255, 255)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: path.resolve(".test-data", "admin-drawer-390.png") });
+  await page.screenshot({ path: artifact("admin-drawer-390.png") });
   await page.getByRole("button", { name: "关闭", exact: true }).click();
   await expect(page.locator(".admin-drawer-panel")).toHaveCount(0);
   expect(faults).toEqual([]);

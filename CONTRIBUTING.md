@@ -15,12 +15,11 @@ npm run build:local && npm run preview:local    # 在 127.0.0.1:3000 用隔离�
 ## 提交前请确认
 
 ```bash
-npm run typecheck     # 类型检查（含未使用变量检查）
-npm test              # Vitest 单元与集成测试
+npm run check         # 类型检查和 Vitest 单元测试，同时跑，约 40 秒
 npm run test:e2e      # Playwright 浏览器测试，针对独立的生产构建
 ```
 
-Pull Request 会自动跑类型检查和单元测试；浏览器测试比较慢，请在本地运行。
+Pull Request 会自动跑类型检查和单元测试；浏览器测试比较慢，请在本地运行。浏览器测试的生产构建按源文件内容缓存，只改测试时不会重新构建。测试产生的数据库、图片、截图都在系统临时目录的 `limpid-ink-tests/` 下，不会留在项目里。更多细节见 [AGENTS.md](AGENTS.md) 的“测试”一节。
 
 - 涉及界面的改动，请对照 [产品与视觉规格](docs/product-and-visual.md)，并在桌面、390px、320px 三种宽度下检查。
 - 涉及数据结构的改动，用 `npm run db:generate` 生成迁移，迁移和依赖它的代码放在同一个提交里。

@@ -1,8 +1,8 @@
 /// <reference types="vitest/globals" />
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { scratch } from "./support/scratch";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { initializeAdmin } from "../src/server/admin-account";
 import { articleService } from "../src/server/articles";
@@ -14,10 +14,8 @@ let context: DatabaseContext;
 let owner: string;
 let service: ReturnType<typeof articleService>;
 let filename: string;
-const root = path.resolve(".test-data");
 beforeAll(async () => {
-  if (!existsSync(root)) mkdirSync(root);
-  filename = path.join(mkdtempSync(path.join(root, "articles-")), "blog.sqlite");
+  filename = path.join(scratch("articles"), "blog.sqlite");
   context = openDatabase(filename); applyMigrations(context);
   owner = await initializeAdmin(context, { email: `owner-${randomBytes(6).toString("hex")}@example.test`, password: randomBytes(24).toString("base64url") });
   service = articleService(context);

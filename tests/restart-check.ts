@@ -6,13 +6,19 @@ import path from "node:path";
 import { initializeAdmin, ensureDevelopmentAdmin } from "../src/server/admin-account";
 import { applyMigrations, openDatabase } from "../src/server/db";
 import { readConfig } from "../src/server/config";
+import { latestBuild } from "../scripts/build-cache";
+import { scratch } from "./support/scratch";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
 
 const development = process.argv.includes("--local");
-const root = path.resolve(development ? "data/development" : ".test-data");
+// Development-mode data must sit under data/development/ (readConfig enforces it).
+const root = development ? path.resolve("data/development") : scratch("restart");
 if (!existsSync(root)) mkdirSync(root, { recursive: true });
 const filename = path.join(root, `restart-${randomUUID()}`, "blog.sqlite");
+const found = latestBuild(development ? "local" : "e2e");
+if (!found) throw new Error(development ? "请先运行 npm run build:local。" : "请先运行一次 npm run test:e2e 生成测试构建。");
+const build: string = found;
 const email = `owner-${randomUUID()}@example.test`;
 const password = development ? randomBytes(4).toString("hex") : randomBytes(24).toString("base64url");
 const secret = randomBytes(48).toString("base64url");
@@ -31,7 +37,7 @@ let cookie = "";
 async function boot() {
   child = spawn(process.execPath, [path.resolve("node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", "3200"], {
     cwd: process.cwd(),
-    env: { ...process.env, APP_URL: origin, DATABASE_PATH: filename, AUTH_SECRET: secret, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", LIMPID_LOCAL_DEVELOPMENT: development ? "1" : "0", LIMPID_E2E: development ? "0" : "1" },
+    env: { ...process.env, APP_URL: origin, DATABASE_PATH: filename, AUTH_SECRET: secret, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", LIMPID_LOCAL_DEVELOPMENT: development ? "1" : "0", LIMPID_DIST_DIR: build },
     stdio: ["ignore", "pipe", "pipe"]
   });
   const server = child;

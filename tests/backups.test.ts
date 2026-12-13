@@ -1,9 +1,10 @@
 /// <reference types="vitest/globals" />
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { parse as parseEnvironment } from "dotenv";
+import { scratch } from "./support/scratch";
 import { backupService, databaseInventory, readBackupConfiguration } from "../src/server/backups";
 import { openDatabase, openReadonlyDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { readConfig, type AppConfig } from "../src/server/config";
@@ -18,15 +19,13 @@ import { type MediaInfo } from "../src/lib/media";
 
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const password = randomBytes(24).toString("base64url"), email = `owner-${randomUUID()}@example.test`;
-const testRoot = path.resolve(".test-data");
 let root: string, context: DatabaseContext, config: AppConfig, actor: string, cookie: string;
 let service: ReturnType<typeof backupService>, backup: Awaited<ReturnType<ReturnType<typeof backupService>["create"]>>;
 let first: MediaInfo, second: MediaInfo, recycled: MediaInfo, failedId: string, publicId: string, publicRevision: string, withdrawnId: string;
 let original: Buffer, portrait: Buffer;
 
 beforeAll(async () => {
-  if (!existsSync(testRoot)) mkdirSync(testRoot);
-  root = mkdtempSync(path.join(testRoot, "backup-tests-"));
+  root = scratch("backup-tests");
   context = openDatabase(path.join(root, "source", "blog.sqlite")); applyMigrations(context);
   config = readConfig({ APP_URL: "http://127.0.0.1:3000", DATABASE_PATH: context.filename, AUTH_SECRET: randomBytes(48).toString("base64url"), BACKUP_ROOT: path.join(root, "backups"), RESTORE_ROOT: path.join(root, "restores") });
   actor = await initializeAdmin(context, { email, password });

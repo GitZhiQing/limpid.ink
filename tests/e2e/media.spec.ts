@@ -1,27 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID, createHash } from "node:crypto";
-import path from "node:path";
 import sharp from "sharp";
-import { openDatabase } from "../../src/server/db";
-import { createAuthentication } from "../../src/server/auth";
-import { readConfig } from "../../src/server/config";
+import { origin, session } from "./support";
+import { artifact } from "../support/scratch";
 
-const origin = "http://127.0.0.1:3100";
 test("真实媒体上传、文章图组、小记排序、公开权限与安全回收", async ({ page, context, browser }) => {
   test.setTimeout(120000);
   const faults: string[] = []; page.on("pageerror", error => faults.push(error.message));
-  // Use the same real auth library and SQLite account. Other tests exercise the HTTP sign-in
-  // limiter; seeding this session through the server API avoids exhausting the shared login bucket.
-  const database = openDatabase(process.env.E2E_DATABASE_PATH!);
-  try {
-    const config = readConfig({ APP_URL: origin, DATABASE_PATH: process.env.E2E_DATABASE_PATH, AUTH_SECRET: process.env.E2E_AUTH_SECRET });
-    const response = await createAuthentication(database, config).handler(new Request(`${origin}/api/auth/sign-in/email`, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD }) }));
-    expect(response.status).toBe(200);
-    for (const value of response.headers.getSetCookie()) {
-      const first = value.split(";")[0], equals = first.indexOf("=");
-      await context.addCookies([{ name: first.slice(0, equals), value: first.slice(equals + 1), url: origin, httpOnly: true, sameSite: "Lax" }]);
-    }
-  } finally { database.sqlite.close(); }
+  await session(context);
   const suffix = randomUUID().slice(0, 8);
   const horizontal = await sharp({ create: { width: 1200, height: 800, channels: 3, background: { r: 92, g: 132, b: 98 } } }).png().toBuffer();
   const portrait = await sharp({ create: { width: 600, height: 1000, channels: 3, background: { r: 142, g: 92, b: 81 } } }).jpeg().toBuffer();
@@ -88,7 +74,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
       await expect.poll(() => reader.locator(".figure.portrait img").evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
       expect(await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       expect((await reader.locator(".figure.portrait").boundingBox())!.width).toBeLessThanOrEqual(420);
-      await reader.screenshot({ path: path.resolve(".test-data", `media-reading-${width}.png`), fullPage: true });
+      await reader.screenshot({ path: artifact(`media-reading-${width}.png`), fullPage: true });
     }
     // The viewer fills the window and centres the original image, at desktop and phone widths.
     const view = reader.locator(".figure.portrait .image-trigger");
@@ -109,7 +95,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
       expect(Math.abs(imageBox.x + imageBox.width / 2 - width / 2)).toBeLessThanOrEqual(2);
       expect(imageBox.x).toBeGreaterThanOrEqual(0); expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(width);
       await expect.poll(() => viewerImage.evaluate(element => getComputedStyle(element).opacity)).toBe("1");
-      await reader.screenshot({ path: path.resolve(".test-data", `image-viewer-${width}.png`) });
+      await reader.screenshot({ path: artifact(`image-viewer-${width}.png`) });
       await reader.keyboard.press("Escape"); await expect(view).toBeFocused();
     }
     await reader.setViewportSize({ width: 1280, height: 900 });
@@ -196,7 +182,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     } finally { await noJS.close(); }
     await page.setViewportSize({ width: 320, height: 800 }); await page.goto("/admin/media");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: path.resolve(".test-data", "media-library-320.png"), fullPage: true });
+    await page.screenshot({ path: artifact("media-library-320.png"), fullPage: true });
     expect(faults).toEqual([]);
   } finally { await anonymous.close(); }
 });

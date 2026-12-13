@@ -11,7 +11,7 @@ import { existsSync, lstatSync, readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { AppError } from "../src/server/errors";
 import { backupService } from "../src/server/backups";
-import { parkBuild } from "./build-cache";
+import { ensureBuild, latestBuild } from "./build-cache";
 
 async function prompt(question: string) {
   if (!stdin.isTTY) throw new AppError(400, "INPUT_REQUIRED", "非交互环境需要通过 ADMIN_EMAIL、ADMIN_PASSWORD_FILE（或 ADMIN_PASSWORD）和 ADMIN_RESET_CONFIRM=reset 提供输入；不要把密码写入项目文件。");
@@ -47,11 +47,11 @@ async function hiddenPassword() {
   });
 }
 
-async function runNext(arguments_: string[]) {
+async function runNext(arguments_: string[], distDir: string) {
   await new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [path.resolve("node_modules/next/dist/bin/next"), ...arguments_], {
       cwd: process.cwd(),
-      env: { ...process.env, NODE_ENV: "production", LIMPID_E2E: "0", NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED ?? "1" },
+      env: { ...process.env, NODE_ENV: "production", LIMPID_DIST_DIR: distDir, NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED ?? "1" },
       stdio: "inherit"
     });
     const interrupt = () => child.kill("SIGINT");
@@ -98,14 +98,15 @@ async function runLocalDevelopment() {
   const serve = process.argv.includes("--serve");
   if (build && serve) throw new AppError(400, "INVALID_COMMAND", "请分别运行本地构建与本地预览命令。");
   if (build) {
-    // Keep the previous build as a single fallback copy; stop the preview first if the rename fails.
-    parkBuild(".next-local", "local-build");
-    await runNext(["build", "--webpack"]);
+    // Builds are kept by source fingerprint: unchanged sources reuse the last build, and a new build
+    // goes to its own directory, so a preview still serving the old one is never in the way.
+    await ensureBuild("local", { LIMPID_LOCAL_DEVELOPMENT: "1" });
   }
   if (serve) {
-    if (!existsSync(path.resolve(".next-local/BUILD_ID"))) throw new AppError(400, "LOCAL_BUILD_REQUIRED", "请先运行 npm run build:local。");
+    const directory = latestBuild("local");
+    if (!directory) throw new AppError(400, "LOCAL_BUILD_REQUIRED", "请先运行 npm run build:local。");
     const port = new URL(config.origin).port || "3000";
-    await runNext(["start", "--hostname", "127.0.0.1", "--port", port]);
+    await runNext(["start", "--hostname", "127.0.0.1", "--port", port], directory);
   }
 }
 

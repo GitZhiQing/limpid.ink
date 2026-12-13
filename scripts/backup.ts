@@ -9,6 +9,7 @@ import { backupService, readBackupConfiguration } from "../src/server/backups";
 import { readConfig } from "../src/server/config";
 import { openReadonlyDatabase } from "../src/server/db";
 import { AppError } from "../src/server/errors";
+import { latestBuild } from "./build-cache";
 
 const help = `完整备份与隔离恢复（不会覆盖现有数据或自动清理）
 
@@ -31,12 +32,12 @@ npm run restore:preview -- --local --id 恢复ID --port 3300
 async function preview(env: Record<string, string>, port: number) {
   env.APP_URL = `http://127.0.0.1:${port}`;
   const local = env.LIMPID_LOCAL_DEVELOPMENT === "1";
-  const cache = local ? ".next-local" : ".next";
-  if (!existsSync(path.resolve(cache, "BUILD_ID"))) throw new AppError(400, "BUILD_REQUIRED", `缺少配套构建 ${cache}，请先构建当前环境。`);
+  const cache = local ? latestBuild("local") : ".next";
+  if (!cache || !existsSync(path.resolve(cache, "BUILD_ID"))) throw new AppError(400, "BUILD_REQUIRED", local ? "缺少本机构建，请先运行 npm run build:local。" : "缺少配套构建 .next，请先运行 npm run build。");
   readConfig({ ...env, NODE_ENV: "production" });
   console.log(`隔离恢复预览：http://127.0.0.1:${port}。原运行配置与数据不变；请使用原管理员密码重新登录。`);
   await new Promise<void>((resolve, reject) => {
-    const childEnvironment: NodeJS.ProcessEnv = { ...process.env, ...env, LIMPID_E2E: "0", NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" };
+    const childEnvironment: NodeJS.ProcessEnv = { ...process.env, ...env, LIMPID_DIST_DIR: cache, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" };
     for (const key of ["AUTH_SECRET_FILE", "PROXY_SECRET_FILE", "ADMIN_PASSWORD", "ADMIN_PASSWORD_FILE"]) delete (childEnvironment as Record<string, string | undefined>)[key];
     const child = spawn(process.execPath, [path.resolve("node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", String(port)], { cwd: process.cwd(), env: childEnvironment, stdio: "inherit" });
     const stop = () => child.kill("SIGTERM");

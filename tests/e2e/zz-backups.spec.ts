@@ -3,12 +3,11 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { createAuthentication } from "../../src/server/auth";
-import { openDatabase, openReadonlyDatabase } from "../../src/server/db";
-import { readConfig } from "../../src/server/config";
+import { openReadonlyDatabase } from "../../src/server/db";
 import { articleService } from "../../src/server/articles";
+import { authSecret, databasePath, origin, owner, session } from "./support";
+import { artifact } from "../support/scratch";
 
-const origin = "http://127.0.0.1:3100";
 test("维护与备份接口拒绝匿名、异源及覆盖恢复输入", async ({ request }) => {
   const read = await request.get("/api/admin/backups");
   expect(read.status()).toBe(401); expect(read.headers()["cache-control"]).toContain("no-store");
@@ -22,13 +21,7 @@ test("维护与备份接口拒绝匿名、异源及覆盖恢复输入", async ({
 test("生产构建维护页：完整备份、失败路径、隔离恢复及窄屏键盘", async ({ page, context }) => {
   test.setTimeout(180000);
   const faults: string[] = []; page.on("pageerror", error => faults.push(error.message));
-  const database = openDatabase(process.env.E2E_DATABASE_PATH!);
-  try {
-    const config = readConfig({ APP_URL: origin, DATABASE_PATH: process.env.E2E_DATABASE_PATH, AUTH_SECRET: process.env.E2E_AUTH_SECRET });
-    const response = await createAuthentication(database, config).handler(new Request(`${origin}/api/auth/sign-in/email`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD }) }));
-    expect(response.status).toBe(200);
-    for (const value of response.headers.getSetCookie()) { const first = value.split(";")[0], equals = first.indexOf("="); await context.addCookies([{ name: first.slice(0, equals), value: first.slice(equals + 1), url: origin, httpOnly: true, sameSite: "Lax" }]); }
-  } finally { database.sqlite.close(); }
+  await session(context);
   expect((await context.request.post("/api/admin/backups", { headers: { Origin: origin }, data: { action: "restore", id: "../../data/blog.sqlite", confirmIsolation: true, overwrite: true } })).status()).toBe(400);
   expect((await context.request.post("/api/admin/backups", { headers: { Origin: origin }, data: { action: "delete" } })).status()).toBe(400);
   const image = await sharp({ create: { width: 600, height: 400, channels: 3, background: "#8a9782" } }).png().toBuffer();
@@ -50,7 +43,7 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
       await expect(page.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-selected", "true");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px ${tab}`).toBeLessThanOrEqual(1);
     }
-    await page.screenshot({ path: path.resolve(".test-data", `maintenance-${width}.png`), fullPage: true });
+    await page.screenshot({ path: artifact(`maintenance-${width}.png`), fullPage: true });
   }
   // The tab lives in the address, so a reload or a shared link opens the same view.
   await page.getByRole("tab", { name: /^操作记录/ }).click(); await expect(page).toHaveURL(/\?tab=audit$/);
@@ -65,8 +58,8 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   const creating = page.waitForResponse(response => response.url().endsWith("/api/admin/backups") && response.request().method() === "POST");
   await page.getByRole("button", { name: "开始备份", exact: true }).click();
   const createdResponse = await creating; expect(createdResponse.status()).toBe(200); const created = await createdResponse.json();
-  expect(created.verified).toBe(true); expect(created.root.startsWith(path.dirname(process.env.E2E_DATABASE_PATH!))).toBe(true);
-  expect(JSON.stringify(created)).not.toContain(process.env.E2E_AUTH_SECRET!); expect(JSON.stringify(created)).not.toContain(process.env.E2E_ADMIN_PASSWORD!);
+  expect(created.verified).toBe(true); expect(created.root.startsWith(path.dirname(databasePath))).toBe(true);
+  expect(JSON.stringify(created)).not.toContain(authSecret); expect(JSON.stringify(created)).not.toContain(owner.password);
   await expect(page.getByRole("heading", { name: "备份完成，已核对文件完好", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const row = page.locator(`.backup-table tr[data-backup-id="${created.item.id}"]`);
@@ -87,7 +80,7 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   await step("核对是否完好");
   expect((await checking).status()).toBe(200); await expect(page.getByRole("heading", { name: "这份备份完好", exact: true })).toBeVisible();
   // Damage only this newly-created test backup, never the original media or development data.
-  const thumbnail = path.join(created.root, "data", "uploads", media.id, "thumb.webp"), parked = path.join(path.dirname(process.env.E2E_DATABASE_PATH!), `parked-backup-thumb-${randomUUID()}.webp`);
+  const thumbnail = path.join(created.root, "data", "uploads", media.id, "thumb.webp"), parked = path.join(path.dirname(databasePath), `parked-backup-thumb-${randomUUID()}.webp`);
   renameSync(thumbnail, parked);
   try {
     await step("核对是否完好");
@@ -106,7 +99,7 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   const restoredResponse = await restoring; expect(restoredResponse.status()).toBe(200); const restored = await restoredResponse.json();
   await expect(page.getByRole("heading", { name: "恢复副本已生成，现在的站点没有变化", exact: true })).toBeVisible();
   await expect(page.locator(".maintenance-next-steps")).toContainText(`restore:preview -- --id ${restored.id}`);
-  expect(restored.databasePath).not.toBe(process.env.E2E_DATABASE_PATH); expect(restored.isolated).toBe(true);
+  expect(restored.databasePath).not.toBe(databasePath); expect(restored.isolated).toBe(true);
   const copy = openReadonlyDatabase(restored.databasePath);
   try { expect(articleService(copy).getAdminArticle(post.id).draft.markdown).toBe("备份前的私人草稿"); expect(articleService(copy).getPublicPost(draft.slug).post?.markdown).toContain("公开快照"); expect((copy.sqlite.prepare("SELECT count(*) AS n FROM sessions").get() as { n: number }).n).toBe(0); }
   finally { copy.sqlite.close(); }

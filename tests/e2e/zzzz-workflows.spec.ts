@@ -1,21 +1,10 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { openDatabase } from "../../src/server/db";
-import { createAuthentication } from "../../src/server/auth";
-import { readConfig } from "../../src/server/config";
-
-const origin = "http://127.0.0.1:3100";
-async function session(context: BrowserContext) {
-  const database = openDatabase(process.env.E2E_DATABASE_PATH!);
-  try {
-    const config = readConfig({ APP_URL: origin, DATABASE_PATH: process.env.E2E_DATABASE_PATH, AUTH_SECRET: process.env.E2E_AUTH_SECRET });
-    const response = await createAuthentication(database, config).handler(new Request(`${origin}/api/auth/sign-in/email`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD }) })); expect(response.status).toBe(200);
-    for (const cookie of response.headers.getSetCookie()) { const first = cookie.split(";")[0], equal = first.indexOf("="); await context.addCookies([{ name: first.slice(0, equal), value: first.slice(equal + 1), url: origin, httpOnly: true, sameSite: "Lax" }]); }
-  } finally { database.sqlite.close(); }
-}
+import { databasePath, origin, session } from "./support";
+import { artifact } from "../support/scratch";
 
 test("浏览器版本比较与三方合并真实保存，公开快照保持不变", async ({ page, context }) => {
   await session(context); const faults: string[] = []; page.on("pageerror", error => faults.push(error.message));
@@ -46,7 +35,7 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
   test.setTimeout(180000); await session(context); page.on("dialog", dialog => dialog.accept());
   const suffix = randomUUID().slice(0, 8), image = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#869780" } }).png().toBuffer();
   const upload = await context.request.post("/api/admin/media", { headers: { Origin: origin, "Content-Type": "image/png", "X-Upload-ID": randomUUID(), "X-File-Name": `repair-${suffix}.png` }, data: image }); expect(upload.status()).toBe(201); const media = await upload.json();
-  const root = path.join(path.dirname(process.env.E2E_DATABASE_PATH!), "uploads", media.id), thumb = path.join(root, "thumb.webp"), parked = path.join(root, "thumb-before-repair.webp"); renameSync(thumb, parked);
+  const root = path.join(path.dirname(databasePath), "uploads", media.id), thumb = path.join(root, "thumb.webp"), parked = path.join(root, "thumb-before-repair.webp"); renameSync(thumb, parked);
   await page.goto("/admin/media"); await page.getByRole("button", { name: `查看 repair-${suffix}.png`, exact: true }).click(); await page.getByText("文件检查与修复", { exact: true }).click();
   await expect(page.locator(".media-repair-tools")).toContainText("缺失或大小不匹配");
   await page.getByRole("button", { name: "重建派生图", exact: true }).click(); await expect(page.locator(".media-repair-tools [role=status]")).toContainText("已修复");
@@ -94,5 +83,5 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
     await page.getByRole("tab", { name: /^操作记录/ }).click(); await page.getByRole("combobox", { name: "操作", exact: true }).selectOption("session.revoke"); await expect(page.locator(".audit-table")).toContainText("让设备退出登录"); await expect(page.locator(".audit-table")).toContainText("其他全部设备");
   } finally { await other.close(); }
   await page.setViewportSize({ width: 320, height: 900 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: path.resolve(".test-data", "maintenance-records-320.png"), fullPage: true });
+  await page.screenshot({ path: artifact("maintenance-records-320.png"), fullPage: true });
 });

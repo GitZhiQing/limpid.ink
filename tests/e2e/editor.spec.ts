@@ -1,8 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
+import { origin, owner } from "./support";
+import { artifact } from "../support/scratch";
 
-const origin = "http://127.0.0.1:3100";
 // Saving is automatic: pending input reads "保存中…", then the stored draft must match before "已保存".
 async function autosaved(page: Page, context: BrowserContext, id: string, check: (draft: { title: string; markdown: string }) => boolean) {
   await expect.poll(async () => check((await (await context.request.get(`/api/admin/posts/${id}`)).json()).draft), { timeout: 10000 }).toBe(true);
@@ -15,8 +15,8 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   page.on("pageerror", error => faults.push(error.message));
   page.on("request", outgoing => { if (outgoing.url().includes("/api/auth/")) signInRequests.push(`${outgoing.method()} ${new URL(outgoing.url()).pathname}`); });
   await page.goto("/admin/login");
-  await page.getByRole("textbox", { name: "邮箱", exact: true }).fill(process.env.E2E_ADMIN_EMAIL!);
-  await page.getByLabel("密码", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+  await page.getByRole("textbox", { name: "邮箱", exact: true }).fill(owner.email);
+  await page.getByLabel("密码", { exact: true }).fill(owner.password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/posts$/, { timeout: 15000 }).catch(error => { throw new Error(`登录未跳转；浏览器发出的认证请求：${JSON.stringify(signInRequests)}\n${error.message}`); });
   await page.getByRole("button", { name: "新建文章" }).click();
@@ -85,7 +85,7 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
 });
 
 test("中文输入合成不制造中间版本", async ({ page, context }) => {
-  await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
+  await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
   const article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   await page.goto(`/admin/posts/${article.id}/edit`);
   const title = page.getByRole("textbox", { name: "文章标题", exact: true });
@@ -104,7 +104,7 @@ test("中文输入合成不制造中间版本", async ({ page, context }) => {
 test("Markdown 格式工具、撤销重做、查找替换和专注模式使用真实草稿", async ({ page, context }) => {
   const faults: string[] = [];
   page.on("pageerror", error => faults.push(error.message));
-  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } })).status()).toBe(200);
+  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } })).status()).toBe(200);
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const initialMarkdown = "需要强调的文字";
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "写作工具验证", slug: `tools-${randomUUID().slice(0, 8)}`, markdown: initialMarkdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
@@ -173,7 +173,7 @@ test("Markdown 格式工具、撤销重做、查找替换和专注模式使用�
 });
 
 test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文", async ({ page, context }) => {
-  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } })).status()).toBe(200);
+  expect((await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } })).status()).toBe(200);
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   const markdown = "留一点空白，再开始写作。\n\n## 清晰的源码\n\nMarkdown 是唯一的正文来源，编辑和预览有各自的节奏。\n\n- 清晰的标题\n- 克制的颜色\n- 可以恢复的草稿\n\n```ts\nconst readingWidth = 720;\n```\n\n$$\n\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n}x_i\n$$";
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "把注意力留给文字", slug: `layout-${randomUUID().slice(0, 8)}`, markdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
@@ -184,7 +184,7 @@ test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文",
   const previewBounds = await page.locator(".preview-pane").boundingBox();
   expect(Math.abs(sourceBounds!.y - previewBounds!.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(sourceBounds!.height - previewBounds!.height)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: path.resolve(".test-data", "admin-editor-after-1440.png"), fullPage: true });
+  await page.screenshot({ path: artifact("admin-editor-after-1440.png"), fullPage: true });
   for (const [width, height] of [[1024, 900], [390, 844], [320, 700]]) {
     await page.setViewportSize({ width, height });
     await expect(page.locator(".properties-drawer")).toHaveCount(0);
@@ -200,7 +200,7 @@ test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文",
       await expect(page.locator(".preview-shell .prose")).toContainText("留一点空白");
       await page.getByRole("button", { name: "编辑", exact: true }).click();
     }
-    await page.screenshot({ path: path.resolve(".test-data", `admin-editor-after-${width}.png`), fullPage: true });
+    await page.screenshot({ path: artifact(`admin-editor-after-${width}.png`), fullPage: true });
   }
   const unchanged = await (await context.request.get(`/api/admin/posts/${article.id}`)).json();
   expect(unchanged.version).toBe(article.version);
@@ -208,5 +208,5 @@ test("写作区等高、属性抽屉和小屏布局不裁切、不改写正文",
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/admin/posts");
   await expect(page.locator(".post-table")).toContainText("把注意力留给文字");
-  await page.screenshot({ path: path.resolve(".test-data", "admin-posts-after.png"), fullPage: true });
+  await page.screenshot({ path: artifact("admin-posts-after.png"), fullPage: true });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import path from "node:path";
+import { origin, owner } from "./support";
+import { artifact } from "../support/scratch";
 
-const origin = "http://127.0.0.1:3100";
 test("HTTP 管理员登录、权限、来源检查和退出", async ({ request }) => {
   const anonymous = await request.get("/api/admin/session");
   expect(anonymous.status()).toBe(401);
@@ -13,16 +13,16 @@ test("HTTP 管理员登录、权限、来源检查和退出", async ({ request }
   const setupPage = await request.get("/admin/setup", { maxRedirects: 0 });
   expect(setupPage.status()).toBe(307);
   expect(setupPage.headers().location).toBe("/admin/login");
-  const secondOwner = await request.post("/api/admin/setup", { headers: { Origin: origin }, data: { email: "other@example.test", password: process.env.E2E_ADMIN_PASSWORD } });
+  const secondOwner = await request.post("/api/admin/setup", { headers: { Origin: origin }, data: { email: "other@example.test", password: owner.password } });
   expect(secondOwner.status()).toBe(409);
-  expect((await request.post("/api/admin/setup", { headers: { Origin: "https://evil.example" }, data: { email: "other@example.test", password: process.env.E2E_ADMIN_PASSWORD } })).status()).toBe(403);
-  const blocked = await request.post("/api/auth/sign-in/email", { headers: { Origin: "https://evil.example" }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
+  expect((await request.post("/api/admin/setup", { headers: { Origin: "https://evil.example" }, data: { email: "other@example.test", password: owner.password } })).status()).toBe(403);
+  const blocked = await request.post("/api/auth/sign-in/email", { headers: { Origin: "https://evil.example" }, data: { email: owner.email, password: owner.password } });
   expect(blocked.status()).toBe(403);
-  const signup = await request.post("/api/auth/sign-up/email", { headers: { Origin: origin }, data: { email: "other@example.test", password: process.env.E2E_ADMIN_PASSWORD, name: "Other" } });
+  const signup = await request.post("/api/auth/sign-up/email", { headers: { Origin: origin }, data: { email: "other@example.test", password: owner.password, name: "Other" } });
   expect(signup.status()).toBe(403);
-  const invalid = await request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: "not-the-owner-password" } });
+  const invalid = await request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: "not-the-owner-password" } });
   expect(invalid.status()).toBe(401);
-  const login = await request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD } });
+  const login = await request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
   expect(login.status()).toBe(200);
   const identity = await request.get("/api/admin/session");
   expect(identity.status()).toBe(200);
@@ -54,7 +54,7 @@ test("精简登录页排版、聚焦尺寸、按需帮助与键盘登录", async
     const submit = await page.getByRole("button", { name: "登录", exact: true }).boundingBox();
     expect(Math.round(submit!.height)).toBe(Math.round(geometry!.height));
     await page.locator(".login-title").click();
-    await page.screenshot({ path: path.resolve(".test-data", `login-initialized-${width}.png`) });
+    await page.screenshot({ path: artifact(`login-initialized-${width}.png`) });
   }
   await page.getByText("登录帮助", { exact: true }).click();
   await expect(page.locator(".login-help p")).toBeVisible();
@@ -67,8 +67,8 @@ test("精简登录页排版、聚焦尺寸、按需帮助与键盘登录", async
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.locator("#login-email-error")).toHaveText("请输入有效的邮箱。");
   await expect(email).toHaveAttribute("aria-describedby", "login-email-error");
-  await email.fill(process.env.E2E_ADMIN_EMAIL!);
-  await password.fill(process.env.E2E_ADMIN_PASSWORD!);
+  await email.fill(owner.email);
+  await password.fill(owner.password);
   await email.focus();
   await page.keyboard.press("Tab");
   await expect(password).toBeFocused();

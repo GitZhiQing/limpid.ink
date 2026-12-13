@@ -10,27 +10,30 @@ import { applyMigrations, openDatabase, openReadonlyDatabase } from "../src/serv
 import { readConfig } from "../src/server/config";
 import { backupService } from "../src/server/backups";
 import { articleService } from "../src/server/articles";
+import { latestBuild } from "../scripts/build-cache";
+import { scratch } from "./support/scratch";
 
 // This is a restore test, not a restart test: the source is changed after backup, then its
 // uploads are parked. The application starts from newly copied DB/media and a rotated secret.
 const local = process.argv.includes("--local");
-const base = path.resolve(local ? "data/development" : ".test-data");
-if (!existsSync(base)) mkdirSync(base, { recursive: true });
-const root = path.join(base, `backup-process-${randomUUID()}`);
-mkdirSync(root);
+// Development-mode data must sit under data/development/ (readConfig enforces it); the rest goes to the
+// run's scratch directory in the system temp folder.
+const root = local ? path.resolve("data/development", `backup-process-${randomUUID()}`) : scratch("backup-process");
+mkdirSync(root, { recursive: true });
 const filename = path.join(root, "source", "blog.sqlite");
 const email = `owner-${randomUUID()}@example.test`, password = randomBytes(local ? 8 : 24).toString("base64url"), secret = randomBytes(48).toString("base64url");
 const origin = "http://127.0.0.1:3400";
 const config = readConfig({ APP_URL: origin, DATABASE_PATH: filename, AUTH_SECRET: secret, LIMPID_LOCAL_DEVELOPMENT: local ? "1" : "0", BACKUP_ROOT: path.join(root, "backups"), RESTORE_ROOT: path.join(root, "restores") });
-const build = path.resolve(local ? ".next-local" : ".next-e2e", "BUILD_ID");
-assert.ok(existsSync(build), "请先生成对应的生产构建；此测试不会重建或清理缓存。");
+const found = latestBuild(local ? "local" : "e2e");
+assert.ok(found, local ? "请先运行 npm run build:local；此检查不会自己构建。" : "请先运行一次 npm run test:e2e 生成测试构建；此检查不会自己构建。");
+const build: string = found;
 const initial = openDatabase(filename);
 try { applyMigrations(initial); if (local) await ensureDevelopmentAdmin(initial, config, { email, password }); else await initializeAdmin(initial, { email, password }); }
 finally { initial.sqlite.close(); }
 let child: ChildProcess | null = null, cookie = "";
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 async function boot(databasePath: string, authSecret: string) {
-  child = spawn(process.execPath, [path.resolve("node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", "3400"], { cwd: process.cwd(), env: { ...process.env, APP_URL: origin, DATABASE_PATH: databasePath, AUTH_SECRET: authSecret, LIMPID_LOCAL_DEVELOPMENT: local ? "1" : "0", LIMPID_E2E: local ? "0" : "1", BACKUP_ROOT: config.backupRoot, RESTORE_ROOT: config.restoreRoot, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(process.execPath, [path.resolve("node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", "3400"], { cwd: process.cwd(), env: { ...process.env, APP_URL: origin, DATABASE_PATH: databasePath, AUTH_SECRET: authSecret, LIMPID_LOCAL_DEVELOPMENT: local ? "1" : "0", LIMPID_DIST_DIR: build, BACKUP_ROOT: config.backupRoot, RESTORE_ROOT: config.restoreRoot, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" }, stdio: ["ignore", "pipe", "pipe"] });
   const server = child;
   await new Promise<void>((resolve, reject) => {
     let output = ""; const timeout = setTimeout(() => reject(new Error("隔离测试应用未按时启动。")), 60000);

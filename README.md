@@ -93,9 +93,10 @@ docker compose --env-file deploy/compose.env -f compose.yaml up -d
 
 | 命令 | 作用 |
 | --- | --- |
-| `npm run typecheck` | TypeScript 类型检查 |
-| `npm test` | 单元与集成测试（Vitest，使用临时 SQLite） |
-| `npm run test:e2e` | 浏览器测试（Playwright，针对独立的生产构建和测试库） |
+| `npm run check` | 类型检查加单元与集成测试（Vitest，使用临时 SQLite），提交前跑这一条 |
+| `npm run typecheck` | 只做 TypeScript 类型检查 |
+| `npm test` | 只跑单元与集成测试 |
+| `npm run test:e2e` | 浏览器测试（Playwright，针对独立的生产构建和测试库；构建按源文件缓存） |
 | `npm run db:generate` | 根据 `src/server/db/schema.ts` 生成新的迁移 |
 | `npm run db:migrate` | 应用迁移（生产环境不会自动迁移） |
 | `npm run admin:reset` | 忘记密码时在服务器上重设，并让所有设备退出登录（容器里是 `node ops/admin.mjs reset`） |

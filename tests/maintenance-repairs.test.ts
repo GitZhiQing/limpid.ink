@@ -1,8 +1,9 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { scratch } from "./support/scratch";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { initializeAdmin } from "../src/server/admin-account";
 import { maintenanceService } from "../src/server/maintenance";
@@ -18,8 +19,7 @@ let root: string, original: Buffer;
 const email = `owner-${randomUUID()}@example.test`, password = randomBytes(24).toString("base64url");
 const hash = (value: Buffer) => createHash("sha256").update(value).digest("hex");
 beforeAll(async () => {
-  const base = path.resolve(".test-data"); if (!existsSync(base)) mkdirSync(base);
-  root = mkdtempSync(path.join(base, "maintenance-repair-")); context = openDatabase(path.join(root, "data", "blog.sqlite")); applyMigrations(context);
+  root = scratch("maintenance-repair"); context = openDatabase(path.join(root, "data", "blog.sqlite")); applyMigrations(context);
   actor = await initializeAdmin(context, { email, password });
   original = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#687864" } }).png().toBuffer();
 });

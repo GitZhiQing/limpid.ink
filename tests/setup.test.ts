@@ -1,19 +1,17 @@
 /// <reference types="vitest/globals" />
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import path from "node:path";
+import { scratch } from "./support/scratch";
 import { hasAdministrator, setupAdministrator } from "../src/server/admin-account";
 import { createAuthentication, requireAdmin } from "../src/server/auth";
 import { readConfig } from "../src/server/config";
 import { applyMigrations, openDatabase, type DatabaseContext } from "../src/server/db";
 import { setupSchema } from "../src/lib/account";
 
-const testRoot = path.resolve(".test-data");
 const config = readConfig({ APP_URL: "http://127.0.0.1:3000", AUTH_SECRET: randomBytes(48).toString("base64url"), DATABASE_PATH: "unused-by-factory" });
 let context: DatabaseContext;
 beforeEach(() => {
-  if (!existsSync(testRoot)) mkdirSync(testRoot);
-  context = openDatabase(path.join(mkdtempSync(path.join(testRoot, "setup-")), "blog.sqlite"));
+  context = openDatabase(path.join(scratch("setup"), "blog.sqlite"));
   applyMigrations(context);
 });
 afterEach(() => context.sqlite.close());

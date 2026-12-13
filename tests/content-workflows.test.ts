@@ -1,9 +1,10 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import sharp from "sharp";
+import { scratch } from "./support/scratch";
 import { openDatabase, applyMigrations, type DatabaseContext } from "../src/server/db";
 import { initializeAdmin } from "../src/server/admin-account";
 import { articleService } from "../src/server/articles";
@@ -19,7 +20,7 @@ import { trustedClientIp, authenticatedProxyRequest } from "../src/server/proxy-
 
 let context: DatabaseContext, actor: string, root: string, image: Buffer;
 const empty: DraftInput = { title: "标题", slug: "test", markdown: "", categoryId: null, tagIds: [], pinned: false, publishedAt: null };
-beforeAll(async () => { const base = path.resolve(".test-data"); if (!existsSync(base)) mkdirSync(base); root = mkdtempSync(path.join(base, "workflow-")); context = openDatabase(path.join(root, "blog.sqlite")); applyMigrations(context); actor = await initializeAdmin(context, { email: `owner-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url") }); image = await sharp({ create: { width: 600, height: 400, channels: 3, background: "#879780" } }).png().toBuffer(); });
+beforeAll(async () => { root = scratch("workflow"); context = openDatabase(path.join(root, "blog.sqlite")); applyMigrations(context); actor = await initializeAdmin(context, { email: `owner-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url") }); image = await sharp({ create: { width: 600, height: 400, channels: 3, background: "#879780" } }).png().toBuffer(); });
 afterAll(() => context.sqlite.close());
 it("三方合并组合非重叠修改，保留尾部换行和删除语义", () => {
   const base = { ...empty, markdown: "A\nB\nC\n" };
