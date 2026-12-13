@@ -10,10 +10,17 @@ export const draftSchema = z.object({
   pinned: z.boolean().default(false),
   publishedAt: z.iso.datetime({ offset: true }).nullable().default(null)
 }).strict();
-export const saveDraftSchema = z.object({ expectedVersion: z.number().int().min(1), draft: draftSchema }).strict();
+/** Saving a draft. `slugMode` says how its address is kept: "auto" follows the title until the
+ *  article is first published (the draft's slug is then ignored and may be empty), "manual" keeps the
+ *  typed one. Left out, the article keeps the mode it has. */
+export const saveDraftSchema = z.object({
+  expectedVersion: z.number().int().min(1),
+  draft: draftSchema.extend({ slug: z.string().trim().max(100) }),
+  slugMode: z.enum(["auto", "manual"]).optional()
+}).strict();
+export type SlugMode = "auto" | "manual";
 export const publishSchema = z.object({ expectedVersion: z.number().int().min(1), revisionId: z.uuid() }).strict();
 export const versionSchema = z.object({ expectedVersion: z.number().int().min(1) }).strict();
-export const taxonomySchema = z.object({ kind: z.enum(["category", "tag"]), name: z.string().trim().min(1).max(40), slug: slugSchema }).strict();
 
 export type DraftInput = z.infer<typeof draftSchema>;
 export type TaxonomyItem = { id: string; name: string; slug: string };
@@ -30,6 +37,9 @@ export type ArticleData = {
   status: "draft" | "published" | "changed" | "withdrawn";
   /** Set while the article is in the recycle bin. */
   deletedAt: string | null;
+  /** Whether the draft's address follows its title ("auto") or was typed ("manual"). Once published
+   *  the address never follows the title again, whatever this says. */
+  slugMode: SlugMode;
 };
 /** One row of the admin article list. Category, tags, pin and length describe the current draft, so a
  *  wide list and the drawer can show them without loading the article. `characters` counts the draft's

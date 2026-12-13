@@ -9,7 +9,7 @@ import { openDatabase, applyMigrations, type DatabaseContext } from "../src/serv
 import { initializeAdmin } from "../src/server/admin-account";
 import { momentService, parseMomentCursor } from "../src/server/moments";
 import { readSettings, saveSettings } from "../src/server/settings";
-import { createTaxonomy, changeTaxonomy, managedTaxonomy, taxonomyUsage } from "../src/server/taxonomy";
+import { createTaxonomy, taxonomyOverview, taxonomyService, taxonomyUsage } from "../src/server/taxonomy";
 import { articleService } from "../src/server/articles";
 import { draftValues } from "../src/lib/content";
 import { parseArchive, archiveHref } from "../src/lib/archive";
@@ -109,10 +109,11 @@ describe("站点设置与分类标签", () => {
     let post = articleService(context).createArticle(actor);
     post = articleService(context).saveDraft(post.id, { ...draftValues(post.draft), title: "引用测试", markdown: "分类标签引用内容", categoryId: category.id, tagIds: [tag.id] }, post.version, actor);
     post = articleService(context).publish(post.id, post.draft.id, post.version, actor);
-    const renamed = changeTaxonomy("category", category.id, "新分类", category.version, actor, context).categories.find(item => item.id === category.id)!;
-    expect(renamed.slug).toBe("stable-category"); expect(renamed.version).toBe(2); expect(renamed.publishedReferences).toBe(1);
+    taxonomyService(context).change(category.id, { kind: "category", name: "新分类", expectedVersion: category.version }, actor);
+    const renamed = taxonomyOverview(context).categories.find(item => item.id === category.id)!;
+    expect(renamed.slug).toBe("stable-category"); expect(renamed.version).toBe(2); expect(renamed.publicCount).toBe(1);
     expect(articleService(context).getPublicPost(post.slug).post?.category?.name).toBe("新分类");
-    expect(() => changeTaxonomy("category", category.id, "过期改名", 1, actor, context)).toThrow("名称已被更新");
+    expect(() => taxonomyService(context).change(category.id, { kind: "category", name: "过期改名", expectedVersion: 1 }, actor)).toThrow("已被修改");
     // The drawer lists the articles that use it and where: the public version first.
     expect(taxonomyUsage("category", category.id, context)).toEqual([expect.objectContaining({ id: post.id, title: "引用测试", scope: "公开版" })]);
     post = articleService(context).saveDraft(post.id, { ...draftValues(post.draft), tagIds: [] }, post.version, actor);
@@ -120,11 +121,12 @@ describe("站点设置与分类标签", () => {
     post = articleService(context).unpublish(post.id, post.version, actor);
     expect(taxonomyUsage("tag", tag.id, context)[0]).toMatchObject({ id: post.id, scope: "仅历史版本" });
     expect(taxonomyUsage("category", category.id, context)[0]).toMatchObject({ scope: "草稿" });
-    expect(() => changeTaxonomy("category", category.id, null, renamed.version, actor, context)).toThrow("历史版本引用");
-    expect(() => changeTaxonomy("tag", tag.id, null, tag.version, actor, context)).toThrow("历史版本引用");
+    expect(() => taxonomyService(context).remove({ kind: "category", ids: [category.id] }, actor)).toThrow("历史版本");
+    expect(() => taxonomyService(context).remove({ kind: "tag", ids: [tag.id] }, actor)).toThrow("历史版本");
     const unused = createTaxonomy({ kind: "tag", name: "未使用", slug: "unused" }, context);
-    expect(changeTaxonomy("tag", unused.id, null, unused.version, actor, context).tags.some(item => item.id === unused.id)).toBe(false);
-    expect(managedTaxonomy(context).tags.find(item => item.id === tag.id)?.references).toBeGreaterThan(0);
+    taxonomyService(context).remove({ kind: "tag", ids: [unused.id] }, actor);
+    expect(taxonomyOverview(context).tags.some(item => item.id === unused.id)).toBe(false);
+    expect(taxonomyOverview(context).tags.find(item => item.id === tag.id)?.references).toBeGreaterThan(0);
   });
   it("归档分页可访问全部匹配文章且总数准确", () => {
     const service = articleService(context);

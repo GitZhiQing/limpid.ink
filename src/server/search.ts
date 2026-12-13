@@ -39,9 +39,10 @@ export function searchAdmin(input: string, actorId: string, context = getDatabas
     .where(like(moments.text)).orderBy(desc(moments.updatedAt), asc(moments.id)).limit(SEARCH_LIMIT).all()
     .map(row => ({ id: row.id, title: around(row.text, query, 40), detail: day(row.updatedAt), href: `/admin/moments?item=moment:${row.id}` }));
 
+  // Live items only. A category opens the articles in it; a tag its row in the tag table.
   const taxonomy = (table: typeof categories | typeof tags, kind: "category" | "tag") => db.select({ id: table.id, name: table.name, slug: table.slug }).from(table)
-    .where(or(like(table.name), like(table.slug))).orderBy(asc(table.name)).limit(SEARCH_LIMIT).all()
-    .map(row => ({ id: row.id, title: kind === "tag" ? `#${row.name}` : row.name, detail: row.slug, href: `/admin/taxonomy?item=${kind}:${row.id}` }));
+    .where(and(isNull(table.mergedInto), or(like(table.name), like(table.slug)))).orderBy(asc(table.name)).limit(SEARCH_LIMIT).all()
+    .map(row => ({ id: row.id, title: kind === "tag" ? `#${row.name}` : row.name, detail: row.slug, href: kind === "category" ? `/admin/posts?category=${encodeURIComponent(row.slug)}` : `/admin/tags?item=tag:${row.id}` }));
 
   const mediaHits: SearchHit[] = db.select({ id: media.id, name: media.originalName, alt: media.alt, caption: media.caption }).from(media)
     .where(and(ne(media.state, "recycled"), or(like(media.originalName), like(media.alt), like(media.caption))))

@@ -58,8 +58,8 @@ describe("后台搜索", () => {
     expect(result.articles[0]).toMatchObject({ id: ids.titled, title: "把博客放回 SQLite", detail: "/posts/back-to-sqlite" });
   });
   it("分类、标签按名称或网址名找到", () => {
-    expect(searchAdmin("技术", owner, context).categories).toEqual([{ id: ids.category, title: "技术", detail: "tech", href: `/admin/taxonomy?item=category:${ids.category}` }]);
-    expect(searchAdmin("hosting", owner, context).tags).toEqual([{ id: ids.tag, title: "#自托管", detail: "self-hosting", href: `/admin/taxonomy?item=tag:${ids.tag}` }]);
+    expect(searchAdmin("技术", owner, context).categories).toEqual([{ id: ids.category, title: "技术", detail: "tech", href: "/admin/posts?category=tech" }]);
+    expect(searchAdmin("hosting", owner, context).tags).toEqual([{ id: ids.tag, title: "#自托管", detail: "self-hosting", href: `/admin/tags?item=tag:${ids.tag}` }]);
   });
   it("% 和 _ 按字面匹配", () => {
     expect(searchAdmin("100%", owner, context).articles.map(item => item.id)).toEqual([ids.percent]);

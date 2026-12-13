@@ -56,9 +56,10 @@ describe("侧栏计数", () => {
     expect(overview.articles).toEqual({ all: 4, draft: 1, published: 1, changed: 1, withdrawn: 1 });
     expect(overview.moments).toBe(1);
     expect(overview.trash).toBe(1);
+    // In the owner's order: a new category goes last.
     expect(overview.categories).toEqual([
-      { id: empty.id, name: "空分类", slug: "empty", count: 0 },
-      { id: essay.id, name: "随笔", slug: "essay", count: 2 }
+      { id: essay.id, name: "随笔", slug: "essay", count: 2 },
+      { id: empty.id, name: "空分类", slug: "empty", count: 0 }
     ]);
     // Only tags in use, most used first, at most SIDEBAR_TAGS; the total counts every tag.
     expect(overview.tags.map(tag => [tag.name, tag.count])).toEqual([["标签0", 3], ["标签1", 2], ["标签2", 1]]);

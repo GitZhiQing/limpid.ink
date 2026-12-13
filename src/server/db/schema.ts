@@ -97,18 +97,25 @@ export const integrityRuns = sqliteTable("integrity_runs", {
   ok: integer("ok", { mode: "boolean" }).notNull(), code: text("code"), report: text("report").notNull(), createdAt: createdAt()
 }, table => [index("integrity_runs_created_idx").on(table.createdAt)]);
 
+// A merged category or tag stays in the table and points at the one it became (`mergedInto`, never
+// a chain): revisions keep their references, every reader resolves them (src/server/taxonomy.ts),
+// and old archive links redirect.
 export const categories = sqliteTable("categories", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
-  version: integer("version").notNull().default(1)
-});
+  version: integer("version").notNull().default(1),
+  // The owner's order: the editor's list, the sidebar and the public archive's category filter.
+  position: integer("position").notNull().default(0),
+  mergedInto: text("merged_into").references((): AnySQLiteColumn => categories.id, { onDelete: "restrict" })
+}, table => [index("categories_position_idx").on(table.position)]);
 
 export const tags = sqliteTable("tags", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
-  version: integer("version").notNull().default(1)
+  version: integer("version").notNull().default(1),
+  mergedInto: text("merged_into").references((): AnySQLiteColumn => tags.id, { onDelete: "restrict" })
 });
 
 export const articles = sqliteTable("articles", {
@@ -124,6 +131,8 @@ export const articles = sqliteTable("articles", {
   pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
   // Set when moved to the recycle bin. Only unpublished articles can be recycled; nothing is erased.
   deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  // 'auto': the draft's address follows its title until it is first published; 'manual': typed by hand.
+  slugMode: text("slug_mode", { enum: ["auto", "manual"] }).notNull().default("manual"),
   createdAt: createdAt()
 }, table => [
   index("articles_published_time_idx").on(table.firstPublishedAt),

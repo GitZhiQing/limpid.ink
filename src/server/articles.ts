@@ -13,6 +13,9 @@ import { searchText, validateMarkdown } from "./markdown";
 import { diffLines, mergeDrafts } from "@/lib/revision-diff";
 import type { WithUndo } from "@/lib/undo";
 import { publishFields, recordUndo } from "./undo";
+import { resolveTaxonomy } from "./taxonomy";
+import { slugFromTitle, uniqueSlug } from "@/lib/slug";
+import type { SlugMode } from "@/lib/content";
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -37,19 +40,37 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     if (!row) throw missing("没有找到该内容版本。");
     return row;
   }
-  function tagsFor(id: string) {
-    return db.select({ id: tags.id, name: tags.name, slug: tags.slug }).from(revisionTags).innerJoin(tags, eq(revisionTags.tagId, tags.id)).where(eq(revisionTags.revisionId, id)).orderBy(asc(tags.slug)).all();
+  function tagIdsFor(id: string) {
+    return db.select({ id: revisionTags.tagId }).from(revisionTags).where(eq(revisionTags.revisionId, id)).all().map(row => row.id);
   }
-  function revisionData(row: typeof articleRevisions.$inferSelect): RevisionData {
+  function tagsFor(id: string, resolver = resolveTaxonomy(context)) {
+    return resolver.tags(tagIdsFor(id));
+  }
+  function revisionData(row: typeof articleRevisions.$inferSelect, resolver = resolveTaxonomy(context)): RevisionData {
     return {
       id: row.id, number: row.number, title: row.title, slug: row.slug, markdown: row.markdown,
-      categoryId: row.categoryId, tagIds: tagsFor(row.id).map(tag => tag.id).sort(), pinned: row.pinned,
+      categoryId: resolver.category(row.categoryId)?.id ?? null, tagIds: tagsFor(row.id, resolver).map(tag => tag.id).sort(), pinned: row.pinned,
       publishedAt: iso(row.publishedAt), createdAt: row.createdAt.toISOString(), hash: row.hash
     };
   }
   function checkReferences(input: DraftInput) {
     if (input.categoryId && !db.select({ id: categories.id }).from(categories).where(eq(categories.id, input.categoryId)).get()) throw new AppError(400, "INVALID_CATEGORY", "所选分类不存在。");
     if (input.tagIds.length && db.select({ id: tags.id }).from(tags).where(inArray(tags.id, input.tagIds)).all().length !== input.tagIds.length) throw new AppError(400, "INVALID_TAG", "部分标签不存在。");
+  }
+  /** The draft with merged categories and tags replaced by what they were merged into. */
+  function resolveDraft(input: DraftInput): DraftInput {
+    const resolver = resolveTaxonomy(context);
+    return { ...input, categoryId: input.categoryId ? resolver.category(input.categoryId)?.id ?? input.categoryId : null, tagIds: [...new Set(input.tagIds.map(id => resolver.tags([id])[0]?.id ?? id))].sort() };
+  }
+  const slugTaken = (slug: string, id: string) =>
+    !!db.select({ id: articles.id }).from(articles).where(and(ne(articles.id, id), or(eq(articles.slug, slug), eq(articles.draftSlug, slug)))).get()
+    || !!db.select().from(redirects).where(and(eq(redirects.fromSlug, slug), ne(redirects.articleId, id))).get();
+  /** The address an auto draft gets from its title: unique among other articles and redirects; the
+   *  article's own current address is kept when the title still leads to it. */
+  function autoSlug(title: string, id: string, current: string) {
+    const base = slugFromTitle(title) || `post-${id.slice(0, 8)}`;
+    if (current === base || current.startsWith(`${base}-`) && /^\d+$/.test(current.slice(base.length + 1)) && !slugTaken(current, id)) return current;
+    return uniqueSlug(base, candidate => slugTaken(candidate, id));
   }
   function checkSlug(slug: string, id: string) {
     const collision = db.select({ id: articles.id }).from(articles).where(and(ne(articles.id, id), or(eq(articles.slug, slug), eq(articles.draftSlug, slug)))).get();
@@ -83,7 +104,7 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     if (draft.articleId !== id) throw new AppError(500, "INCONSISTENT_ARTICLE", "文章版本关联异常。");
     const publicRevision = row.publishedRevisionId ? revision(row.publishedRevisionId) : null;
     const status = publicRevision ? draft.hash === publicRevision.hash ? "published" : "changed" : row.firstPublishedAt ? "withdrawn" : "draft";
-    return { id, version: row.version, slug: row.slug, draft: revisionData(draft), publishedRevisionId: row.publishedRevisionId, firstPublishedAt: iso(row.firstPublishedAt), publicUpdatedAt: iso(row.publicUpdatedAt), status, deletedAt: iso(row.deletedAt) };
+    return { id, version: row.version, slug: row.slug, draft: revisionData(draft), publishedRevisionId: row.publishedRevisionId, firstPublishedAt: iso(row.firstPublishedAt), publicUpdatedAt: iso(row.publicUpdatedAt), status, deletedAt: iso(row.deletedAt), slugMode: row.slugMode };
   }
 
   // Recycling hides an unpublished article from the library. Every revision, the audit trail and the
@@ -116,10 +137,11 @@ export function articleService(context: DatabaseContext = getDatabase()) {
 
   function createArticle(actorId: string) {
     const id = randomUUID();
+    // A placeholder address until the title gives it one (the draft is 'auto').
     const input = draftSchema.parse({ title: "", slug: `post-${id.slice(0, 8)}`, markdown: "" });
     db.transaction(() => {
       assertOwner(actorId);
-      db.insert(articles).values({ id, slug: input.slug, draftSlug: input.slug, createdAt: new Date() }).run();
+      db.insert(articles).values({ id, slug: input.slug, draftSlug: input.slug, slugMode: "auto", createdAt: new Date() }).run();
       const draft = newRevision(id, input, actorId, "");
       db.update(articles).set({ draftRevisionId: draft.id }).where(eq(articles.id, id)).run();
       log(actorId, "article.create", id);
@@ -127,18 +149,26 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     return getAdminArticle(id);
   }
 
-  function saveDraft(id: string, input: unknown, expectedVersion: number, actorId: string) {
-    const parsed = draftSchema.parse(input);
-    const plain = searchText(parsed.markdown); // Derive before the write transaction; no network or rendering wait inside it.
+  /** Save the draft. The address: in 'auto' mode (and never published) it is made from the title; an
+   *  empty address switches back to 'auto'; anything typed is kept and switches to 'manual'. */
+  function saveDraft(id: string, input: unknown, expectedVersion: number, actorId: string, requestedMode?: SlugMode) {
+    const raw = draftSchema.extend({ slug: draftSchema.shape.slug.or(draftSchema.shape.title.max(0)) }).parse(input);
+    const plain = searchText(raw.markdown); // Derive before the write transaction; no network or rendering wait inside it.
     db.transaction(() => {
       assertOwner(actorId);
       const row = article(id);
       assertVersion(row, expectedVersion);
+      const published = !!row.firstPublishedAt;
+      const mode: SlugMode = published ? "manual" : !raw.slug ? "auto" : requestedMode ?? (raw.slug === row.draftSlug ? row.slugMode : "manual");
+      const slug = mode === "auto" ? autoSlug(raw.title, id, row.draftSlug) : raw.slug || row.draftSlug;
+      const parsed = resolveDraft(draftSchema.parse({ ...raw, slug }));
       checkReferences(parsed);
       checkSlug(parsed.slug, id);
-      if (row.draftRevisionId && revision(row.draftRevisionId).hash === digest(draftSignature(parsed))) return;
+      const unchanged = row.draftRevisionId && revision(row.draftRevisionId).hash === digest(draftSignature(parsed));
+      if (unchanged && mode === row.slugMode) return;
+      if (unchanged) { db.update(articles).set({ slugMode: mode, version: row.version + 1 }).where(eq(articles.id, id)).run(); return; }
       const draft = newRevision(id, parsed, actorId, plain);
-      db.update(articles).set({ draftRevisionId: draft.id, draftSlug: parsed.slug, version: row.version + 1 }).where(eq(articles.id, id)).run();
+      db.update(articles).set({ draftRevisionId: draft.id, draftSlug: parsed.slug, slugMode: mode, version: row.version + 1 }).where(eq(articles.id, id)).run();
       log(actorId, "article.save", id, { revisionId: draft.id, number: draft.number });
     }, { behavior: "immediate" });
     return getAdminArticle(id);
@@ -177,7 +207,7 @@ export function articleService(context: DatabaseContext = getDatabase()) {
         if (row.firstPublishedAt && db.insert(redirects).values({ fromSlug: row.slug, articleId: id, createdAt: now }).onConflictDoNothing().run().changes) redirectsAdded.push(row.slug);
       }
       db.update(articles).set({
-        slug: draft.slug, publishedRevisionId: revisionId, version: row.version + 1, firstPublishedAt,
+        slug: draft.slug, publishedRevisionId: revisionId, version: row.version + 1, firstPublishedAt, slugMode: "manual",
         publicUpdatedAt: row.publicContentHash === draft.contentHash ? row.publicUpdatedAt ?? now : now,
         publicContentHash: draft.contentHash, pinned: draft.pinned
       }).where(eq(articles.id, id)).run();
@@ -201,20 +231,22 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     return { ...getAdminArticle(id), ...(undo && { undo }) };
   }
 
-  function restore(id: string, revisionId: string, expectedVersion: number, actorId: string) {
+  function restore(id: string, revisionId: string, expectedVersion: number, actorId: string): WithUndo<ArticleData> {
     const old = revision(revisionId);
     if (old.articleId !== id) throw missing();
     const values = draftSchema.parse(draftValues(revisionData(old)));
     const plain = searchText(values.markdown);
-    db.transaction(() => {
+    const undo = db.transaction(() => {
       assertOwner(actorId);
       const row = article(id); assertVersion(row, expectedVersion);
       checkReferences(values); checkSlug(values.slug, id);
       const draft = newRevision(id, values, actorId, plain);
-      db.update(articles).set({ draftRevisionId: draft.id, draftSlug: values.slug, version: row.version + 1 }).where(eq(articles.id, id)).run();
+      // A restored version keeps its own address; it no longer follows the title.
+      db.update(articles).set({ draftRevisionId: draft.id, draftSlug: values.slug, slugMode: "manual", version: row.version + 1 }).where(eq(articles.id, id)).run();
       log(actorId, "article.restore", id, { fromRevisionId: revisionId, toRevisionId: draft.id });
+      return recordUndo(context, { actorId, kind: "article.restore", resourceId: id, before: { fields: { draftRevisionId: row.draftRevisionId }, extra: { draftSlug: row.draftSlug, slugMode: row.slugMode } }, after: { fields: { draftRevisionId: draft.id } } });
     }, { behavior: "immediate" });
-    return getAdminArticle(id);
+    return { ...getAdminArticle(id), undo };
   }
 
   function listRevisions(id: string, before = Number.MAX_SAFE_INTEGER, limit = 30) {
@@ -238,29 +270,28 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     // Length of the draft's plain text without whitespace, counted in SQLite so the text never leaves it.
     const characters = sql<number>`length(replace(replace(replace(replace(${articleRevisions.searchText}, ' ', ''), char(10), ''), char(13), ''), char(9), ''))`;
     const rows = db.select({ row: articles, title: articleRevisions.title, hash: articleRevisions.hash, draftSlug: articleRevisions.slug, savedAt: articleRevisions.createdAt, publicHash: published.hash, head, draftId: articleRevisions.id, draftNumber: articleRevisions.number, categoryId: articleRevisions.categoryId, pinned: articleRevisions.pinned, characters }).from(articles).innerJoin(articleRevisions, eq(articles.draftRevisionId, articleRevisions.id)).leftJoin(published, eq(articles.publishedRevisionId, published.id)).where(and(...conditions)).orderBy(desc(articleRevisions.createdAt), asc(articles.id)).all();
-    // Two lookups for the whole page instead of one per row.
-    const categoryNames = new Map(db.select({ id: categories.id, name: categories.name, slug: categories.slug }).from(categories).all().map(item => [item.id, item]));
-    const tagRows = rows.length ? db.select({ revisionId: revisionTags.revisionId, id: tags.id, name: tags.name, slug: tags.slug }).from(revisionTags).innerJoin(tags, eq(revisionTags.tagId, tags.id)).where(inArray(revisionTags.revisionId, rows.map(item => item.draftId))).orderBy(asc(tags.slug)).all() : [];
-    const tagsByRevision = new Map<string, typeof tagRows>();
-    for (const item of tagRows) tagsByRevision.set(item.revisionId, [...(tagsByRevision.get(item.revisionId) ?? []), item]);
+    const resolve = resolveTaxonomy(context);
+    // One lookup of tag links for the whole page; names come from the resolver (merges applied).
+    const tagRows = rows.length ? db.select({ revisionId: revisionTags.revisionId, id: revisionTags.tagId }).from(revisionTags).where(inArray(revisionTags.revisionId, rows.map(item => item.draftId))).all() : [];
+    const tagsByRevision = new Map<string, string[]>();
+    for (const item of tagRows) tagsByRevision.set(item.revisionId, [...(tagsByRevision.get(item.revisionId) ?? []), item.id]);
     return rows.map(({ row, title, hash, publicHash, draftSlug, savedAt, head, draftId, draftNumber, categoryId, pinned, characters }): ArticleListItem => ({
       id: row.id, version: row.version, slug: row.slug, title, draftSlug, savedAt: savedAt.toISOString(), excerpt: plainExcerpt(head ?? ""),
-      firstPublishedAt: iso(row.firstPublishedAt), publicUpdatedAt: iso(row.publicUpdatedAt), publishedRevisionId: row.publishedRevisionId, deletedAt: iso(row.deletedAt),
+      firstPublishedAt: iso(row.firstPublishedAt), publicUpdatedAt: iso(row.publicUpdatedAt), publishedRevisionId: row.publishedRevisionId, deletedAt: iso(row.deletedAt), slugMode: row.slugMode,
       status: publicHash ? hash === publicHash ? "published" : "changed" : row.firstPublishedAt ? "withdrawn" : "draft",
       draftNumber, pinned, characters: Number(characters) || 0,
-      category: categoryId ? categoryNames.get(categoryId) ?? null : null,
-      tags: (tagsByRevision.get(draftId) ?? []).map(({ id, name, slug }) => ({ id, name, slug }))
+      category: resolve.category(categoryId),
+      tags: resolve.tags(tagsByRevision.get(draftId) ?? [])
     })).filter(item => status === "all" || status === "recycled" || item.status === status);
   }
 
   function publicRows(conditions: SQL[] = []) {
     return db.select({ row: articles, revision: articleRevisions }).from(articles).innerJoin(articleRevisions, and(eq(articles.publishedRevisionId, articleRevisions.id), eq(articles.id, articleRevisions.articleId))).where(and(isNotNull(articles.publishedRevisionId), ...conditions));
   }
-  function toPublic(found: { row: typeof articles.$inferSelect; revision: typeof articleRevisions.$inferSelect }): PublicPost {
+  function toPublic(found: { row: typeof articles.$inferSelect; revision: typeof articleRevisions.$inferSelect }, resolve = resolveTaxonomy(context)): PublicPost {
     const { row, revision: content } = found;
     if (!row.firstPublishedAt || !row.publicUpdatedAt) throw new AppError(500, "INCONSISTENT_ARTICLE", "公开文章日期异常。");
-    const category = content.categoryId ? db.select().from(categories).where(eq(categories.id, content.categoryId)).get() ?? null : null;
-    return { slug: row.slug, title: content.title, markdown: content.markdown, publishedAt: row.firstPublishedAt.toISOString(), updatedAt: row.publicUpdatedAt.toISOString(), pinned: row.pinned, category, tags: tagsFor(content.id) };
+    return { slug: row.slug, title: content.title, markdown: content.markdown, publishedAt: row.firstPublishedAt.toISOString(), updatedAt: row.publicUpdatedAt.toISOString(), pinned: row.pinned, category: resolve.category(content.categoryId), tags: tagsFor(content.id, resolve) };
   }
   function getPublicPost(slug: string) {
     const found = publicRows([eq(articles.slug, slug)]).get();
@@ -280,8 +311,16 @@ export function articleService(context: DatabaseContext = getDatabase()) {
   }
   function listPublicPosts(filters: ArchiveFilters, limit = 30) {
     const conditions: SQL[] = [];
-    if (filters.category) conditions.push(sql`EXISTS (SELECT 1 FROM ${categories} WHERE ${categories.id} = ${articleRevisions.categoryId} AND ${categories.slug} = ${filters.category})`);
-    for (const tag of filters.tags) conditions.push(sql`EXISTS (SELECT 1 FROM ${revisionTags} INNER JOIN ${tags} ON ${tags.id} = ${revisionTags.tagId} WHERE ${revisionTags.revisionId} = ${articleRevisions.id} AND ${tags.slug} = ${tag})`);
+    const resolve = resolveTaxonomy(context);
+    const none = sql`0`;
+    if (filters.category) {
+      const ids = resolve.categoryIds(filters.category);
+      conditions.push(ids.length ? inArray(articleRevisions.categoryId, ids) : none);
+    }
+    for (const tag of filters.tags) {
+      const ids = resolve.tagIds(tag);
+      conditions.push(ids.length ? sql`EXISTS (SELECT 1 FROM ${revisionTags} WHERE ${revisionTags.revisionId} = ${articleRevisions.id} AND ${inArray(revisionTags.tagId, ids)})` : none);
+    }
     if (filters.month) conditions.push(sql`strftime('%Y-%m', ${articles.firstPublishedAt} / 1000, 'unixepoch', '+8 hours') = ${filters.month}`);
     if (filters.q) {
       const pattern = `%${escapeLike(filters.q)}%`;
@@ -294,7 +333,7 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     const pages = Math.max(1, Math.ceil(matched / pageSize));
     const page = Math.min(filters.page, pages);
     const order = filters.order === "asc" ? asc(articles.firstPublishedAt) : desc(articles.firstPublishedAt);
-    const items = publicRows(conditions).orderBy(order, asc(articles.id)).limit(pageSize).offset((page - 1) * pageSize).all().map(toPublic);
+    const items = publicRows(conditions).orderBy(order, asc(articles.id)).limit(pageSize).offset((page - 1) * pageSize).all().map(found => toPublic(found, resolve));
     return { items, matched, total, page, pages };
   }
   /** What the settings page needs to show the home page for any pair of counts: public articles newest
@@ -308,14 +347,21 @@ export function articleService(context: DatabaseContext = getDatabase()) {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
   }
   function homePosts(pinnedLimit = 1, recentLimit = 5) {
-    const pinned = publicRows([eq(articles.pinned, true)]).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(pinnedLimit).all().map(toPublic);
+    const resolve = resolveTaxonomy(context);
+    const pinned = publicRows([eq(articles.pinned, true)]).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(pinnedLimit).all().map(found => toPublic(found, resolve));
     const conditions: SQL[] = pinned.length ? [sql`${articles.slug} NOT IN (${sql.join(pinned.map(post => sql`${post.slug}`), sql`, `)})`] : [];
-    const recent = publicRows(conditions).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(recentLimit).all().map(toPublic);
+    const recent = publicRows(conditions).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(recentLimit).all().map(found => toPublic(found, resolve));
     return { pinned, recent };
   }
+  /** What the archive can filter by: categories and tags some public article uses (merged ones shown
+   *  as their targets), categories in the owner's order, tags by name; and the months. */
   function publicTaxonomy() {
-    const usedCategories = db.selectDistinct({ id: categories.id, name: categories.name, slug: categories.slug }).from(categories).innerJoin(articleRevisions, eq(categories.id, articleRevisions.categoryId)).innerJoin(articles, eq(articles.publishedRevisionId, articleRevisions.id)).orderBy(asc(categories.name)).all();
-    const usedTags = db.selectDistinct({ id: tags.id, name: tags.name, slug: tags.slug }).from(tags).innerJoin(revisionTags, eq(tags.id, revisionTags.tagId)).innerJoin(articles, eq(articles.publishedRevisionId, revisionTags.revisionId)).orderBy(asc(tags.name)).all();
+    const resolve = resolveTaxonomy(context);
+    const used = db.select({ categoryId: articleRevisions.categoryId, revisionId: articleRevisions.id }).from(articles).innerJoin(articleRevisions, eq(articles.publishedRevisionId, articleRevisions.id)).all();
+    const categoryIds = new Set(used.map(row => resolve.category(row.categoryId)?.id).filter((id): id is string => !!id));
+    const tagIds = used.length ? db.select({ id: revisionTags.tagId }).from(revisionTags).where(inArray(revisionTags.revisionId, used.map(row => row.revisionId))).all().map(row => row.id) : [];
+    const usedTags = resolve.tags([...new Set(tagIds)]).sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+    const usedCategories = categoryIds.size ? db.select({ id: categories.id, name: categories.name, slug: categories.slug }).from(categories).where(inArray(categories.id, [...categoryIds])).orderBy(asc(categories.position), asc(categories.name)).all() : [];
     const months = db.selectDistinct({ month: sql<string>`strftime('%Y-%m', ${articles.firstPublishedAt} / 1000, 'unixepoch', '+8 hours')` }).from(articles).where(isNotNull(articles.publishedRevisionId)).orderBy(desc(articles.firstPublishedAt)).all().map(row => row.month);
     return { categories: usedCategories, tags: usedTags, months };
   }
@@ -333,5 +379,14 @@ export function articleService(context: DatabaseContext = getDatabase()) {
   function mergeSave(id: string, baseRevisionId: string, draft: unknown, expectedVersion: number, actor: string) {
     return db.transaction(() => { assertOwner(actor); if (revision(baseRevisionId).articleId !== id) throw missing(); const result = saveDraft(id, draft, expectedVersion, actor); log(actor, "article.merge", id, { fromRevisionId: baseRevisionId, toRevisionId: result.draft.id }); return result; }, { behavior: "immediate" });
   }
-  return { getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, homeCandidates, publicTaxonomy, compare, mergePreview, mergeSave };
+  /** Where archive addresses lead after merges: the live address for each, or null when unchanged
+   *  or unknown. */
+  function archiveRedirect(filters: { category: string; tags: string[] }) {
+    const resolve = resolveTaxonomy(context);
+    const category = filters.category ? resolve.liveCategorySlug(filters.category) : null;
+    const tagSlugs = filters.tags.map(slug => resolve.liveTagSlug(slug) ?? slug);
+    const changed = (category !== null && category !== filters.category) || tagSlugs.some((slug, index) => slug !== filters.tags[index]);
+    return changed ? { category: category ?? filters.category, tags: [...new Set(tagSlugs)].sort() } : null;
+  }
+  return { archiveRedirect, getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, homeCandidates, publicTaxonomy, compare, mergePreview, mergeSave };
 }

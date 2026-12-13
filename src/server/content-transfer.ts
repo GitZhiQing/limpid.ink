@@ -14,7 +14,7 @@ import { mediaService } from "./media";
 import { AppError, conflict } from "./errors";
 import { markdownParser, localMediaId } from "./image-syntax";
 import { validateMarkdown } from "./markdown";
-import { createTaxonomy } from "./taxonomy";
+import { createTaxonomy, resolveTaxonomy } from "./taxonomy";
 import { packArchive, unpackArchive, safeArchiveName, MAX_TRANSFER_BYTES, type ArchiveFiles } from "./portable-archive";
 
 const hash = (value: Buffer | string) => createHash("sha256").update(value).digest("hex");
@@ -87,12 +87,13 @@ export function contentTransferService(context = getDatabase()) {
     owner(actor); z.enum(["published", "draft", "all"]).parse(scope); z.array(z.uuid()).max(100).parse(ids);
     const rows = context.db.select().from(articles).where(ids.length ? inArray(articles.id, ids) : undefined).all();
     if (rows.length > 100) throw new AppError(413, "EXPORT_BATCH_LIMIT", "单次最多100篇，请选择文章分批导出；未截断内容。");
+    const resolve = resolveTaxonomy(context);
     const selected = context.db.transaction(() => rows.flatMap(row => {
       const revisionIds = scope === "all" ? [...new Set([row.draftRevisionId, row.publishedRevisionId].filter(Boolean) as string[])] : [scope === "published" ? row.publishedRevisionId : row.draftRevisionId].filter(Boolean) as string[];
       return revisionIds.map(id => {
         const revision = context.db.select().from(articleRevisions).where(and(eq(articleRevisions.id, id), eq(articleRevisions.articleId, row.id))).get()!;
-        const category = revision.categoryId ? context.db.select().from(categories).where(eq(categories.id, revision.categoryId)).get() : null;
-        const tagRows = context.db.select({ slug: tags.slug, name: tags.name }).from(revisionTags).innerJoin(tags, eq(tags.id, revisionTags.tagId)).where(eq(revisionTags.revisionId, id)).all();
+        const category = resolve.category(revision.categoryId);
+        const tagRows = resolve.tags(context.db.select({ id: revisionTags.tagId }).from(revisionTags).where(eq(revisionTags.revisionId, id)).all().map(tag => tag.id));
         return { row, revision, category, tagRows };
       });
     }));
@@ -104,7 +105,7 @@ export function contentTransferService(context = getDatabase()) {
       const metadata = Object.entries(values).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n");
       const data = Buffer.from(`---\n${metadata}\n---\n\n${markdown}`); files.set(`posts/${item.revision.id}.md`, data); total += data.length;
       if (item.category) taxonomy.set(`category:${item.category.slug}`, { kind: "category", name: item.category.name, slug: item.category.slug });
-      for (const tag of item.tagRows) taxonomy.set(`tag:${tag.slug}`, { kind: "tag", ...tag });
+      for (const tag of item.tagRows) taxonomy.set(`tag:${tag.slug}`, { kind: "tag", name: tag.name, slug: tag.slug });
     }
     for (const [id, name] of imageMap) { const data = (await mediaService(context).file(id)).data; total += data.length; if (total > MAX_TRANSFER_BYTES) throw new AppError(413, "TRANSFER_TOO_LARGE", "配图包超出128MiB，请分批导出。"); files.set(name, data); }
     files.set("manifest.json", Buffer.from(JSON.stringify({ format: "limpid-content-v1", files: [...files].map(([name, data]) => ({ path: name, sha256: hash(data), bytes: data.length })), taxonomy: [...taxonomy.values()] }, null, 2)));
@@ -170,7 +171,7 @@ export function contentTransferService(context = getDatabase()) {
         for (const item of plan.posts) {
           let article = articleService(context).createArticle(actor);
           const draft: DraftInput = { title: item.title, slug: item.slug, markdown: item.markdown, categoryId: item.category ? taxIds.get(`category:${item.category}`)! : null, tagIds: item.tags.map(tag => taxIds.get(`tag:${tag}`)!), pinned: item.pinned, publishedAt: item.publishedAt };
-          article = articleService(context).saveDraft(article.id, draft, article.version, actor); articleIds.push(article.id);
+          article = articleService(context).saveDraft(article.id, draft, article.version, actor, "manual"); articleIds.push(article.id);
         }
         const result: ImportResult = { id, articleIds, mediaIds: plan.images.map(item => item.id), published: false, repeated: false };
         context.db.update(contentImports).set({ state: "completed", result: JSON.stringify(result) }).where(eq(contentImports.id, id)).run(); log(actor, "content.import", id); return result;

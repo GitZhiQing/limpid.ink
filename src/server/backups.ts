@@ -165,6 +165,12 @@ export function databaseInventory(context: DatabaseContext): DatabaseInventory {
     });
     if (count(context, `SELECT count(*) AS total FROM articles a LEFT JOIN article_revisions d ON d.id = a.draft_revision_id AND d.article_id = a.id LEFT JOIN article_revisions p ON p.id = a.published_revision_id AND p.article_id = a.id WHERE d.id IS NULL OR (a.published_revision_id IS NOT NULL AND (p.id IS NULL OR a.first_published_at IS NULL OR a.public_updated_at IS NULL))`)) throw fail("PUBLIC_SNAPSHOT_INVALID", "文章草稿或公开版本指针异常。");
     if (count(context, "SELECT count(*) AS total FROM moments WHERE public_text IS NOT NULL AND published_at IS NULL")) throw fail("PUBLIC_SNAPSHOT_INVALID", "公开小记缺少发布时间。");
+    // Merges and category order (migration 0009); a backup of an older database has neither.
+    const hasColumn = (table: string, column: string) => (context.sqlite.pragma(`table_info(${quoteIdentifier(table)})`) as { name: string }[]).some(item => item.name === column);
+    for (const table of ["categories", "tags"]) {
+      if (hasColumn(table, "merged_into") && count(context, `SELECT count(*) AS total FROM ${table} m LEFT JOIN ${table} t ON t.id = m.merged_into WHERE m.merged_into IS NOT NULL AND (t.id IS NULL OR t.merged_into IS NOT NULL OR m.merged_into = m.id)`)) throw fail("TAXONOMY_MERGE_INVALID", "分类或标签的合并关系异常：目标不存在、指向自己或成链。");
+    }
+    if (hasColumn("categories", "position") && count(context, "SELECT count(*) AS total FROM (SELECT position FROM categories GROUP BY position HAVING count(*) > 1)")) throw fail("CATEGORY_ORDER_INVALID", "分类的排序位置有重复。");
     if (count(context, "SELECT count(*) AS total FROM media WHERE state <> 'ready' AND (EXISTS (SELECT 1 FROM revision_media WHERE media_id = media.id) OR EXISTS (SELECT 1 FROM moment_media WHERE media_id = media.id) OR EXISTS (SELECT 1 FROM settings_media WHERE media_id = media.id))")) throw fail("MEDIA_REFERENCE_INVALID", "内容引用了未就绪媒体，需先修复。");
     const owner = context.db.select().from(adminOwner).get();
     const publicMedia = context.sqlite.prepare(`SELECT m.id FROM media m WHERE m.state = 'ready' AND (EXISTS (SELECT 1 FROM revision_media rm JOIN articles a ON a.published_revision_id = rm.revision_id WHERE rm.media_id = m.id) OR EXISTS (SELECT 1 FROM moment_media mm JOIN moments mo ON mo.id = mm.moment_id WHERE mm.media_id = m.id AND mm.scope = 'public' AND mo.public_text IS NOT NULL) OR EXISTS (SELECT 1 FROM settings_media sm WHERE sm.media_id = m.id)) ORDER BY m.id`).all() as { id: string }[];

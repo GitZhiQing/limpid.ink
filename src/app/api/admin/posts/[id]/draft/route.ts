@@ -7,6 +7,6 @@ export const dynamic = "force-dynamic";
 export async function PUT(request: Request, context: IdContext) {
   return adminWrite(request, async (body, actorId) => {
     const parsed = saveDraftSchema.parse(body);
-    return articleService().saveDraft(await articleId(context), parsed.draft, parsed.expectedVersion, actorId);
+    return articleService().saveDraft(await articleId(context), parsed.draft, parsed.expectedVersion, actorId, parsed.slugMode);
   });
 }

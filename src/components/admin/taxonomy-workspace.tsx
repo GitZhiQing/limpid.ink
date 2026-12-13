@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { apiRequest } from "@/lib/api-client";
-import { type ManagedTaxonomy, type ManagedTaxonomyItem, type TaxonomyUsage } from "@/lib/management";
+import { type TaxonomyUsage } from "@/lib/management";
+import { type TaxonomyOverview as ManagedTaxonomy, type Term as ManagedTaxonomyItem } from "@/lib/taxonomy";
 import { Checklist, PageHeading } from "./admin-page";
 import { OpenButton, PaneHead, PaneSection, SplitView, useSelection, type Selection } from "./ui/detail-pane";
 import { overviewKey } from "./shell/sidebar";
@@ -19,7 +20,7 @@ const NEW = "taxonomy:new";
 // Plain wording: how many public articles use it, and whether drafts or history still do.
 function usage(item: ManagedTaxonomyItem) {
   if (!item.references) return <span className="usage-unused">未被使用</span>;
-  if (item.publishedReferences) return `${item.publishedReferences} 篇公开文章在用`;
+  if (item.publicCount) return `${item.publicCount} 篇公开文章在用`;
   return <span className="cell-muted">仅草稿或历史版本在用</span>;
 }
 
@@ -30,7 +31,7 @@ export function TaxonomyWorkspace({ initial, initialItem }: { initial: ManagedTa
   const selection = useSelection(initialItem, steps);
   // Names and counts show in the sidebar too.
   const setData = (next: ManagedTaxonomy) => { setStoredData(next); void client.invalidateQueries({ queryKey: overviewKey }); };
-  async function refresh() { setData(await apiRequest<ManagedTaxonomy>("/api/admin/taxonomy?managed=1")); }
+  async function refresh() { setData(await apiRequest<ManagedTaxonomy>("/api/admin/taxonomy?full=1")); }
   const openKey = selection.open;
   const found = (["category", "tag"] as const).flatMap(kind => listOf(data, kind).map(item => ({ kind, item }))).find(entry => `${entry.kind}:${entry.item.id}` === openKey) ?? null;
   const row = selection.row;
@@ -112,8 +113,9 @@ function ItemPane({ selection, kind, item, updated }: { selection: Selection; ki
   const [deleting, setDeleting] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const used = useQuery({ queryKey: ["taxonomy", "usage", kind, item.id, item.version], queryFn: () => apiRequest<{ items: TaxonomyUsage[] }>(`/api/admin/taxonomy/${item.id}?kind=${kind}`), enabled: item.references > 0 });
-  const rename = useMutation({ mutationFn: () => apiRequest<ManagedTaxonomy>(`/api/admin/taxonomy/${item.id}`, { method: "PATCH", body: JSON.stringify({ kind, name: name.trim(), expectedVersion: item.version }) }) });
-  const remove = useMutation({ mutationFn: () => apiRequest<ManagedTaxonomy>(`/api/admin/taxonomy/${item.id}`, { method: "DELETE", body: JSON.stringify({ kind, expectedVersion: item.version }) }) });
+  const reload = () => apiRequest<ManagedTaxonomy>("/api/admin/taxonomy?full=1");
+  const rename = useMutation({ mutationFn: async () => { await apiRequest(`/api/admin/taxonomy/${item.id}`, { method: "PATCH", body: JSON.stringify({ kind, name: name.trim(), expectedVersion: item.version }) }); return reload(); } });
+  const remove = useMutation({ mutationFn: async () => { await apiRequest(`/api/admin/taxonomy/${item.id}`, { method: "DELETE", body: JSON.stringify({ kind }) }); return reload(); } });
   const dirty = name.trim() !== item.name;
   useEffect(() => { guard(dirty ? () => window.confirm("新名称还没保存，确定放弃？") : null); return () => guard(null); }, [dirty, guard]);
   return <>

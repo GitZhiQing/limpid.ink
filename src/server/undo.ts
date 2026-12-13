@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase, type DatabaseContext } from "./db";
-import { adminOwner, articles, auditLog, media, redirects, undoActions } from "./db/schema";
+import { adminOwner, articles, auditLog, categories, media, redirects, tags, undoActions } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
 import type { UndoToken } from "@/lib/undo";
 
@@ -13,8 +13,9 @@ export const UNDO_WINDOW_MS = 60_000;
 type Fields = Record<string, unknown>;
 type Snapshot = { fields: Fields; extra?: Record<string, unknown> };
 type Handler = {
-  /** The current values of the fields the action changed; null when the resource is gone. */
-  read(context: DatabaseContext, id: string): Fields | null;
+  /** The current values of the fields the action changed; null when the resource is gone. Actions
+   *  touching several rows read the ones named in their snapshots. */
+  read(context: DatabaseContext, id: string, after?: Snapshot, before?: Snapshot): Fields | null;
   /** Put `before` back. Runs inside the undo transaction after `read` matched `after`. */
   write(context: DatabaseContext, id: string, before: Snapshot, after: Snapshot): void;
   /** Public pages to refresh afterwards. */
@@ -34,7 +35,67 @@ export function publishFields(row: typeof articles.$inferSelect): Fields {
   return { slug: row.slug, publishedRevisionId: row.publishedRevisionId, firstPublishedAt: time(row.firstPublishedAt), publicUpdatedAt: time(row.publicUpdatedAt), publicContentHash: row.publicContentHash, pinned: row.pinned };
 }
 
+/* Categories and tags. The public archive shows names, addresses and (after a merge) redirects, so
+   every one of these refreshes it. */
+const taxonomyPaths = () => ["/archive", "/"];
+function termHandlers(kind: "category" | "tag"): Record<string, Handler> {
+  const table = kind === "category" ? categories : tags;
+  const one = (context: DatabaseContext, id: string) => context.db.select().from(table).where(eq(table.id, id)).get() ?? null;
+  const handlers: Record<string, Handler> = {
+    [`${kind}.change`]: {
+      read: (context, id) => { const row = one(context, id); return row ? { name: row.name, slug: row.slug } : null; },
+      write(context, id, before) {
+        const row = one(context, id)!, slug = String(before.fields.slug);
+        if (slug !== row.slug && context.db.select({ id: table.id }).from(table).where(and(eq(table.slug, slug), ne(table.id, id))).get()) throw conflict("原来的网址名已被别的项目使用，不能撤销。", { code: "UNDO_STALE" });
+        context.db.update(table).set({ name: String(before.fields.name), slug, version: row.version + 1 }).where(eq(table.id, id)).run();
+      },
+      paths: taxonomyPaths
+    },
+    // A merge records, for each item it moved, where that item pointed before.
+    [`${kind}.merge`]: {
+      read(context, _id, after?: Snapshot) {
+        const merged = (after?.fields.merged ?? {}) as Record<string, string | null>;
+        const current: Record<string, string | null> = {};
+        for (const id of Object.keys(merged)) { const row = one(context, id); if (!row) return null; current[id] = row.mergedInto; }
+        return { merged: current };
+      },
+      write(context, _id, before) {
+        for (const [id, target] of Object.entries(before.fields.merged as Record<string, string | null>)) context.db.update(table).set({ mergedInto: target }).where(eq(table.id, id)).run();
+      },
+      paths: taxonomyPaths
+    },
+    [`${kind}.delete`]: {
+      read(context, _id, _after?: Snapshot, before?: Snapshot) {
+        const rows = (before?.fields.rows ?? []) as { id: string }[];
+        return rows.some(row => one(context, row.id)) ? { rows: ["present"] } : { rows: [] };
+      },
+      write(context, _id, before) {
+        for (const row of before.fields.rows as (typeof categories.$inferSelect)[]) {
+          if (context.db.select({ id: table.id }).from(table).where(eq(table.slug, row.slug)).get()) throw conflict("网址名已被新建的项目使用，不能撤销删除。", { code: "UNDO_STALE" });
+          // A category keeps its old place unless another one has taken it since.
+          const value = { ...row } as Record<string, unknown>;
+          if (kind === "category" && context.db.select({ id: categories.id }).from(categories).where(eq(categories.position, Number(value.position))).get()) value.position = (context.db.select({ position: categories.position }).from(categories).all().reduce((max, item) => Math.max(max, item.position), -1)) + 1;
+          context.db.insert(table).values(value as never).run();
+        }
+      },
+      paths: taxonomyPaths
+    }
+  };
+  return handlers;
+}
+
 const handlers: Record<string, Handler> = {
+  "category.order": {
+    read(context) {
+      const positions: Record<string, number> = {};
+      for (const row of context.db.select({ id: categories.id, position: categories.position }).from(categories).all()) positions[row.id] = row.position;
+      return { positions };
+    },
+    write(context, _id, before) {
+      for (const [id, position] of Object.entries(before.fields.positions as Record<string, number>)) context.db.update(categories).set({ position }).where(eq(categories.id, id)).run();
+    },
+    paths: taxonomyPaths
+  },
   // Undoing a first publish returns the article to a draft that was never published; undoing an
   // update puts the previous public version back, with its update time. Redirects the publish added
   // are removed and the ones it removed come back.
@@ -65,6 +126,17 @@ const handlers: Record<string, Handler> = {
     },
     paths: articlePaths
   },
+  // The draft points back at the revision it was before the restore; the restored copy stays in history.
+  "article.restore": {
+    read: (context, id) => { const row = articleRow(context, id); return row && !row.deletedAt ? { draftRevisionId: row.draftRevisionId } : null; },
+    write(context, id, before) {
+      const row = articleRow(context, id)!;
+      const draftSlug = String(before.extra?.draftSlug ?? row.draftSlug);
+      if (draftSlug !== row.draftSlug && context.db.select({ id: articles.id }).from(articles).where(and(ne(articles.id, id), or(eq(articles.slug, draftSlug), eq(articles.draftSlug, draftSlug)))).get()) throw conflict("原来的草稿地址已被另一篇文章使用，不能撤销。", { code: "UNDO_STALE" });
+      context.db.update(articles).set({ draftRevisionId: before.fields.draftRevisionId as string, draftSlug, slugMode: (before.extra?.slugMode === "auto" ? "auto" : "manual"), version: row.version + 1 }).where(eq(articles.id, id)).run();
+    },
+    paths: () => []
+  },
   "article.recycle": {
     read: (context, id) => { const row = articleRow(context, id); return row ? { deletedAt: time(row.deletedAt) } : null; },
     write(context, id, before) {
@@ -83,9 +155,12 @@ const handlers: Record<string, Handler> = {
     paths: () => []
   }
 };
+for (const kind of ["category", "tag"] as const) Object.assign(handlers, termHandlers(kind));
 export type UndoKind = keyof typeof handlers;
 
-const same = (current: Fields, expected: Fields) => Object.keys(expected).every(key => JSON.stringify(current[key] ?? null) === JSON.stringify(expected[key] ?? null));
+// Values compare as JSON with object keys sorted, so the order fields were read in does not matter.
+const canonical = (value: unknown): unknown => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)])) : Array.isArray(value) ? value.map(canonical) : value;
+const same = (current: Fields, expected: Fields) => Object.keys(expected).every(key => JSON.stringify(canonical(current[key] ?? null)) === JSON.stringify(canonical(expected[key] ?? null)));
 
 /** Remember how to reverse an action. Call it inside the action's own transaction, after the change,
  *  so the action and its undo record commit together. Old records are cleared on the way. */
@@ -112,7 +187,7 @@ export function undoService(context: DatabaseContext = getDatabase(), clock: () 
       const handler = handlers[row.kind];
       if (!handler) throw new AppError(500, "UNKNOWN_UNDO", "未知的撤销类型。");
       const before = JSON.parse(row.before) as Snapshot, after = JSON.parse(row.after) as Snapshot;
-      const current = handler.read(context, row.resourceId);
+      const current = handler.read(context, row.resourceId, after, before);
       const result = { kind: row.kind, resourceId: row.resourceId, paths: handler.paths(before, after) };
       if (row.usedAt) {
         if (current && same(current, before.fields)) return result;

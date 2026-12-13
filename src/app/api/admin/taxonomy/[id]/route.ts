@@ -1,28 +1,33 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { adminRead, adminWrite, articleId, type IdContext } from "@/server/admin-route";
-import { changeTaxonomy, taxonomyUsage } from "@/server/taxonomy";
+import { taxonomyService, taxonomyUsage } from "@/server/taxonomy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const version = z.object({ kind: z.enum(["category", "tag"]), expectedVersion: z.number().int().positive() });
-/** Which articles use this category or tag (`?kind=category|tag`). */
+const refresh = () => { revalidatePath("/archive"); revalidatePath("/"); revalidatePath("/posts/[slug]", "page"); };
+
+/** Which articles use this category or tag, or one merged into it (`?kind=category|tag`). */
 export async function GET(request: Request, context: IdContext) {
   return adminRead(request, async () => ({ items: taxonomyUsage(z.enum(["category", "tag"]).parse(new URL(request.url).searchParams.get("kind")), await articleId(context)) }));
 }
+/** Rename or change the address (`{ kind, expectedVersion, name?, slug? }`); returns an undo token.
+ *  `{ kind, expectedVersion, action: "unmerge" }` makes a merged item its own again. */
 export async function PATCH(request: Request, context: IdContext) {
   return adminWrite(request, async (body, actor) => {
-    const parsed = version.extend({ name: z.string().trim().min(1).max(40) }).strict().parse(body);
-    const result = changeTaxonomy(parsed.kind, await articleId(context), parsed.name, parsed.expectedVersion, actor);
-    revalidatePath("/archive"); revalidatePath("/posts/[slug]", "page");
+    const id = await articleId(context);
+    const { action, ...input } = body as Record<string, unknown>;
+    const result = action === "unmerge" ? taxonomyService().unmerge(id, input, actor) : taxonomyService().change(id, input, actor);
+    refresh();
     return result;
   });
 }
+/** Delete one item nothing has used (`{ kind }`); returns an undo token. */
 export async function DELETE(request: Request, context: IdContext) {
   return adminWrite(request, async (body, actor) => {
-    const parsed = version.strict().parse(body);
-    const result = changeTaxonomy(parsed.kind, await articleId(context), null, parsed.expectedVersion, actor);
-    revalidatePath("/archive");
+    const { kind } = z.object({ kind: z.enum(["category", "tag"]) }).passthrough().parse(body);
+    const result = taxonomyService().remove({ kind, ids: [await articleId(context)] }, actor);
+    refresh();
     return result;
   });
 }
