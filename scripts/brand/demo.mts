@@ -72,7 +72,7 @@ async function seed() {
       context.sqlite.prepare("UPDATE articles SET public_updated_at = ? WHERE id = ?").run(Date.parse(publishedAt), article.id);
     }
     const notes = momentService(context);
-    for (const text of moments) { const id = randomUUID(); const created = notes.create(id, text, actor); notes.publish(id, created.version, actor); }
+    for (const text of moments) notes.create({ id: randomUUID(), text }, actor);
     // One unpublished draft, so the admin list shows more than one status.
     const draft = articles.createArticle(actor);
     articles.saveDraft(draft.id, { ...draftValues(draft.draft), title: "关于“慢”的几种写法", markdown: "还在写。" }, draft.version, actor);

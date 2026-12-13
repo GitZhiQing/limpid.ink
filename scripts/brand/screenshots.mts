@@ -28,8 +28,12 @@ await page.goto(`${base}/admin/login`);
 await page.fill("#login-email", env.email); await page.fill("#login-password", env.password);
 await Promise.all([page.waitForURL("**/admin/posts"), page.click(".login-submit")]);
 await page.waitForLoadState("networkidle");
-await page.locator(".admin-post-list a.admin-post-title", { hasText: "SQLite" }).first().click();
-await page.waitForURL("**/edit"); await page.waitForLoadState("networkidle");
-await page.waitForSelector(".cm-content"); await page.waitForTimeout(800);
+// The split view: styled source on the left, the public layout on the right (at this width the
+// article list folds away, as it does for anyone writing in split view on a laptop).
+await page.evaluate(() => localStorage.setItem("limpid:editor-view", "split"));
+await page.locator(".lk-list-item a", { hasText: "SQLite" }).first().click();
+await page.waitForURL(/\/admin\/posts\/[0-9a-f-]{36}$/); await page.waitForLoadState("networkidle");
+await page.waitForSelector(".cm-content"); await page.waitForSelector(".preview-pane[data-state=\"ready\"] h2");
+await page.waitForTimeout(800);
 await shot("editor");
 await browser.close();
