@@ -148,6 +148,11 @@ function normalizeSnapshot(filename: string) {
   try { sqlite.pragma("wal_checkpoint(TRUNCATE)"); sqlite.pragma("journal_mode = DELETE"); }
   finally { sqlite.close(); }
 }
+/** Each table's column names, to tell which tables a migration reshaped. */
+function tableColumns(context: DatabaseContext) {
+  const names = context.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[];
+  return new Map(names.map(({ name }) => [name, (context.sqlite.pragma(`table_info(${quoteIdentifier(name)})`) as { name: string }[]).map(item => item.name).join(",")]));
+}
 function count(context: DatabaseContext, statement: string) { return (context.sqlite.prepare(statement).get() as { total: number }).total; }
 
 export function databaseInventory(context: DatabaseContext): DatabaseInventory {
@@ -164,17 +169,21 @@ export function databaseInventory(context: DatabaseContext): DatabaseInventory {
       return { name, rows, sha256: hash.digest("hex") };
     });
     if (count(context, `SELECT count(*) AS total FROM articles a LEFT JOIN article_revisions d ON d.id = a.draft_revision_id AND d.article_id = a.id LEFT JOIN article_revisions p ON p.id = a.published_revision_id AND p.article_id = a.id WHERE d.id IS NULL OR (a.published_revision_id IS NOT NULL AND (p.id IS NULL OR a.first_published_at IS NULL OR a.public_updated_at IS NULL))`)) throw fail("PUBLIC_SNAPSHOT_INVALID", "文章草稿或公开版本指针异常。");
-    if (count(context, "SELECT count(*) AS total FROM moments WHERE public_text IS NOT NULL AND published_at IS NULL")) throw fail("PUBLIC_SNAPSHOT_INVALID", "公开小记缺少发布时间。");
-    // Merges and category order (migration 0009); a backup of an older database has neither.
+    // Merges and category order (migration 0009) and moments with a visibility (0010); a backup of an
+    // older database has the shapes from before.
     const hasColumn = (table: string, column: string) => (context.sqlite.pragma(`table_info(${quoteIdentifier(table)})`) as { name: string }[]).some(item => item.name === column);
+    const momentsVisible = hasColumn("moments", "visibility");
+    if (!momentsVisible && count(context, "SELECT count(*) AS total FROM moments WHERE public_text IS NOT NULL AND published_at IS NULL")) throw fail("PUBLIC_SNAPSHOT_INVALID", "公开小记缺少发布时间。");
+    if (momentsVisible && count(context, "SELECT count(*) AS total FROM moments WHERE visibility NOT IN ('public', 'private') OR posted_at IS NULL")) throw fail("PUBLIC_SNAPSHOT_INVALID", "小记的可见性或时间异常。");
+    const publicMoment = momentsVisible ? "mo.visibility = 'public' AND mo.deleted_at IS NULL" : "mm.scope = 'public' AND mo.public_text IS NOT NULL";
     for (const table of ["categories", "tags"]) {
       if (hasColumn(table, "merged_into") && count(context, `SELECT count(*) AS total FROM ${table} m LEFT JOIN ${table} t ON t.id = m.merged_into WHERE m.merged_into IS NOT NULL AND (t.id IS NULL OR t.merged_into IS NOT NULL OR m.merged_into = m.id)`)) throw fail("TAXONOMY_MERGE_INVALID", "分类或标签的合并关系异常：目标不存在、指向自己或成链。");
     }
     if (hasColumn("categories", "position") && count(context, "SELECT count(*) AS total FROM (SELECT position FROM categories GROUP BY position HAVING count(*) > 1)")) throw fail("CATEGORY_ORDER_INVALID", "分类的排序位置有重复。");
     if (count(context, "SELECT count(*) AS total FROM media WHERE state <> 'ready' AND (EXISTS (SELECT 1 FROM revision_media WHERE media_id = media.id) OR EXISTS (SELECT 1 FROM moment_media WHERE media_id = media.id) OR EXISTS (SELECT 1 FROM settings_media WHERE media_id = media.id))")) throw fail("MEDIA_REFERENCE_INVALID", "内容引用了未就绪媒体，需先修复。");
     const owner = context.db.select().from(adminOwner).get();
-    const publicMedia = context.sqlite.prepare(`SELECT m.id FROM media m WHERE m.state = 'ready' AND (EXISTS (SELECT 1 FROM revision_media rm JOIN articles a ON a.published_revision_id = rm.revision_id WHERE rm.media_id = m.id) OR EXISTS (SELECT 1 FROM moment_media mm JOIN moments mo ON mo.id = mm.moment_id WHERE mm.media_id = m.id AND mm.scope = 'public' AND mo.public_text IS NOT NULL) OR EXISTS (SELECT 1 FROM settings_media sm WHERE sm.media_id = m.id)) ORDER BY m.id`).all() as { id: string }[];
-    return { schemaHash: digest(JSON.stringify(schema)), tables, publicPosts: count(context, "SELECT count(*) AS total FROM articles WHERE published_revision_id IS NOT NULL"), publicMoments: count(context, "SELECT count(*) AS total FROM moments WHERE public_text IS NOT NULL"), media: count(context, "SELECT count(*) AS total FROM media"), publicMedia: publicMedia.map(item => item.id), developmentOnly: owner?.developmentOnly ?? null };
+    const publicMedia = context.sqlite.prepare(`SELECT m.id FROM media m WHERE m.state = 'ready' AND (EXISTS (SELECT 1 FROM revision_media rm JOIN articles a ON a.published_revision_id = rm.revision_id WHERE rm.media_id = m.id) OR EXISTS (SELECT 1 FROM moment_media mm JOIN moments mo ON mo.id = mm.moment_id WHERE mm.media_id = m.id AND ${publicMoment}) OR EXISTS (SELECT 1 FROM settings_media sm WHERE sm.media_id = m.id)) ORDER BY m.id`).all() as { id: string }[];
+    return { schemaHash: digest(JSON.stringify(schema)), tables, publicPosts: count(context, "SELECT count(*) AS total FROM articles WHERE published_revision_id IS NOT NULL"), publicMoments: count(context, momentsVisible ? "SELECT count(*) AS total FROM moments WHERE visibility = 'public' AND deleted_at IS NULL" : "SELECT count(*) AS total FROM moments WHERE public_text IS NOT NULL"), media: count(context, "SELECT count(*) AS total FROM media"), publicMedia: publicMedia.map(item => item.id), developmentOnly: owner?.developmentOnly ?? null };
   }).deferred();
 }
 
@@ -425,8 +434,11 @@ export function backupService(context: DatabaseContext | null = getDatabase(), c
       const { checksum } = await loadManifest(sourceRoot);
       if (checksum !== source.manifestHash) throw fail("BACKUP_CHECKSUM_FAILED", "备份清单在恢复过程中变化，恢复未成功。");
       const original = openReadonlyDatabase(child(partial, "data/blog.sqlite"));
-      try { if (JSON.stringify(databaseInventory(original)) !== JSON.stringify(source.manifest.inventory)) throw fail("BACKUP_DATABASE_CHANGED", "隔离副本与备份数据库内容不一致。"); }
-      finally { original.sqlite.close(); }
+      let sourceColumns: Map<string, string>;
+      try {
+        if (JSON.stringify(databaseInventory(original)) !== JSON.stringify(source.manifest.inventory)) throw fail("BACKUP_DATABASE_CHANGED", "隔离副本与备份数据库内容不一致。");
+        sourceColumns = tableColumns(original);
+      } finally { original.sqlite.close(); }
       // Revoke copied sessions only in the new dataset. Password hashes, owner, content,
       // historical revisions and public pointers remain unchanged. The source is untouched.
       const database = openDatabase(child(partial, "data/blog.sqlite"));
@@ -450,11 +462,14 @@ export function backupService(context: DatabaseContext | null = getDatabase(), c
       if (!samePath(roundTrip.databasePath, databasePath) || roundTrip.origin !== isolatedConfig.origin || roundTrip.secret !== isolatedConfig.secret || roundTrip.localDevelopment !== isolatedConfig.localDevelopment) throw fail("INVALID_RECOVERY_CONFIG", "隔离配置序列化后不能安全读取，恢复未成功。");
       await writeExclusive(child(partial, "runtime.env"), runtime);
       const checked = openReadonlyDatabase(child(partial, "data/blog.sqlite"));
-      let report: IntegrityReport;
-      try { report = await inspectDataset(checked); }
+      let report: IntegrityReport, restoredColumns: Map<string, string>;
+      try { report = await inspectDataset(checked); restoredColumns = tableColumns(checked); }
       finally { checked.sqlite.close(); }
       const scrubbedTables = new Set(["sessions", "verifications", "rate_limits", "audit_log", "__drizzle_migrations"]);
-      if ((!pendingMigrations && report.inventory.schemaHash !== source.report.inventory.schemaHash) || source.report.inventory.tables.filter(item => !scrubbedTables.has(item.name)).some(item => !report.inventory.tables.some(current => current.name === item.name && current.rows === item.rows && current.sha256 === item.sha256))) throw fail("RESTORE_CONTENT_CHANGED", "隔离恢复改变了账号、内容或媒体记录，恢复未通过验证。");
+      // Tables the applied migrations reshaped (columns added, dropped or rebuilt) cannot match byte for
+      // byte; the public inventory below still has to. Every other table must be exactly as backed up.
+      const reshaped = (name: string) => pendingMigrations > 0 && sourceColumns.get(name) !== restoredColumns.get(name);
+      if ((!pendingMigrations && report.inventory.schemaHash !== source.report.inventory.schemaHash) || source.report.inventory.tables.filter(item => !scrubbedTables.has(item.name) && !reshaped(item.name)).some(item => !report.inventory.tables.some(current => current.name === item.name && current.rows === item.rows && current.sha256 === item.sha256))) throw fail("RESTORE_CONTENT_CHANGED", "隔离恢复改变了账号、内容或媒体记录，恢复未通过验证。");
       if (pendingMigrations) report.warnings.push(`已仅在隔离副本应用 ${pendingMigrations} 个迁移；原备份保留。`);
       if (report.inventory.publicPosts !== source.report.inventory.publicPosts || report.inventory.publicMoments !== source.report.inventory.publicMoments || JSON.stringify(report.inventory.publicMedia) !== JSON.stringify(source.report.inventory.publicMedia)) throw fail("PUBLIC_SNAPSHOT_INVALID", "隔离恢复改变了公开范围。");
       const result: RecoveryResult = { id: recoveryId, backupId: id, root: final, databasePath, runtimeConfig: child(final, "runtime.env"), origin: isolatedConfig.origin, mode, sessionsRevoked, report, isolated: true, authSecretRotated: true };

@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNotNull, lt, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
-import { momentTextSchema, type MomentData, type MomentPage, type PublicMoment } from "@/lib/management";
-import { getDatabase } from "./db";
-import { adminOwner, auditLog, moments, media } from "./db/schema";
+import { createMomentSchema, updateMomentSchema, type AdminMomentPage, type MomentData, type MomentImage, type MomentPage, type PublicMoment } from "@/lib/management";
+import { galleryColumns, imagesMarkdown, mediaUsesSchema, type MediaUse } from "@/lib/media";
+import type { WithUndo } from "@/lib/undo";
+import { draftValues } from "@/lib/content";
+import { getDatabase, type DatabaseContext } from "./db";
+import { adminOwner, auditLog, media, momentMedia, moments } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
-import { mediaUsesSchema, type MediaUse } from "@/lib/media";
-import { assertMediaReady, readMomentMedia, setMomentMedia, imageRecordMap } from "./media";
+import { assertMediaReady, imageRecordMap } from "./media";
+import { recordUndo } from "./undo";
+import { articleService } from "./articles";
 
+/* Moments (plan 7): one text and up to nine images, public or only for the owner, at a time on the
+   timeline. Posting, editing, changing visibility or time, and moving to the recycle bin all happen
+   at once and can be undone. Readers see public moments that are not in the recycle bin. */
+
+type Row = typeof moments.$inferSelect;
 const cursorSchema = z.tuple([z.number().int().nonnegative().max(8640000000000000), z.uuid()]);
 export function parseMomentCursor(value: string) {
   try {
@@ -16,8 +25,51 @@ export function parseMomentCursor(value: string) {
     return { time: new Date(time), id };
   } catch { throw new AppError(400, "INVALID_CURSOR", "小记游标无效，请从第一页重新加载。"); }
 }
+const cursorFor = (row: { postedAt: Date; id: string }) => Buffer.from(JSON.stringify([row.postedAt.getTime(), row.id])).toString("base64url");
+/** Older than the cursor, in timeline order (time, then id, both descending). */
+const olderThan = (cursor: { time: Date; id: string }) => or(lt(moments.postedAt, cursor.time), and(eq(moments.postedAt, cursor.time), lt(moments.id, cursor.id)));
+/** Readers see these. */
+export const momentIsPublic = () => and(eq(moments.visibility, "public"), isNull(moments.deletedAt));
 
-export function momentService(context = getDatabase()) {
+export function readMomentImages(context: DatabaseContext, momentId: string): MediaUse[] {
+  return context.db.select({ mediaId: momentMedia.mediaId, alt: momentMedia.alt, caption: momentMedia.caption, source: momentMedia.source })
+    .from(momentMedia).where(eq(momentMedia.momentId, momentId)).orderBy(asc(momentMedia.position)).all();
+}
+export function writeMomentImages(context: DatabaseContext, momentId: string, input: MediaUse[]) {
+  const items = mediaUsesSchema.parse(input);
+  assertMediaReady(context, items.map(item => item.mediaId));
+  context.db.delete(momentMedia).where(eq(momentMedia.momentId, momentId)).run();
+  if (items.length) context.db.insert(momentMedia).values(items.map((item, position) => ({ ...item, momentId, position }))).run();
+}
+/** The images with their sizes and stored widths, for showing them. */
+export function sizedMomentImages(context: DatabaseContext, uses: MediaUse[]): MomentImage[] {
+  const records = imageRecordMap(context, uses.map(item => item.mediaId));
+  return uses.map(item => {
+    const record = records.get(item.mediaId);
+    const dimensions = record ?? context.db.select({ width: media.width, height: media.height }).from(media).where(eq(media.id, item.mediaId)).get();
+    if (!dimensions) throw new AppError(500, "MISSING_PUBLIC_MEDIA", "公开媒体记录异常。");
+    return { ...item, width: dimensions.width, height: dimensions.height, widths: record?.variants.filter(size => size.key !== "thumb").map(size => size.width) ?? [] };
+  });
+}
+const sameImages = (a: MediaUse[], b: MediaUse[]) => JSON.stringify(a.map(item => [item.mediaId, item.alt, item.caption, item.source])) === JSON.stringify(b.map(item => [item.mediaId, item.alt, item.caption, item.source]));
+
+/** The fields an undo compares and puts back. */
+export function momentFields(context: DatabaseContext, row: Row) {
+  return { text: row.text, images: readMomentImages(context, row.id), visibility: row.visibility, postedAt: row.postedAt.getTime(), deletedAt: row.deletedAt?.getTime() ?? null };
+}
+
+/** A moment's text and images as the body of an article: a paragraph per line, Markdown marks at the
+ *  start of a line escaped so the text reads the same, then the images (a gallery for several). */
+export function momentMarkdown(text: string, images: MediaUse[]) {
+  const escapeLine = (line: string) => line
+    .replace(/^(\s*)(={2,}|-{3,}|\*{3,}|_{3,})\s*$/, (_all, space: string, mark: string) => `${space}\\${mark}`)
+    .replace(/^(\s*)([#>+\-*]|\d+[.)]|`{3,}|~{3,}|\$\$|:{2,})/, (_all, space: string, mark: string) => `${space}\\${mark}`);
+  const paragraphs = text.replace(/\r\n?/g, "\n").split("\n").map(line => line.trimEnd()).filter(line => line.trim()).map(escapeLine);
+  const pictures = images.length ? imagesMarkdown(images, images.length > 1 ? "gallery" : "normal", galleryColumns(images.length)) : "";
+  return [paragraphs.join("\n\n"), pictures].filter(Boolean).join("\n\n");
+}
+
+export function momentService(context: DatabaseContext = getDatabase()) {
   const db = context.db;
   function owner(actorId: string) {
     if (!db.select().from(adminOwner).where(eq(adminOwner.userId, actorId)).get()) throw new AppError(403, "FORBIDDEN", "没有小记管理权限。");
@@ -27,100 +79,143 @@ export function momentService(context = getDatabase()) {
     if (!row) throw missing("没有找到这条小记。");
     return row;
   }
-  function output(row: typeof moments.$inferSelect): MomentData {
-    const live = row.publicText !== null && row.publishedAt !== null;
-    const images = readMomentMedia(context, row.id, "draft");
-    const unchanged = row.text === row.publicText && JSON.stringify(images) === JSON.stringify(readMomentMedia(context, row.id, "public"));
-    return { id: row.id, text: row.text, images, publicText: row.publicText, publishedAt: row.publishedAt?.toISOString() ?? null, savedAt: row.updatedAt.toISOString(), version: row.version,
-      status: live ? unchanged ? "published" : "changed" : row.everPublished ? "withdrawn" : "draft" };
+  function output(row: Row): MomentData {
+    return { id: row.id, text: row.text, images: sizedMomentImages(context, readMomentImages(context, row.id)), visibility: row.visibility, postedAt: row.postedAt.toISOString(), updatedAt: row.updatedAt.toISOString(), version: row.version, deletedAt: row.deletedAt?.toISOString() ?? null };
   }
-  function log(actorId: string, action: string, id: string) {
-    db.insert(auditLog).values({ id: randomUUID(), actorId, action, resourceId: id, createdAt: new Date() }).run();
+  function log(actorId: string, action: string, id: string, details: Record<string, unknown> = {}) {
+    db.insert(auditLog).values({ id: randomUUID(), actorId, action, resourceId: id, details: JSON.stringify(details), createdAt: new Date() }).run();
   }
-  function version(row: typeof moments.$inferSelect, expected: number) {
-    if (row.version !== expected) throw conflict("小记已在另一个窗口更新。本地文字已保留，请重新加载后核对。", { currentVersion: row.version });
+  function checkVersion(row: Row, expected: number) {
+    if (row.version !== expected) throw conflict("这条小记在另一个窗口改过了。你的文字还在输入框里，请重新加载后再改。", { currentVersion: row.version });
   }
-  function create(id: string, text: string, actorId: string, input: MediaUse[] = []) {
-    z.uuid().parse(id); const checked = momentTextSchema.parse(text), images = mediaUsesSchema.parse(input);
-    db.transaction(() => {
+  function notEmpty(text: string, images: MediaUse[]) {
+    if (!text.trim() && !images.length) throw new AppError(400, "EMPTY_MOMENT", "写点文字或放一张图片再发出。");
+  }
+
+  /** Post a moment, now. A repeated request with the same id and content returns the same moment
+   *  (without a second undo). Undoing it moves it to the recycle bin, so nothing typed is lost. */
+  function create(input: z.input<typeof createMomentSchema>, actorId: string): WithUndo<MomentData> {
+    const { id, text, images, visibility } = createMomentSchema.parse(input);
+    notEmpty(text, images);
+    const undo = db.transaction(() => {
       owner(actorId);
       const existing = db.select().from(moments).where(eq(moments.id, id)).get();
       if (existing) {
-        if (existing.text !== checked || JSON.stringify(readMomentMedia(context, id, "draft")) !== JSON.stringify(images) || existing.everPublished) throw conflict("小记创建请求已处理，请重新加载列表。");
-        return;
+        if (existing.text !== text || !sameImages(readMomentImages(context, id), images)) throw conflict("这条小记已经发出过，请重新加载。");
+        return undefined;
       }
       const now = new Date();
-      db.insert(moments).values({ id, text: checked, version: 1, createdAt: now, updatedAt: now }).run();
-      setMomentMedia(context, id, "draft", images);
-      log(actorId, "moment.create", id);
+      db.insert(moments).values({ id, text, visibility, postedAt: now, version: 1, createdAt: now, updatedAt: now }).run();
+      writeMomentImages(context, id, images);
+      log(actorId, "moment.create", id, { visibility });
+      return recordUndo(context, { actorId, kind: "moment.create", resourceId: id, before: { fields: { deletedAt: now.getTime() } }, after: { fields: { deletedAt: null } } });
     }, { behavior: "immediate" });
-    return output(read(id));
+    return { ...output(read(id)), ...(undo && { undo }) };
   }
-  function save(id: string, text: string, expectedVersion: number, actorId: string, input?: MediaUse[]) {
-    const checked = momentTextSchema.parse(text), images = mediaUsesSchema.parse(input ?? readMomentMedia(context, id, "draft"));
+
+  /** Change any of text, images, visibility and time. Only what differs is written; the undo puts
+   *  exactly those fields back. */
+  function update(id: string, input: z.input<typeof updateMomentSchema>, actorId: string): WithUndo<MomentData> {
+    const patch = updateMomentSchema.parse(input);
+    if (patch.postedAt && new Date(patch.postedAt).getTime() > Date.now() + 60_000) throw new AppError(400, "FUTURE_MOMENT", "小记的时间不能晚于现在。");
+    const undo = db.transaction(() => {
+      owner(actorId);
+      const row = read(id);
+      if (row.deletedAt) throw new AppError(409, "MOMENT_RECYCLED", "这条小记在回收站里，请先恢复。");
+      checkVersion(row, patch.expectedVersion);
+      const current = momentFields(context, row);
+      const next = {
+        text: patch.text ?? current.text, images: patch.images ?? current.images,
+        visibility: patch.visibility ?? current.visibility, postedAt: patch.postedAt ? new Date(patch.postedAt).getTime() : current.postedAt
+      };
+      notEmpty(next.text, next.images);
+      const changed = (["text", "images", "visibility", "postedAt"] as const).filter(key => key === "images" ? !sameImages(current.images, next.images) : current[key] !== next[key]);
+      if (!changed.length) return undefined;
+      if (changed.includes("images")) writeMomentImages(context, id, next.images);
+      db.update(moments).set({ text: next.text, visibility: next.visibility, postedAt: new Date(next.postedAt), version: row.version + 1, updatedAt: new Date() }).where(eq(moments.id, id)).run();
+      log(actorId, changed.length === 1 && changed[0] === "visibility" ? `moment.${next.visibility}` : "moment.update", id, { fields: changed });
+      const pick = (source: Record<string, unknown>) => Object.fromEntries(changed.map(key => [key, source[key]]));
+      return recordUndo(context, { actorId, kind: "moment.update", resourceId: id, before: { fields: pick(current) }, after: { fields: pick(next) } });
+    }, { behavior: "immediate" });
+    return { ...output(read(id)), ...(undo && { undo }) };
+  }
+
+  /** Move to the recycle bin. */
+  function remove(id: string, expectedVersion: number, actorId: string): WithUndo<MomentData> {
+    const undo = db.transaction(() => {
+      owner(actorId);
+      const row = read(id);
+      if (row.deletedAt) return undefined;
+      checkVersion(row, expectedVersion);
+      const deletedAt = new Date();
+      db.update(moments).set({ deletedAt, version: row.version + 1 }).where(eq(moments.id, id)).run();
+      log(actorId, "moment.recycle", id);
+      return recordUndo(context, { actorId, kind: "moment.recycle", resourceId: id, before: { fields: { deletedAt: null } }, after: { fields: { deletedAt: deletedAt.getTime() } } });
+    }, { behavior: "immediate" });
+    return { ...output(read(id)), ...(undo && { undo }) };
+  }
+
+  /** Back from the recycle bin, at its old place on the timeline. */
+  function restore(id: string, expectedVersion: number, actorId: string): MomentData {
     db.transaction(() => {
-      owner(actorId); const row = read(id); version(row, expectedVersion);
-      if (row.text === checked && JSON.stringify(images) === JSON.stringify(readMomentMedia(context, id, "draft"))) return;
-      setMomentMedia(context, id, "draft", images);
-      db.update(moments).set({ text: checked, updatedAt: new Date(), version: row.version + 1 }).where(eq(moments.id, id)).run();
-      log(actorId, "moment.save", id);
+      owner(actorId);
+      const row = read(id);
+      if (!row.deletedAt) return;
+      checkVersion(row, expectedVersion);
+      db.update(moments).set({ deletedAt: null, version: row.version + 1 }).where(eq(moments.id, id)).run();
+      log(actorId, "moment.recover", id);
     }, { behavior: "immediate" });
     return output(read(id));
   }
-  function publish(id: string, expectedVersion: number, actorId: string) {
-    db.transaction(() => {
-      owner(actorId); const row = read(id);
-      const images = readMomentMedia(context, id, "draft");
-      const same = JSON.stringify(images) === JSON.stringify(readMomentMedia(context, id, "public")) && row.publicText === row.text && row.publishedAt;
-      if (row.version === expectedVersion + 1 && same) return;
-      version(row, expectedVersion);
-      if (!row.text.trim() && !images.length) throw new AppError(400, "EMPTY_MOMENT", "发布前请填写小记文字或选择图片。");
-      assertMediaReady(context, images.map(item => item.mediaId));
-      if (same) return;
-      setMomentMedia(context, id, "public", images);
-      const now = new Date();
-      db.update(moments).set({ publicText: row.text, everPublished: true, publishedAt: row.publishedAt ?? now, version: row.version + 1, updatedAt: now }).where(eq(moments.id, id)).run();
-      log(actorId, "moment.publish", id);
-    }, { behavior: "immediate" });
-    return output(read(id));
+
+  /** A new article draft from this moment's text and images (plan 7.3). The moment stays as it is. */
+  function toArticle(id: string, actorId: string) {
+    owner(actorId);
+    const row = read(id);
+    if (row.deletedAt) throw new AppError(409, "MOMENT_RECYCLED", "这条小记在回收站里，请先恢复。");
+    const articles = articleService(context);
+    const created = articles.createArticle(actorId);
+    const saved = articles.saveDraft(created.id, { ...draftValues(created.draft), markdown: momentMarkdown(row.text, readMomentImages(context, id)) }, created.version, actorId);
+    log(actorId, "moment.to-article", id, { articleId: saved.id });
+    return saved;
   }
-  function unpublish(id: string, expectedVersion: number, actorId: string) {
-    db.transaction(() => {
-      owner(actorId); const row = read(id);
-      if (row.publicText === null && row.version === expectedVersion + 1) return;
-      version(row, expectedVersion);
-      if (row.publicText === null) return;
-      db.update(moments).set({ publicText: null, version: row.version + 1, updatedAt: new Date() }).where(eq(moments.id, id)).run();
-      log(actorId, "moment.unpublish", id);
-    }, { behavior: "immediate" });
-    return output(read(id));
+
+  /** The admin timeline: everything not in the recycle bin, newest first. `through` (a moment's id)
+   *  makes the first page reach at least that far, for links that point at one. */
+  function listAdmin({ cursor = "", limit = 30, through }: { cursor?: string; limit?: number; through?: string } = {}): AdminMomentPage {
+    let size = Math.min(100, Math.max(1, Math.trunc(limit)));
+    if (through && !cursor && z.uuid().safeParse(through).success) {
+      const target = db.select().from(moments).where(and(eq(moments.id, through), isNull(moments.deletedAt))).get();
+      if (target) {
+        const newer = db.select({ n: count() }).from(moments).where(and(isNull(moments.deletedAt), or(gt(moments.postedAt, target.postedAt), and(eq(moments.postedAt, target.postedAt), gt(moments.id, target.id))))).get()?.n ?? 0;
+        size = Math.min(1000, Math.max(size, newer + 10));
+      }
+    }
+    const after = cursor ? parseMomentCursor(cursor) : null;
+    const rows = db.select().from(moments).where(and(isNull(moments.deletedAt), after ? olderThan(after) : undefined))
+      .orderBy(desc(moments.postedAt), desc(moments.id)).limit(size + 1).all();
+    const page = rows.slice(0, size);
+    return { items: page.map(output), nextCursor: rows.length > size && page.length ? cursorFor(page.at(-1)!) : null };
   }
-  function listAdmin(status = "all") {
-    const rows = db.select().from(moments).orderBy(desc(moments.updatedAt), desc(moments.id)).all().map(output);
-    return rows.filter(row => status === "all" || row.status === status);
-  }
+
   function listPublic(cursor = "", requestedLimit = 6): MomentPage {
     const limit = Math.min(20, Math.max(1, Math.trunc(requestedLimit)));
     const after = cursor ? parseMomentCursor(cursor) : null;
-    const condition = after ? or(lt(moments.publishedAt, after.time), and(eq(moments.publishedAt, after.time), lt(moments.id, after.id))) : undefined;
-    const found = db.select({ id: moments.id, text: moments.publicText, publishedAt: moments.publishedAt }).from(moments)
-      .where(and(isNotNull(moments.publicText), isNotNull(moments.publishedAt), condition))
-      .orderBy(desc(moments.publishedAt), desc(moments.id)).limit(limit + 1).all();
+    const found = db.select().from(moments).where(and(momentIsPublic(), after ? olderThan(after) : undefined))
+      .orderBy(desc(moments.postedAt), desc(moments.id)).limit(limit + 1).all();
     const hasMore = found.length > limit;
-    const items = found.slice(0, limit).map(row => publicOutput(row));
-    const last = items.at(-1);
-    return { items, hasMore, nextCursor: hasMore && last ? Buffer.from(JSON.stringify([new Date(last.publishedAt).getTime(), last.id])).toString("base64url") : null };
+    const page = found.slice(0, limit);
+    return { items: page.map(publicOutput), hasMore, nextCursor: hasMore && page.length ? cursorFor(page.at(-1)!) : null };
   }
-  function publicOutput(row: { id: string; text: string | null; publishedAt: Date | null }): PublicMoment {
-    if (row.text === null || row.publishedAt === null) throw missing("小记不存在或未公开。");
-    const uses = readMomentMedia(context, row.id, "public"), records = imageRecordMap(context, uses.map(item => item.mediaId));
-    return { id: row.id, text: row.text, publishedAt: row.publishedAt.toISOString(), images: uses.map(item => {
-      const record = records.get(item.mediaId);
-      const dimensions = record ?? db.select({ width: media.width, height: media.height }).from(media).where(eq(media.id, item.mediaId)).get();
-      if (!dimensions) throw new AppError(500, "MISSING_PUBLIC_MEDIA", "公开媒体记录异常。");
-      return { ...item, width: dimensions.width, height: dimensions.height, widths: record?.variants.filter(size => size.key !== "thumb").map(size => size.width) ?? [] };
-    }) };
+  function publicOutput(row: Row): PublicMoment {
+    if (row.visibility !== "public" || row.deletedAt) throw missing("小记不存在或未公开。");
+    return { id: row.id, text: row.text, publishedAt: row.postedAt.toISOString(), images: sizedMomentImages(context, readMomentImages(context, row.id)) };
   }
-  function getPublic(id: string) { z.uuid().parse(id); const row = read(id); return publicOutput({ id: row.id, text: row.publicText, publishedAt: row.publishedAt }); }
-  return { create, save, publish, unpublish, listAdmin, listPublic, getPublic, get: (id: string) => output(read(id)) };
+  function getPublic(id: string) {
+    if (!z.uuid().safeParse(id).success) throw missing("小记不存在或未公开。");
+    const row = db.select().from(moments).where(eq(moments.id, id)).get();
+    if (!row) throw missing("小记不存在或未公开。");
+    return publicOutput(row);
+  }
+  return { create, update, remove, restore, toArticle, listAdmin, listPublic, getPublic, get: (id: string) => output(read(id)) };
 }

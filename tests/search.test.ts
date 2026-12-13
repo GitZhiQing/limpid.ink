@@ -30,7 +30,7 @@ beforeAll(async () => {
   const recycled = write("回收站里的备份文章", "recycled-backup", "备份");
   articles.recycle(recycled.id, recycled.version, owner);
   ids.recycled = recycled.id;
-  ids.moment = momentService(context).create(randomUUID(), "今天整理了一下备份脚本。", owner).id;
+  ids.moment = momentService(context).create({ id: randomUUID(), text: "今天整理了一下备份脚本。" }, owner).id;
   ids.category = createTaxonomy({ kind: "category", name: "技术", slug: "tech" }, context, owner).id;
   ids.tag = createTaxonomy({ kind: "tag", name: "自托管", slug: "self-hosting" }, context, owner).id;
   const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 120, g: 120, b: 120 } } }).png().toBuffer();
@@ -50,7 +50,7 @@ describe("后台搜索", () => {
     expect(result.articles[0].detail.length).toBeLessThanOrEqual(40);
     expect(result.articles[0].href).toBe(`/admin/posts/${ids.body}`);
     expect(result.moments.map(item => item.id)).toEqual([ids.moment]);
-    expect(result.moments[0].href).toBe(`/admin/moments?item=moment:${ids.moment}`);
+    expect(result.moments[0].href).toBe(`/admin/moments?item=${ids.moment}`);
     expect(result.media.map(item => item.id)).toEqual([ids.media]);
   });
   it("标题命中排在前面，并显示网址", () => {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
 import { bytesLabel, mediaUrl, type MediaInfo, type MediaList, type MediaReference, type MediaView } from "@/lib/media";
-import { UploadControl, dropZone, usePageImagePaste, useUploadFiles } from "./media-picker";
+import { UploadControl, dropZone, usePageImagePaste, useUploadFiles } from "./media-upload-control";
 import { MediaRepairTools } from "./media-repair-tools";
 import { OpenButton, PaneHead, PaneSection, SplitView, useSelection, type Selection } from "./ui/detail-pane";
 import { FilterChips, PageHeading, Toolbar } from "./admin-page";
@@ -16,7 +16,7 @@ import type { UndoToken } from "@/lib/undo";
 
 const uploaded = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
 const stateLabels = { processing: "上传未完成", failed: "上传失败", recycled: "已回收", ready: "" } as const;
-const href = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=moment:${reference.id}` : "/admin/settings";
+const href = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/settings";
 
 export function MediaWorkspace({ initial, initialItem }: { initial: MediaList; initialItem: string | null }) {
   const client = useQueryClient();

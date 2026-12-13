@@ -50,7 +50,7 @@ describe("侧栏计数", () => {
     articles.unpublish(withdrawn.id, withdrawn.version, owner);
     const binned = write("回收", { categoryId: essay.id, tagIds: tagIds.slice(0, 6) });
     articles.recycle(binned.id, binned.version, owner);
-    momentService(context).create(randomUUID(), "一条小记", owner);
+    momentService(context).create({ id: randomUUID(), text: "一条小记" }, owner);
 
     const overview = adminOverview(owner, context);
     expect(overview.articles).toEqual({ all: 4, draft: 1, published: 1, changed: 1, withdrawn: 1 });

@@ -358,3 +358,63 @@
   .lk-tags-page .lk-segments { flex-wrap: wrap; }
   .lk-table-tools input[type="search"] { width: 100%; }
 }
+
+/* ---------- Moments (plan 7) ----------
+   The public timeline, 640px wide like the public page, with the composer on top. Times and actions
+   share the first line of each moment; the actions appear on hover or focus. */
+.lk-moments-column { max-width: 640px; }
+.lk-moments .lk-timeline { margin: 32px 0 0; padding-top: 0; list-style: none; }
+.lk-moments-empty { margin: 32px 0 0; color: var(--lk-faint); font-size: 14px; }
+.lk-moments-more { margin: 24px 0 0 var(--moment-rail, 26px); }
+.lk-moment { outline: none; }
+.lk-moment[data-flash] .lk-moment-body, .lk-moment:focus-visible .lk-moment-body { box-shadow: -10px 0 0 var(--lk-paper), -12px 0 0 var(--lk-link); }
+.lk-moment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 19px; }
+.lk-moment-head .moment-time { text-decoration: none; }
+.lk-moment-private { color: var(--lk-warn, #8a5a10); font: 12px/19px var(--font-sans); }
+.lk-moment[data-private] .lk-moment-body { color: var(--lk-ink-2); }
+.lk-moment[data-private]::before { border-style: dashed; }
+.lk-moment-tools { position: relative; display: inline-flex; align-items: center; gap: 2px; margin: -6px 0; opacity: 0; transition: opacity var(--lk-ease); }
+.lk-moment:hover .lk-moment-tools, .lk-moment:focus-within .lk-moment-tools, .lk-moment-tools:has([data-state="open"]) { opacity: 1; }
+.lk-moment-tools .lk-icon-button { width: 28px; height: 28px; }
+.lk-moment-time-anchor { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; }
+.lk-moment-body > p { margin: 4px 0 0; font: 16px/1.85 var(--font-sans); white-space: pre-line; overflow-wrap: anywhere; }
+.lk-moment[data-editing] .lk-composer { margin-top: 8px; }
+
+/* The composer: a quiet box that grows with the text; the image strip under it; one line of controls. */
+.lk-composer { position: relative; padding: 12px 14px 10px; border: 1px solid var(--lk-line-2); border-radius: var(--lk-radius-lg); background: var(--lk-paper); transition: border-color var(--lk-ease), box-shadow var(--lk-ease); }
+.lk-composer:focus-within { border-color: var(--lk-link); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lk-link) 12%, transparent); }
+.lk-composer-text { width: 100%; min-height: 58px; max-height: 60vh; padding: 0 !important; overflow-y: auto; border: 0 !important; background: transparent !important; color: var(--lk-ink); font: 16px/1.85 var(--font-sans) !important; resize: none; box-shadow: none !important; }
+.lk-composer-text:focus { outline: none; }
+.lk-composer-text::placeholder { color: var(--color-placeholder); }
+.lk-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; padding: 0; list-style: none; }
+.lk-strip-item { position: relative; width: 72px; height: 72px; border-radius: var(--lk-radius); background: var(--lk-wash); }
+.lk-strip-item[data-dragging] { z-index: 2; box-shadow: var(--lk-shadow-pop); }
+.lk-strip-item img { display: block; width: 72px; height: 72px; border-radius: var(--lk-radius); object-fit: cover; }
+.lk-strip-item:is([data-state="waiting"], [data-state="uploading"], [data-state="processing"]) img { opacity: .6; }
+.lk-strip-item[data-state="failed"] img { opacity: .35; }
+.lk-strip-thumb { display: block; padding: 0; border-radius: var(--lk-radius); cursor: grab; touch-action: none; }
+.lk-strip-thumb:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 2px; }
+.lk-strip-noted { position: absolute; left: 5px; bottom: 5px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+.lk-strip-remove { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--lk-ink-2); color: #fff; font-size: 12px; line-height: 20px; opacity: 0; transition: opacity var(--lk-ease); }
+.lk-strip-item:hover .lk-strip-remove, .lk-strip-remove:focus-visible, .lk-strip-item[data-state="failed"] .lk-strip-remove { opacity: 1; }
+.lk-strip-progress { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .7); }
+.lk-strip-progress::after { content: ""; display: block; width: var(--progress, 0%); height: 100%; border-radius: 2px; background: var(--lk-link); transition: width 160ms linear; }
+.lk-strip-failed { position: absolute; inset: 0; display: grid; place-items: center; }
+.lk-strip-failed .lk-link-button { padding: 2px 6px; border-radius: var(--lk-radius); background: var(--lk-paper); color: var(--lk-danger); font-size: 12px; }
+.lk-strip-pop { width: 300px; }
+.lk-composer-notice { margin: 6px 0 0; color: var(--lk-muted); font-size: 12px; }
+.lk-composer-error { margin: 8px 0 0; color: var(--lk-danger); font-size: 13px; }
+.lk-composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
+.lk-composer-bar > .lk-quiet-button:first-child { margin-left: -10px; color: var(--lk-muted); }
+.lk-composer-bar > .lk-quiet-button:first-child:hover:not(:disabled) { color: var(--lk-ink); }
+.lk-composer-private { display: inline-flex; align-items: center; gap: 6px; color: var(--lk-muted); font-size: 13px; cursor: pointer; }
+.lk-composer-private input { width: 14px; height: 14px; }
+.lk-composer-limits { display: inline-flex; gap: 10px; margin-left: auto; color: var(--lk-faint); font-size: 12px; }
+.lk-composer-limits [data-over] { color: var(--lk-danger); }
+.lk-composer-limits:empty + * { margin-left: auto; }
+.lk-composer-submit { min-width: 64px; }
+@media (max-width: 640px) {
+  .lk-moments .lk-timeline { margin-top: 24px; }
+  .lk-moment-tools { opacity: 1; }
+  .lk-composer { padding: 10px 12px 8px; }
+}

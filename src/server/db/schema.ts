@@ -174,16 +174,21 @@ export const redirects = sqliteTable("redirects", {
   createdAt: createdAt()
 });
 
+/** A moment: one text, public or only for the owner, at a time on the timeline that can be changed
+ *  (migration 0010; before it, a draft and a public snapshot). */
 export const moments = sqliteTable("moments", {
   id: text("id").primaryKey(),
   text: text("text").notNull(),
-  publicText: text("public_text"),
-  publishedAt: integer("published_at", { mode: "timestamp_ms" }),
-  everPublished: integer("ever_published", { mode: "boolean" }).notNull().default(false),
+  visibility: text("visibility", { enum: ["public", "private"] }).notNull().default("public"),
+  postedAt: integer("posted_at", { mode: "timestamp_ms" }).notNull(),
   version: integer("version").notNull().default(1),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`)
-}, table => [index("moments_cursor_idx").on(table.publishedAt, table.id)]);
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
+  deletedAt: integer("deleted_at", { mode: "timestamp_ms" })
+}, table => [
+  index("moments_timeline_idx").on(table.postedAt, table.id), index("moments_deleted_idx").on(table.deletedAt),
+  check("moments_visibility", sql`${table.visibility} IN ('public', 'private')`)
+]);
 
 export const media = sqliteTable("media", {
   id: text("id").primaryKey(),
@@ -221,10 +226,9 @@ export const revisionMedia = sqliteTable("revision_media", {
 export const momentMedia = sqliteTable("moment_media", {
   momentId: text("moment_id").notNull().references(() => moments.id, { onDelete: "restrict" }),
   mediaId: text("media_id").notNull().references(() => media.id, { onDelete: "restrict" }),
-  scope: text("scope", { enum: ["draft", "public"] }).notNull(),
   position: integer("position").notNull(),
   alt: text("alt").notNull(), caption: text("caption").notNull(), source: text("source").notNull()
-}, table => [primaryKey({ columns: [table.momentId, table.scope, table.position] }), index("moment_media_lookup").on(table.mediaId)]);
+}, table => [primaryKey({ columns: [table.momentId, table.position] }), index("moment_media_lookup").on(table.mediaId)]);
 
 export const settingsMedia = sqliteTable("settings_media", {
   mediaId: text("media_id").primaryKey().references(() => media.id, { onDelete: "restrict" })

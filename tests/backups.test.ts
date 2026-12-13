@@ -54,9 +54,8 @@ beforeAll(async () => {
   let withdrawn = articles.createArticle(actor);
   withdrawn = articles.saveDraft(withdrawn.id, { ...draftValues(withdrawn.draft), title: "撤回正文", slug: "backup-withdrawn", markdown: "曾经公开，现已撤回" }, withdrawn.version, actor);
   withdrawn = articles.publish(withdrawn.id, withdrawn.draft.id, withdrawn.version, actor); articles.unpublish(withdrawn.id, withdrawn.version, actor); withdrawnId = withdrawn.id;
-  let moment = momentService(context).create(randomUUID(), "公开小记", actor, [{ mediaId: first.id, alt: "小记描述", caption: "小记图注", source: "" }]);
-  moment = momentService(context).publish(moment.id, moment.version, actor);
-  momentService(context).save(moment.id, "私人小记草稿", moment.version, actor, [{ mediaId: second.id, alt: "草稿描述", caption: "草稿图注", source: "" }]);
+  momentService(context).create({ id: randomUUID(), text: "公开小记", images: [{ mediaId: first.id, alt: "小记描述", caption: "小记图注", source: "" }] }, actor);
+  momentService(context).create({ id: randomUUID(), text: "私人小记", images: [{ mediaId: second.id, alt: "私人描述", caption: "私人图注", source: "" }], visibility: "private" }, actor);
   service = backupService(context, config);
   backup = await service.create(actor);
 });

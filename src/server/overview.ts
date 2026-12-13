@@ -5,6 +5,7 @@ import { AppError } from "./errors";
 import { bytesLabel } from "@/lib/media";
 import { SIDEBAR_TAGS, type AdminOverview, type ArticleCounts, type TrashItem } from "@/lib/overview";
 
+const momentDay = (value: Date) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(value).replaceAll("/", ".");
 function owner(context: DatabaseContext, actorId: string) {
   if (!context.db.select().from(adminOwner).where(eq(adminOwner.userId, actorId)).get()) throw new AppError(403, "FORBIDDEN", "没有博客管理权限。");
 }
@@ -33,23 +34,25 @@ export function adminOverview(actorId: string, context: DatabaseContext = getDat
   const recycledArticles = db.select({ n: sql<number>`count(*)` }).from(articles).where(isNotNull(articles.deletedAt)).get()?.n ?? 0;
   return {
     articles: counts,
-    moments: count(moments),
+    moments: count(moments, isNull(moments.deletedAt)),
     media: count(media, ne(media.state, "recycled")),
-    trash: recycledArticles + count(media, eq(media.state, "recycled")),
+    trash: recycledArticles + count(moments, isNotNull(moments.deletedAt)) + count(media, eq(media.state, "recycled")),
     categories: categoryRows,
     tags: tagRows.filter(tag => tag.count > 0).slice(0, SIDEBAR_TAGS),
     tagTotal: tagRows.length
   };
 }
 
-/** Everything in the recycle bin, most recently moved in first: articles and images. Moments join
- *  when they get a recycle bin of their own. An image's moving-in time comes from the audit log. */
+/** Everything in the recycle bin, most recently moved in first: articles, moments and images. An
+ *  image's moving-in time comes from the audit log. */
 export function listTrash(actorId: string, context: DatabaseContext = getDatabase()): TrashItem[] {
   owner(context, actorId);
   const db = context.db;
   const articleItems: TrashItem[] = db.select({ id: articles.id, version: articles.version, title: articleRevisions.title, slug: articleRevisions.slug, deletedAt: articles.deletedAt, head: sql<string>`substr(${articleRevisions.markdown}, 1, 60)` })
     .from(articles).innerJoin(articleRevisions, eq(articles.draftRevisionId, articleRevisions.id)).where(isNotNull(articles.deletedAt)).all()
     .map(row => ({ kind: "article", id: row.id, version: row.version, title: row.title || row.head.replace(/\s+/g, " ").trim().slice(0, 30) || "未命名草稿", detail: `/posts/${row.slug}`, deletedAt: row.deletedAt?.toISOString() ?? null }));
+  const momentItems: TrashItem[] = db.select().from(moments).where(isNotNull(moments.deletedAt)).all()
+    .map(row => ({ kind: "moment", id: row.id, version: row.version, title: row.text.replace(/\s+/g, " ").trim().slice(0, 40) || "图片小记", detail: momentDay(row.postedAt), deletedAt: row.deletedAt!.toISOString() }));
   const images = db.select().from(media).where(eq(media.state, "recycled")).all();
   const recycledAt = new Map(images.length ? db.select({ id: auditLog.resourceId, at: sql<number>`max(${auditLog.createdAt})` }).from(auditLog)
     .where(and(eq(auditLog.action, "media.recycle"), inArray(auditLog.resourceId, images.map(image => image.id)))).groupBy(auditLog.resourceId).all().map(row => [row.id, row.at]) : []);
@@ -57,5 +60,5 @@ export function listTrash(actorId: string, context: DatabaseContext = getDatabas
     const at = recycledAt.get(row.id);
     return { kind: "media", id: row.id, version: row.version, title: row.originalName, detail: `${row.width} × ${row.height} · ${bytesLabel(row.bytes)}`, deletedAt: at ? new Date(at).toISOString() : null };
   });
-  return [...articleItems, ...mediaItems].sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? "") || a.title.localeCompare(b.title));
+  return [...articleItems, ...momentItems, ...mediaItems].sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? "") || a.title.localeCompare(b.title));
 }

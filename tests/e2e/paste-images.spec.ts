@@ -100,27 +100,30 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
   await expect(page.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
   expect((await draft(context, created.id)).markdown).toBe(before);
 
-  // 5. Moments: paste a screenshot into the text box and drop a photo onto the composer. Both show
-  //    progress in the image list, saving waits for them, and they save in the order they were added.
+  // 5. Moments: paste a screenshot into the box and drop a photo onto it. Both show progress in the
+  //    image strip, the button waits for them ("等 1 张图片…"), and they post in the order added.
   await page.goto("/admin/moments");
-  await page.getByRole("button", { name: "写小记", exact: true }).click();
-  const note = page.getByRole("textbox", { name: "小记文字", exact: true });
+  const note = page.getByRole("textbox", { name: "小记文字", exact: true }).first();
   await note.fill(`粘贴图片的小记 ${suffix}`);
   let releaseMoment!: () => void;
   const heldMoment = new Promise<void>(resolve => { releaseMoment = resolve; });
   await page.route("**/api/admin/media", async route => { if (route.request().method() === "POST") await heldMoment; await route.continue(); });
   await paste(note, [screenshot]);
-  await expect(page.locator(".moment-image-pending")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "保存草稿", exact: true })).toBeDisabled();
+  const strip = page.locator(".lk-composer").first().locator(".lk-strip-item");
+  await expect(strip).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "等 1 张图片…", exact: true })).toBeDisabled();
   await expect(note).toHaveValue(`粘贴图片的小记 ${suffix}`);
   releaseMoment();
-  await expect(page.locator(".moment-image-pending")).toHaveCount(0, { timeout: 20000 });
+  await expect(page.getByRole("button", { name: "发出", exact: true })).toBeEnabled({ timeout: 20000 });
   await page.unroute("**/api/admin/media");
-  await drop(page.locator(".moment-compose"), [photo]);
-  await expect(page.locator(".moment-image-edit:not(.moment-image-pending)")).toHaveCount(2, { timeout: 20000 });
+  await drop(page.locator(".lk-composer").first(), [photo]);
+  await expect(page.getByRole("button", { name: "发出", exact: true })).toBeEnabled({ timeout: 20000 });
+  await expect(strip).toHaveCount(2);
+  await page.getByRole("button", { name: /^第 2 张图片/ }).click();
   await page.getByRole("textbox", { name: "第2张描述", exact: true }).fill("拖进来的照片");
-  await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-  await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("已保存");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "发出", exact: true }).click();
+  await expect(page.locator(".lk-toast")).toContainText("已发出");
   const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { text: string }) => item.text === `粘贴图片的小记 ${suffix}`);
   expect(moment.images).toHaveLength(2);
   expect(moment.images[1].alt).toBe("拖进来的照片");
@@ -142,11 +145,13 @@ test("一次粘贴超过 9 张时，小记只收前 9 张并说明原因", async
   const files = await Promise.all(Array.from({ length: 10 }, (_, index) => payload(`批量-${index}.png`, "image/png", Buffer.concat([tiny]))));
   await page.goto("/admin/moments");
   await page.route("**/api/admin/media", route => route.request().method() === "POST" ? route.abort("failed") : route.continue());
-  // Pasting images on the page itself (not in a field) opens a new moment with them.
+  // Pasting images on the page itself (not in a field) puts them in the box.
+  await page.locator(".lk-moments").click({ position: { x: 5, y: 5 } });
   await paste(page.locator("body"), files);
-  await expect(page.getByRole("region", { name: "写一条小记" })).toBeVisible();
-  await expect(page.locator(".moment-image-pending")).toHaveCount(9);
-  await expect(page.locator(".moment-image-notice")).toContainText("已忽略多出的 1 张");
-  await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("有图片上传失败", { timeout: 20000 });
+  const strip = page.locator(".lk-composer").first().locator(".lk-strip-item");
+  await expect(strip).toHaveCount(9);
+  await expect(page.locator(".lk-composer-notice")).toContainText("多出的 1 张没有加");
+  await expect(page.locator(".lk-composer-limits")).toContainText("9 张没传上", { timeout: 20000 });
+  await expect(page.getByRole("button", { name: "发出", exact: true })).toBeDisabled();
 });
 

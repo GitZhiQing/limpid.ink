@@ -191,15 +191,14 @@ describe("Markdown图像排版与公开权限", () => {
   });
   it("媒体默认描述修改不回写已保存Markdown和小记说明", () => {
     const service = momentService(context);
-    let moment = service.create(randomUUID(), "图片小记", actor, [use(second, "首次使用的图注")]);
-    moment = service.publish(moment.id, moment.version, actor);
+    let moment = service.create({ id: randomUUID(), text: "图片小记", images: [use(second, "首次使用的图注")] }, actor);
     expect(isMediaPublic(context, second.id)).toBe(true);
     const info = mediaService(context).get(second.id).item;
     mediaService(context).update(second.id, info.version, { alt: "默认描述更改", caption: "默认图注更改", source: "" }, actor);
     expect(service.listPublic().items.find(item => item.id === moment.id)?.images[0].caption).toBe("首次使用的图注");
-    moment = service.save(moment.id, "图片顺序的草稿", moment.version, actor, [use(first), use(second)]);
-    expect(service.listPublic().items.find(item => item.id === moment.id)?.images.length).toBe(1);
-    service.unpublish(moment.id, moment.version, actor);
+    moment = service.update(moment.id, { expectedVersion: moment.version, images: [use(first), use(second)] }, actor);
+    expect(service.listPublic().items.find(item => item.id === moment.id)?.images.length).toBe(2);
+    service.update(moment.id, { expectedVersion: moment.version, visibility: "private" }, actor);
     expect(isMediaPublic(context, second.id)).toBe(false);
   });
   it("关于图片引用同步公开，移除后仍只保留实际有效权限", () => {

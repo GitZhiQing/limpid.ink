@@ -35,9 +35,9 @@ export function searchAdmin(input: string, actorId: string, context = getDatabas
     .orderBy(titleFirst, desc(articleRevisions.createdAt), asc(articles.id)).limit(SEARCH_LIMIT).all()
     .map(row => ({ id: row.id, title: row.title || "未命名草稿", detail: row.title.toLowerCase().includes(query.toLowerCase()) ? `/posts/${row.slug}` : around(row.text, query), href: `/admin/posts/${row.id}` }));
 
-  const momentHits: SearchHit[] = db.select({ id: moments.id, text: moments.text, updatedAt: moments.updatedAt }).from(moments)
-    .where(like(moments.text)).orderBy(desc(moments.updatedAt), asc(moments.id)).limit(SEARCH_LIMIT).all()
-    .map(row => ({ id: row.id, title: around(row.text, query, 40), detail: day(row.updatedAt), href: `/admin/moments?item=moment:${row.id}` }));
+  const momentHits: SearchHit[] = db.select({ id: moments.id, text: moments.text, postedAt: moments.postedAt }).from(moments)
+    .where(and(isNull(moments.deletedAt), like(moments.text))).orderBy(desc(moments.postedAt), asc(moments.id)).limit(SEARCH_LIMIT).all()
+    .map(row => ({ id: row.id, title: around(row.text, query, 40), detail: day(row.postedAt), href: `/admin/moments?item=${row.id}` }));
 
   // Live items only. A category opens the articles in it; a tag its row in the tag table.
   const taxonomy = (table: typeof categories | typeof tags, kind: "category" | "tag") => db.select({ id: table.id, name: table.name, slug: table.slug }).from(table)

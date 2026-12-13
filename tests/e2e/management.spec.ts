@@ -113,42 +113,45 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await reader.getByRole("button", { name: "重试", exact: true }).click();
     await expect(reader.locator(".archive-summary")).toContainText("0 /");
 
-    // The small-note editor only submits real text. Editing never mutates the public snapshot.
-    // Writing happens in the pane beside the list; the first save turns it into that moment's pane.
+    // Moments: type and Ctrl/⌘ Enter posts at once; an edit in place that fails keeps the text and
+    // changes nothing public; "仅自己可见" takes it off the public timeline.
     await page.goto("/admin/moments");
-    await page.getByRole("button", { name: "写小记", exact: true }).click();
-    await expect(page.getByRole("region", { name: "写一条小记" })).toBeVisible();
-    await page.getByRole("textbox", { name: "小记文字", exact: true }).fill(`小记公开验证 ${suffix}`);
-    await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("已保存");
+    const box = page.getByRole("textbox", { name: "小记文字", exact: true }).first();
+    await expect(box).toBeFocused();
+    await box.fill(`小记公开验证 ${suffix}`);
+    await box.press("ControlOrMeta+Enter");
+    await expect(page.locator(".lk-toast")).toContainText("已发出");
+    await expect(box).toHaveValue("");
     const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { text: string }) => item.text === `小记公开验证 ${suffix}`);
-    expect((await (await anonymous.request.get(`${origin}/api/moments`)).json()).items.some((item: { id: string }) => item.id === moment.id)).toBe(false);
-    await page.getByRole("button", { name: "发布小记", exact: true }).click();
-    await page.getByRole("button", { name: "确认", exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
     await reader.goto(`${origin}/moments`);
     await expect(reader.locator(".moment")).toContainText(`小记公开验证 ${suffix}`);
-    await page.getByRole("textbox", { name: "小记文字", exact: true }).fill("私人小记更新不能泄露");
+    const item = page.locator(`#moment-${moment.id}`);
+    await item.hover();
+    await item.getByRole("button", { name: "编辑", exact: true }).click();
+    const editor = item.getByRole("textbox", { name: "小记文字", exact: true });
+    await editor.fill("改了一半的文字");
     await page.route(`**/api/admin/moments/${moment.id}`, route => route.abort("failed"));
-    await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".moment-compose .management-error")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "小记文字", exact: true })).toHaveValue("私人小记更新不能泄露");
-    await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("未确认保存");
+    await item.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.locator(".lk-toast")).toContainText("无法连接服务器");
+    await expect(editor).toHaveValue("改了一半的文字");
     expect((await (await context.request.get(`/api/admin/moments/${moment.id}`)).json()).text).toBe(`小记公开验证 ${suffix}`);
     await page.unroute(`**/api/admin/moments/${moment.id}`);
-    await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("已保存");
+    await editor.press("Escape");
+    await expect(item.locator(".lk-moment-body")).toContainText(`小记公开验证 ${suffix}`);
     await reader.reload();
-    await expect(reader.locator(".moment")).not.toContainText("私人小记更新");
-    await page.getByRole("button", { name: "撤回", exact: true }).click();
-    await page.getByRole("button", { name: "确认", exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(reader.locator(".moment")).not.toContainText("改了一半");
+    await item.hover();
+    await item.getByRole("button", { name: /的小记的操作$/ }).click();
+    await page.getByRole("menuitem", { name: "设为仅自己可见" }).click();
+    await expect(page.locator(".lk-toast")).toContainText("已设为仅自己可见");
+    await expect(item).toContainText("仅自己可见");
     await reader.reload(); await expect(reader.locator(".moment")).toHaveCount(0);
+    expect((await anonymous.request.get(`${origin}/moments/${moment.id}`)).status()).toBe(404);
     // Populate only the isolated SQLite test DB; real same-time ordering is tested at service level.
     const feedIds: string[] = [];
     for (let index = 0; index < 14; index++) {
       const created = await (await context.request.post("/api/admin/moments", { headers: { Origin: origin }, data: { id: randomUUID(), text: `信息流条目 ${index}。${"短文字与留白。".repeat(24)}` } })).json();
-      expect((await context.request.post(`/api/admin/moments/${created.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: created.version } })).status()).toBe(200);
+      expect(created.visibility).toBe("public");
       feedIds.push(created.id);
     }
     await reader.goto(`${origin}/moments`);

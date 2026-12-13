@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { and, eq, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase, type DatabaseContext } from "./db";
-import { adminOwner, articles, auditLog, categories, media, redirects, tags, undoActions } from "./db/schema";
+import { adminOwner, articles, auditLog, categories, media, momentMedia, moments, redirects, tags, undoActions } from "./db/schema";
+import { mediaUsesSchema } from "@/lib/media";
 import { AppError, conflict, missing } from "./errors";
 import type { UndoToken } from "@/lib/undo";
 
@@ -156,6 +157,53 @@ const handlers: Record<string, Handler> = {
   }
 };
 for (const kind of ["category", "tag"] as const) Object.assign(handlers, termHandlers(kind));
+
+/* Moments. Their fields are read here rather than through the moment service, which imports this
+   module. Public pages are rendered on each request; the timeline is refreshed for good measure. */
+const momentPaths = () => ["/moments"];
+function momentRow(context: DatabaseContext, id: string) { return context.db.select().from(moments).where(eq(moments.id, id)).get() ?? null; }
+function momentImages(context: DatabaseContext, id: string) {
+  return context.db.select({ mediaId: momentMedia.mediaId, alt: momentMedia.alt, caption: momentMedia.caption, source: momentMedia.source }).from(momentMedia).where(eq(momentMedia.momentId, id)).orderBy(momentMedia.position).all();
+}
+const momentDeleted: Handler = {
+  read: (context, id) => { const row = momentRow(context, id); return row ? { deletedAt: time(row.deletedAt) } : null; },
+  write(context, id, before) {
+    const row = momentRow(context, id)!;
+    context.db.update(moments).set({ deletedAt: date(before.fields.deletedAt), version: row.version + 1 }).where(eq(moments.id, id)).run();
+  },
+  paths: momentPaths
+};
+Object.assign(handlers, {
+  // Undoing a post moves the new moment to the recycle bin: what was typed is never thrown away.
+  "moment.create": momentDeleted,
+  "moment.recycle": momentDeleted,
+  // Text, images, visibility and time: only the ones the change touched are compared and put back.
+  "moment.update": {
+    read(context, id, after) {
+      const row = momentRow(context, id);
+      if (!row || row.deletedAt) return null;
+      const all: Fields = { text: row.text, images: momentImages(context, id), visibility: row.visibility, postedAt: time(row.postedAt) };
+      return Object.fromEntries(Object.keys(after?.fields ?? {}).map(key => [key, all[key]]));
+    },
+    write(context, id, before) {
+      const row = momentRow(context, id)!, fields = before.fields;
+      if ("images" in fields) {
+        const images = mediaUsesSchema.parse(fields.images);
+        const ready = images.length ? context.db.select({ id: media.id, state: media.state }).from(media).all().filter(item => images.some(image => image.mediaId === item.id)) : [];
+        if (ready.length !== new Set(images.map(image => image.mediaId)).size || ready.some(item => item.state !== "ready")) throw conflict("原来的图片已不可用，不能撤销。", { code: "UNDO_STALE" });
+        context.db.delete(momentMedia).where(eq(momentMedia.momentId, id)).run();
+        if (images.length) context.db.insert(momentMedia).values(images.map((image, position) => ({ ...image, momentId: id, position }))).run();
+      }
+      context.db.update(moments).set({
+        ...("text" in fields && { text: String(fields.text) }),
+        ...("visibility" in fields && { visibility: fields.visibility === "private" ? "private" as const : "public" as const }),
+        ...("postedAt" in fields && { postedAt: date(fields.postedAt) ?? row.postedAt }),
+        version: row.version + 1, updatedAt: new Date()
+      }).where(eq(moments.id, id)).run();
+    },
+    paths: momentPaths
+  }
+} satisfies Record<string, Handler>);
 export type UndoKind = keyof typeof handlers;
 
 // Values compare as JSON with object keys sorted, so the order fields were read in does not matter.

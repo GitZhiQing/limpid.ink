@@ -46,11 +46,16 @@ export type MenuEntry =
   | { kind: "label"; label: string };
 
 /** A menu of actions ("更多", "⋯"): arrow keys move, Enter picks, typing jumps to an item. */
-export function Menu({ trigger, items, align = "end", label }: { trigger: React.ReactElement; items: MenuEntry[]; align?: "start" | "center" | "end"; label?: string }) {
+export function Menu({ trigger, items, align = "end", label, onCloseAutoFocus }: {
+  trigger: React.ReactElement; items: MenuEntry[]; align?: "start" | "center" | "end"; label?: string;
+  /** When the menu closes, focus goes back to the trigger; an item that opens something else (a
+   *  popover) prevents that here and opens it instead. */
+  onCloseAutoFocus?: (event: Event) => void;
+}) {
   return <RadixMenu.Root modal={false}>
     <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
     <RadixMenu.Portal>
-      <RadixMenu.Content className="lk-menu" align={align} sideOffset={6} collisionPadding={12} aria-label={label}>
+      <RadixMenu.Content className="lk-menu" align={align} sideOffset={6} collisionPadding={12} aria-label={label} onCloseAutoFocus={onCloseAutoFocus}>
         {items.map((item, index) => {
           if (item.kind === "separator") return <RadixMenu.Separator key={index} className="lk-menu-separator" />;
           if (item.kind === "label") return <RadixMenu.Label key={index} className="lk-menu-label">{item.label}</RadixMenu.Label>;

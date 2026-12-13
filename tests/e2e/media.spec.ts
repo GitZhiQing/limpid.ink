@@ -157,21 +157,31 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     const restored = await context.request.post(`/api/admin/posts/${post.id}/restore`, { headers: { Origin: origin }, data: { expectedVersion: (await withdrawn.json()).version, revisionId: saved.draft.id } }); expect(restored.status()).toBe(200);
     expect((await anonymous.request.get(`${origin}/media/${wide.id}`)).status()).toBe(404);
 
+    // A moment: choose two images from the library, drag the second before the first, give it a
+    // caption of its own, post.
     await page.goto("/admin/moments");
-    await page.getByRole("button", { name: "写小记", exact: true }).click();
-    await page.getByRole("button", { name: "添加图片", exact: true }).click();
-    await page.getByRole("button", { name: `选择 横图-${suffix}.png`, exact: true }).click();
-    await page.getByRole("button", { name: `选择 竖图-${suffix}.jpg`, exact: true }).click();
-    await page.getByRole("button", { name: "插入图片", exact: true }).click();
-    await page.getByRole("button", { name: "上移第2张", exact: true }).click();
+    await page.getByRole("button", { name: "图片", exact: true }).first().click();
+    const chooser = page.getByRole("dialog", { name: "添加图片" });
+    await chooser.getByRole("searchbox", { name: "搜索图片" }).fill(suffix);
+    await chooser.getByRole("button", { name: `插入 横图-${suffix}.png` }).click({ modifiers: ["ControlOrMeta"] });
+    await chooser.getByRole("button", { name: `插入 竖图-${suffix}.jpg（新默认描述）` }).click({ modifiers: ["ControlOrMeta"] });
+    await chooser.getByRole("button", { name: "添加 2 张" }).click();
+    const strip = page.locator(".lk-composer").first().locator(".lk-strip-thumb");
+    await expect(strip).toHaveCount(2);
+    const firstBox = (await strip.nth(0).boundingBox())!, secondBox = (await strip.nth(1).boundingBox())!;
+    await page.mouse.move(secondBox.x + secondBox.width / 2, secondBox.y + secondBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(firstBox.x + 10, firstBox.y + firstBox.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await strip.nth(0).click();
     await page.getByRole("textbox", { name: "第1张图注", exact: true }).fill("小记独立图注");
-    await page.getByRole("button", { name: "保存草稿", exact: true }).click();
-    await expect(page.locator(".lk-pane-footer [role=status]")).toContainText("已保存");
-    const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { images: { mediaId: string }[] }) => item.images[0]?.mediaId === tall.id);
+    await page.keyboard.press("Enter");
+    await page.getByRole("textbox", { name: "小记文字", exact: true }).first().fill(`两张图的小记 ${suffix}`);
+    await page.getByRole("button", { name: "发出", exact: true }).click();
+    await expect(page.locator(".lk-toast")).toContainText("已发出");
+    const moment = (await (await context.request.get("/api/admin/moments")).json()).items.find((item: { text: string }) => item.text === `两张图的小记 ${suffix}`);
     expect(moment.images.map((item: { mediaId: string }) => item.mediaId)).toEqual([tall.id, wide.id]);
-    await page.getByRole("button", { name: "发布小记", exact: true }).click();
-    await page.getByRole("button", { name: "确认", exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(moment.images[0].caption).toBe("小记独立图注");
     expect((await anonymous.request.get(`${origin}/media/${wide.id}`)).status()).toBe(200);
     await reader.goto(`${origin}/moments`); await expect(reader.locator(`#moment-${moment.id} .image-grid img`)).toHaveCount(2);
     const galleryButton = reader.locator(`#moment-${moment.id} .image-trigger`).first(); await galleryButton.click();

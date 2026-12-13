@@ -85,9 +85,8 @@ try {
   withdrawn = await successful(`/api/admin/posts/${withdrawn.id}/draft`, "PUT", { expectedVersion: withdrawn.version, draft: { ...draft, title: "备份中的撤回文章", slug: "recovery-withdrawn", markdown: "已撤回内容" } });
   withdrawn = await successful(`/api/admin/posts/${withdrawn.id}/publish`, "POST", { expectedVersion: withdrawn.version, revisionId: withdrawn.draft.id });
   await successful(`/api/admin/posts/${withdrawn.id}/unpublish`, "POST", { expectedVersion: withdrawn.version });
-  let moment = await successful("/api/admin/moments", "POST", { id: randomUUID(), text: "备份中的公开小记", images: [{ mediaId: publicMedia.id, alt: "小记独立描述", caption: "小记独立图注", source: "" }] });
-  moment = await successful(`/api/admin/moments/${moment.id}/publish`, "POST", { expectedVersion: moment.version });
-  moment = await successful(`/api/admin/moments/${moment.id}`, "PUT", { expectedVersion: moment.version, text: "备份中的私人小记", images: [{ mediaId: privateMedia.id, alt: "私人小记图", caption: "私人图注", source: "" }] });
+  const moment = await successful("/api/admin/moments", "POST", { id: randomUUID(), text: "备份中的公开小记", images: [{ mediaId: publicMedia.id, alt: "小记独立描述", caption: "小记独立图注", source: "" }] });
+  const hidden = await successful("/api/admin/moments", "POST", { id: randomUUID(), text: "备份中的私人小记", visibility: "private", images: [{ mediaId: privateMedia.id, alt: "私人小记图", caption: "私人图注", source: "" }] });
   const settings = await successful("/api/admin/settings");
   await successful("/api/admin/settings", "PUT", { expectedVersion: settings.version, values: { ...settings.values, title: "恢复站点标题", aboutMarkdown: `备份中的关于正文\n\n![关于公开图](/media/${publicMedia.id})` } });
   assert.equal((await request(`/media/${privateMedia.id}`, "GET", undefined, false)).status, 404);
@@ -121,12 +120,12 @@ try {
   assert.equal((await request(`/media/${privateMedia.id}`, "GET", undefined, false)).status, 404);
   assert.equal((await request(`/media/${privateMedia.id}`)).status, 200);
   const moments = await (await request("/api/moments", "GET", undefined, false)).json(); assert.equal(moments.items[0].text, "备份中的公开小记"); assert.equal(moments.items[0].images[0].caption, "小记独立图注");
-  assert.equal((await successful(`/api/admin/moments/${moment.id}`)).text, "备份中的私人小记");
+  assert.equal((await successful(`/api/admin/moments/${hidden.id}`)).text, "备份中的私人小记");
   const recoveredSettings = await successful("/api/admin/settings"); assert.equal(recoveredSettings.values.title, "恢复站点标题");
   assert.ok((await (await request("/about", "GET", undefined, false)).text()).includes("备份中的关于正文"));
   const taxonomy = await successful("/api/admin/taxonomy"); assert.equal(taxonomy.categories[0].slug, "restore-category"); assert.equal(taxonomy.categories[0].name, "恢复后的稳定名称");
   await successful(`/api/admin/posts/${post.id}/unpublish`, "POST", { expectedVersion: loaded.version });
-  await successful(`/api/admin/moments/${moment.id}/unpublish`, "POST", { expectedVersion: moment.version });
+  await successful(`/api/admin/moments/${moment.id}`, "PATCH", { expectedVersion: moment.version, visibility: "private" });
   await successful("/api/admin/settings", "PUT", { expectedVersion: recoveredSettings.version, values: { ...recoveredSettings.values, aboutMarkdown: "恢复后移除公开图片" } });
   assert.equal((await request(`/media/${publicMedia.id}`, "GET", undefined, false)).status, 404); assert.equal((await request(`/media/${publicMedia.id}`)).status, 200);
   await stop();

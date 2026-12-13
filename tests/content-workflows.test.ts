@@ -82,7 +82,7 @@ it("RSS 和 sitemap 只读公开快照，撤回后条目与图片立即消失", 
   const config = readConfig({ DATABASE_PATH: context.filename, AUTH_SECRET: "s".repeat(48), APP_URL: "https://limpid.example" });
   const rss = await rssFeed(context, config); expect(rss).toContain("公开RSS正文"); expect(rss).not.toContain("私人RSS草稿"); expect(rss).toContain("RSS &amp; &lt;标题&gt;"); expect(publicSitemap(context, config).some(item => item.url.endsWith("rss-proof"))).toBe(true);
   articleService(context).unpublish(post.id, post.version, actor); expect(await rssFeed(context, config)).not.toContain("公开RSS正文"); expect(publicSitemap(context, config).some(item => item.url.endsWith("rss-proof"))).toBe(false);
-  let note = momentService(context).create(randomUUID(), "公开RSS小记", actor); note = momentService(context).publish(note.id, note.version, actor); momentService(context).save(note.id, "私人RSS小记", note.version, actor); const noteRss = await rssFeed(context, config); expect(noteRss).toContain("公开RSS小记"); expect(noteRss).not.toContain("私人RSS小记");
+  momentService(context).create({ id: randomUUID(), text: "公开RSS小记" }, actor); momentService(context).create({ id: randomUUID(), text: "私人RSS小记", visibility: "private" }, actor); const noteRss = await rssFeed(context, config); expect(noteRss).toContain("公开RSS小记"); expect(noteRss).not.toContain("私人RSS小记");
 });
 it("可信代理地址需独立密钥，转发头不能伪造限流来源", () => {
   const config = readConfig({ DATABASE_PATH: context.filename, AUTH_SECRET: "s".repeat(48), APP_URL: "https://limpid.example", TRUST_PROXY: "1", PROXY_SECRET: "p".repeat(48) });
@@ -91,15 +91,14 @@ it("可信代理地址需独立密钥，转发头不能伪造限流来源", () =
   const sanitized = authenticatedProxyRequest(new Request(config.origin, { headers: spoof }), config); expect(sanitized.headers.has("X-Forwarded-For")).toBe(false); expect(sanitized.headers.has("X-Limpid-Proxy-Key")).toBe(false); expect(sanitized.headers.get("X-Limpid-Client-IP")).toBe("1.2.3.4");
   spoof.set("X-Limpid-Client-IP", "1.2.3.4, 5.6.7.8"); expect(trustedClientIp(spoof, config)).toBe(null);
 });
-it("小记永久地址与订阅只读取公开文字和有序配图，撤回后不可读", async () => {
+it("小记永久地址与订阅只读取公开小记和有序配图，设为仅自己可见后不可读", async () => {
   const media = await mediaService(context).upload({ id: randomUUID(), name: "moment-permalink.png", type: "image/png", bytes: image }, actor);
-  let note = momentService(context).create(randomUUID(), "永久链接公开文字", actor, [{ mediaId: media.id, alt: "原描述", caption: "原图注", source: "" }]);
-  note = momentService(context).publish(note.id, note.version, actor); note = momentService(context).save(note.id, "不能泄露的永久链接草稿", note.version, actor, []);
+  const note = momentService(context).create({ id: randomUUID(), text: "永久链接公开文字", images: [{ mediaId: media.id, alt: "原描述", caption: "原图注", source: "" }] }, actor);
   expect(momentService(context).getPublic(note.id).text).toBe("永久链接公开文字"); expect(momentService(context).getPublic(note.id).images[0].caption).toBe("原图注");
   const config = readConfig({ DATABASE_PATH: context.filename, AUTH_SECRET: "s".repeat(48), APP_URL: "https://limpid.example" });
   expect(await rssFeed(context, config)).toContain(`/moments/${note.id}`); expect(publicSitemap(context, config).some(item => item.url.endsWith(note.id))).toBe(true);
   mediaService(context).quarantine(media.id, media.version, actor); expect(momentService(context).getPublic(note.id).text).toBe("永久链接公开文字"); expect(momentService(context).getPublic(note.id).images[0].widths).toEqual([]);
-  momentService(context).unpublish(note.id, note.version, actor); expect(() => momentService(context).getPublic(note.id)).toThrow(); expect(await rssFeed(context, config)).not.toContain(`/moments/${note.id}`);
+  momentService(context).update(note.id, { expectedVersion: momentService(context).get(note.id).version, visibility: "private" }, actor); expect(() => momentService(context).getPublic(note.id)).toThrow(); expect(await rssFeed(context, config)).not.toContain(`/moments/${note.id}`);
 });
 it("自托管字体哈希、许可、unicode-range 与字体来源均可核对", () => {
   const fonts = path.resolve("public/fonts"); const manifest = JSON.parse(readFileSync(path.join(fonts, "manifest.json"), "utf8")) as { path: string; bytes: number; sha256: string }[]; expect(manifest.length).toBeGreaterThan(3);

@@ -63,12 +63,13 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
   await page.keyboard.press("Escape");
   const articles = (await (await context.request.get("/api/admin/posts")).json()).items; const imported = articles.find((item: { title: string; id: string }) => item.title === draft.title && item.id !== post.id); expect(imported.status).toBe("draft");
   await page.goto(`/posts/${draft.slug}`); await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${origin}/posts/${draft.slug}`); expect((await (await context.request.get("/rss.xml")).text())).toContain("公开配图"); expect((await (await context.request.get("/sitemap.xml")).text())).toContain(`/posts/${draft.slug}`);
-  let note = await (await context.request.post("/api/admin/moments", { headers: { Origin: origin }, data: { id: randomUUID(), text: "永久地址公开小记", images: [{ mediaId: media.id, alt: "公开描述", caption: "公开图注", source: "" }] } })).json();
-  note = await (await context.request.post(`/api/admin/moments/${note.id}/publish`, { headers: { Origin: origin }, data: { expectedVersion: note.version } })).json();
-  note = await (await context.request.put(`/api/admin/moments/${note.id}`, { headers: { Origin: origin }, data: { expectedVersion: note.version, text: "永久地址私人草稿", images: [] } })).json();
-  await page.goto(`/moments/${note.id}`); await expect(page.locator(".moment")).toContainText("永久地址公开小记"); await expect(page.locator(".article-end .reading-return")).toHaveText("← 返回小记"); await expect(page.locator(".moment")).not.toContainText("私人草稿"); await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${origin}/moments/${note.id}`);
+  const note = await (await context.request.post("/api/admin/moments", { headers: { Origin: origin }, data: { id: randomUUID(), text: "永久地址公开小记", images: [{ mediaId: media.id, alt: "公开描述", caption: "公开图注", source: "" }] } })).json();
+  const hidden = await (await context.request.post("/api/admin/moments", { headers: { Origin: origin }, data: { id: randomUUID(), text: "永久地址私人小记", visibility: "private" } })).json();
+  await page.goto(`/moments/${note.id}`); await expect(page.locator(".moment")).toContainText("永久地址公开小记"); await expect(page.locator(".article-end .reading-return")).toHaveText("← 返回小记"); await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${origin}/moments/${note.id}`);
+  expect((await context.request.get(`/moments/${hidden.id}`)).status()).toBe(404);
   expect((await (await context.request.get("/rss.xml")).text())).toContain(`/moments/${note.id}`);
-  await context.request.post(`/api/admin/moments/${note.id}/unpublish`, { headers: { Origin: origin }, data: { expectedVersion: note.version } }); expect((await context.request.get(`/moments/${note.id}`)).status()).toBe(404);
+  expect((await context.request.patch(`/api/admin/moments/${note.id}`, { headers: { Origin: origin }, data: { expectedVersion: note.version, visibility: "private" } })).status()).toBe(200);
+  expect((await context.request.get(`/moments/${note.id}`)).status()).toBe(404);
   // Data check: the tab runs it and the heading and the tab marker update to the result.
   await page.goto("/admin/maintenance?tab=checks"); await page.getByRole("button", { name: "检查站点数据", exact: true }).click(); await expect(page.getByRole("heading", { name: "检查完成，数据完好", exact: true })).toBeVisible();
   await expect(page.locator(".maintenance-status")).toContainText("数据检查正常"); await expect(page.locator(".maintenance-check-state")).toContainText("上次检查正常");

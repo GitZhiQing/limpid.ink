@@ -5,7 +5,7 @@ import path from "node:path";
 import sharp, { type WebpOptions } from "sharp";
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { MAX_UPLOAD_BYTES, DEFAULT_MEDIA_QUOTA_BYTES, mediaDescriptionSchema, mediaIdSchema, mediaUsesSchema, type MediaInfo, type MediaView, type MediaUse, type MediaVariant, type MediaReference } from "@/lib/media";
+import { MAX_UPLOAD_BYTES, DEFAULT_MEDIA_QUOTA_BYTES, mediaDescriptionSchema, mediaIdSchema, type MediaInfo, type MediaView, type MediaVariant, type MediaReference } from "@/lib/media";
 import { getDatabase, type DatabaseContext } from "./db";
 import { adminOwner, articles, articleRevisions, auditLog, media, mediaRepairs, momentMedia, moments, revisionMedia, settingsMedia } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
@@ -77,14 +77,6 @@ export function setRevisionMedia(context: DatabaseContext, revisionId: string, i
   assertMediaReady(context, ids);
   if (ids.length) context.db.insert(revisionMedia).values([...new Set(ids)].map(mediaId => ({ revisionId, mediaId }))).onConflictDoNothing().run();
 }
-export function readMomentMedia(context: DatabaseContext, momentId: string, scope: "draft" | "public"): MediaUse[] {
-  return context.db.select({ mediaId: momentMedia.mediaId, alt: momentMedia.alt, caption: momentMedia.caption, source: momentMedia.source }).from(momentMedia).where(and(eq(momentMedia.momentId, momentId), eq(momentMedia.scope, scope))).orderBy(asc(momentMedia.position)).all();
-}
-export function setMomentMedia(context: DatabaseContext, momentId: string, scope: "draft" | "public", input: MediaUse[]) {
-  const items = mediaUsesSchema.parse(input); assertMediaReady(context, items.map(item => item.mediaId));
-  context.db.delete(momentMedia).where(and(eq(momentMedia.momentId, momentId), eq(momentMedia.scope, scope))).run();
-  if (items.length) context.db.insert(momentMedia).values(items.map((item, position) => ({ ...item, momentId, scope, position }))).run();
-}
 export function setSettingsMedia(context: DatabaseContext, ids: string[]) {
   assertMediaReady(context, ids);
   context.db.delete(settingsMedia).run();
@@ -93,11 +85,12 @@ export function setSettingsMedia(context: DatabaseContext, ids: string[]) {
 export function mediaReferences(context: DatabaseContext, id: string): MediaReference[] {
   const revisionRefs = context.db.select({ id: articles.id, title: articleRevisions.title, revision: articleRevisions.number, revisionId: articleRevisions.id, draftId: articles.draftRevisionId, publishedId: articles.publishedRevisionId, deletedAt: articles.deletedAt }).from(revisionMedia)
     .innerJoin(articleRevisions, eq(revisionMedia.revisionId, articleRevisions.id)).innerJoin(articles, eq(articles.id, articleRevisions.articleId)).where(eq(revisionMedia.mediaId, id)).all();
-  const momentRefs = context.db.select({ id: moments.id, scope: momentMedia.scope, publicText: moments.publicText, text: moments.text }).from(momentMedia).innerJoin(moments, eq(moments.id, momentMedia.momentId)).where(eq(momentMedia.mediaId, id)).all();
+  const momentRefs = context.db.select({ id: moments.id, visibility: moments.visibility, deletedAt: moments.deletedAt, text: moments.text }).from(momentMedia).innerJoin(moments, eq(moments.id, momentMedia.momentId)).where(eq(momentMedia.mediaId, id)).all();
   return [
     // Recycled articles keep their revisions, so their images stay referenced until the article is restored.
     ...revisionRefs.map(row => ({ kind: "article" as const, id: row.id, title: row.title || "未命名草稿", revision: row.revision, scope: row.deletedAt ? "回收站中的文章" : row.revisionId === row.publishedId ? "公开版" : row.revisionId === row.draftId ? "草稿" : "历史版本" })),
-    ...momentRefs.map(row => ({ kind: "moment" as const, id: row.id, title: row.text.slice(0, 40) || "图片小记", scope: row.scope === "public" ? row.publicText !== null ? "公开版" : "撤回快照" : "草稿" })),
+    // A moment in the recycle bin keeps its images, like an article, until it is restored.
+    ...momentRefs.map(row => ({ kind: "moment" as const, id: row.id, title: row.text.slice(0, 40) || "图片小记", scope: row.deletedAt ? "回收站中的小记" : row.visibility === "public" ? "公开版" : "仅自己可见" })),
     ...(context.db.select().from(settingsMedia).where(eq(settingsMedia.mediaId, id)).get() ? [{ kind: "about" as const, id: "site", title: "关于页面", scope: "公开版" }] : [])
   ];
 }

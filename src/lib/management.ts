@@ -19,11 +19,28 @@ export const defaultSettings: SettingsValues = {
   homePinnedCount: 1, homeRecentCount: 5
 };
 
-export const momentTextSchema = z.string().max(5000, "小记最多 5000 个字符。");
-export const createMomentSchema = z.object({ id: z.uuid(), text: momentTextSchema, images: mediaUsesSchema.default([]) }).strict();
-export const saveMomentSchema = z.object({ expectedVersion: z.number().int().positive(), text: momentTextSchema, images: mediaUsesSchema.optional() }).strict();
-export type MomentData = { id: string; text: string; images: MediaUse[]; publicText: string | null; publishedAt: string | null; savedAt: string; version: number; status: "draft" | "published" | "changed" | "withdrawn" };
-export type PublicMoment = { id: string; text: string; publishedAt: string; images: (MediaUse & { width: number; height: number; widths: number[] })[] };
+/* Moments (plan 7): one text and up to nine images, public or only for the owner. Writing one posts it;
+   editing changes it in place. There are no drafts: what has not been posted stays in the browser. */
+export const MOMENT_TEXT_LIMIT = 5000;
+export const MOMENT_IMAGE_LIMIT = 9;
+export const momentTextSchema = z.string().max(MOMENT_TEXT_LIMIT, "小记最多 5000 个字符。");
+export const momentVisibilitySchema = z.enum(["public", "private"]);
+export type MomentVisibility = z.infer<typeof momentVisibilitySchema>;
+const postedAtSchema = z.iso.datetime({ offset: true });
+export const createMomentSchema = z.object({ id: z.uuid(), text: momentTextSchema, images: mediaUsesSchema.default([]), visibility: momentVisibilitySchema.default("public") }).strict();
+/** A change to a moment: any of its text, images, visibility and time, against the version it was read at. */
+export const updateMomentSchema = z.object({
+  expectedVersion: z.number().int().positive(),
+  text: momentTextSchema.optional(), images: mediaUsesSchema.optional(),
+  visibility: momentVisibilitySchema.optional(), postedAt: postedAtSchema.optional()
+}).strict();
+export type MomentUpdate = z.infer<typeof updateMomentSchema>;
+/** An image as a moment shows it: the use (description, caption) and the picture's size. */
+export type MomentImage = MediaUse & { width: number; height: number; widths: number[] };
+export type MomentData = { id: string; text: string; images: MomentImage[]; visibility: MomentVisibility; postedAt: string; updatedAt: string; version: number; deletedAt: string | null };
+export type PublicMoment = { id: string; text: string; publishedAt: string; images: MomentImage[] };
+/** The admin timeline, newest first, a page at a time. */
+export type AdminMomentPage = { items: MomentData[]; nextCursor: string | null };
 export type MomentPage = { items: PublicMoment[]; nextCursor: string | null; hasMore: boolean };
 export type ManagedTaxonomyItem = { id: string; name: string; slug: string; version: number; references: number; publishedReferences: number };
 export type ManagedTaxonomy = { categories: ManagedTaxonomyItem[]; tags: ManagedTaxonomyItem[] };

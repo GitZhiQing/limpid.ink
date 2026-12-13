@@ -16,11 +16,11 @@ export const SIDEBAR_TAGS = 5;
 
 /** One entry of the shared recycle bin. */
 export type TrashItem = {
-  kind: "article" | "media";
+  kind: "article" | "moment" | "media";
   id: string;
   version: number;
   title: string;
-  /** A short second line: the article's address, or the image's size. */
+  /** A short second line: the article's address, the moment's time, or the image's size. */
   detail: string;
   /** When it went into the bin; null when that was not recorded. */
   deletedAt: string | null;
