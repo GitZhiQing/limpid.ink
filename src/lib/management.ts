@@ -14,8 +14,8 @@ export type SettingsData = { values: SettingsValues; version: number; updatedAt:
 
 export const defaultSettings: SettingsValues = {
   title: "Limpid.Ink", subtitle: "至清的博客",
-  description: "Limpid.Ink，至清的博客。长一点的文字放进文章，短一点的想法留在小记。",
-  aboutMarkdown: "这里是 Limpid.Ink，至清的博客。\n\n长一点的文字放进文章，短一点的想法留在小记。首页只列出值得先读的几篇，其他内容在归档里慢慢找。",
+  description: "Limpid.Ink，至清的博客。问渠那得清如许？为有源头活水来。",
+  aboutMarkdown: "这里是 Limpid.Ink，至清的博客。\n\n> 问渠那得清如许？为有源头活水来。\n> ——朱熹《观书有感》\n\n首页只列出值得先读的几篇，其他内容在归档里慢慢找。",
   homePinnedCount: 1, homeRecentCount: 5
 };
 

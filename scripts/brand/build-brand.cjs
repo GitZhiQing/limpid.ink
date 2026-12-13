@@ -114,7 +114,7 @@ function banner({ dark }) {
   for (const label of [...nav].reverse()) { const t = setText(label, { family: "sansSC", size: 15, x: 0, y: 0 }); navX -= t.width; navParts.push(setText(label, { family: "sansSC", size: 15, x: navX, y: sheet.y + 100 }).d); navX -= 26; }
   const rule = sheet.y + 132;
   const tagline = setText("至清的博客", { family: "serifSC", size: 28, x: sheet.x + pad, y: rule + 74 });
-  const line2 = setText("长一点的文字放进文章，短一点的想法留在小记。", { family: "serifSC", size: 18, x: sheet.x + pad, y: rule + 116 });
+  const line2 = setText("问渠那得清如许？为有源头活水来。", { family: "serifSC", size: 18, x: sheet.x + pad, y: rule + 116 });
   const meta = setText("Markdown · SQLite · Next.js", { family: "sans", size: 13, x: 0, y: 0, tracking: 0.6 });
   const metaPlaced = setText("Markdown · SQLite · Next.js", { family: "sans", size: 13, x: sheet.x + sheet.w - pad - meta.width, y: rule + 116, tracking: 0.6 });
   return svg(W, H, `<rect width="${W}" height="${H}" fill="${bg}"/>`
@@ -139,7 +139,7 @@ function socialCard() {
   const mark = wordmark({ size, x: sheet.x + pad, y: top + cap, ink: C.ink, accent: C.blue });
   const rule = top + cap + 56;
   const tagline = setText("至清的博客", { family: "serifSC", size: 38, x: sheet.x + pad, y: rule + 100 });
-  const line2 = setText("长一点的文字放进文章，短一点的想法留在小记。", { family: "serifSC", size: 24, x: sheet.x + pad, y: rule + 156 });
+  const line2 = setText("问渠那得清如许？为有源头活水来。", { family: "serifSC", size: 24, x: sheet.x + pad, y: rule + 156 });
   return svg(W, H, `<rect width="${W}" height="${H}" fill="${C.surround}"/>`
     + `<rect x="${sheet.x}" y="${sheet.y}" width="${sheet.w}" height="${sheet.h + 1}" fill="${C.paper}"/>`
     + mark.markup

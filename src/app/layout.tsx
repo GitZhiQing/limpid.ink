@@ -4,7 +4,7 @@ import "katex/dist/katex.min.css";
 
 export const metadata: Metadata = {
   title: { default: "Limpid.Ink · 至清的博客", template: "%s · Limpid.Ink" },
-  description: "Limpid.Ink，至清的博客。长一点的文字放进文章，短一点的想法留在小记。"
+  description: "Limpid.Ink，至清的博客。问渠那得清如许？为有源头活水来。"
 };
 
 // The version is the stylesheet's content hash (see next.config.ts): browsers keep it until it changes.
