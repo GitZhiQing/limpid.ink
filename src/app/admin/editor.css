@@ -1,4 +1,4 @@
-/* ========== The article editor (the third column of /admin/posts, plan 5) ==========
+/* ========== The article editor (the third column of /admin/posts) ==========
    A column: the bar, a line for what needs attention, and the body, which fills the rest of the window.
    The body shows the source, the preview, or both with a splitter between; each side scrolls on its
    own. The title and the property line sit above the text and scroll with it. */
@@ -14,14 +14,14 @@
 .lk-app:has(.article-workspace[data-focus="true"]) > .lk-side, .lk-posts:has(.article-workspace[data-focus="true"]) > .lk-list { display: none; }
 .lk-posts:has(.article-workspace[data-focus="true"]) { grid-template-columns: minmax(0, 1fr); }
 
-/* The split view needs the width: below 1760px the article list steps aside while it is on (plan 4.3);
+/* The split view needs the width: below 1760px the article list steps aside while it is on;
    the edit and preview views bring it back. */
 @media (max-width: 1759px) {
   .lk-posts:has(.editor-body[data-mode="split"]) { grid-template-columns: minmax(0, 1fr); }
   .lk-posts:has(.editor-body[data-mode="split"]) > .lk-list { display: none; }
 }
 
-/* ---------- The bar (plan 5.8) ----------
+/* ---------- The bar ----------
    Where the article stands, the view switch in the middle, the save state, the primary button and ⋯. */
 .editor-command-bar { flex: none; display: flex; align-items: center; min-height: 52px; padding: 8px 20px; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
 .editor-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-width: 0; }
@@ -63,7 +63,7 @@
 .editor-alert > span { margin-right: 4px; }
 .editor-alert .text-button { min-height: 26px; }
 
-/* ---------- The body: three views (plan 5.2) ---------- */
+/* ---------- The body: three views ---------- */
 .editor-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
 .editor-body[data-mode="edit"] .preview-pane, .editor-body[data-mode="preview"] .source-pane { display: none; }
 .editor-loading { padding: 32px var(--source-pad); color: var(--lk-muted); font-size: 14px; }

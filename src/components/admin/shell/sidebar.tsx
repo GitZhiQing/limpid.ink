@@ -15,13 +15,13 @@ import { useToast } from "../ui/toast";
 import { SidebarCategories } from "./sidebar-categories";
 import { PLACE_COOKIE } from "@/lib/admin-place";
 
-/* The admin sidebar (plan 4.1): what you can make, where things are, and how many of each.
+/* The admin sidebar: what you can make, where things are, and how many of each.
    Article states, categories and tags filter the article list through its address, the same
    parameters the public archive uses (?status=draft, ?category=essay, ?tag=tools). Counts come from
    /api/admin/overview; any page that changes them invalidates ["overview"]. */
 
 export const overviewKey = ["overview"] as const;
-export function useOverview() {
+function useOverview() {
   return useQuery({ queryKey: overviewKey, queryFn: () => apiRequest<AdminOverview>("/api/admin/overview"), staleTime: 10_000 });
 }
 
@@ -97,7 +97,7 @@ function SidebarBody() {
   </>;
 }
 
-/** Phones (≤640px, plan 4.3): five tabs at the bottom — 文章, 小记, 素材, 设置 and 搜索. Hidden while an
+/** Phones (≤640px): five tabs at the bottom — 文章, 小记, 素材, 设置 and 搜索. Hidden while an
  *  article is open, so the editor keeps the height. The rest of the sidebar stays behind "菜单". */
 function PhoneTabs() {
   const path = usePathname();

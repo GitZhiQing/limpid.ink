@@ -5,7 +5,7 @@
    The reading site deliberately quietens its controls; the admin is a tool and must show what can be
    clicked. Inside the admin (and its dialogs, which render in a portal) the shared tokens are
    redefined: a light gray canvas, white cards, bordered fields, rounded buttons, sans-serif headings. */
-:is(.lk-app, .login-shell, .dialog-overlay, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog, .lk-side-sheet) {
+:is(.lk-app, .login-shell, .dialog-overlay, .confirm-dialog, .merge-dialog, .lk-dialog, .lk-side-sheet) {
   --admin-canvas: #ffffff;
   --admin-card: #ffffff;
   --admin-border: #e3e1da;
@@ -29,20 +29,20 @@
 /* Fields use the reading site's style unchanged (globals.css): a barely-there fill, a reserved 2px
    transparent border, and focus only turns that border blue. On white cards this reads exactly as on
    the public pages. The few fields that sit directly on the gray canvas swap the fill to white. */
-:is(.lk-app, .login-shell, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .form-field { color: var(--admin-text-2); font-size: var(--fs-sm); }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .btn-secondary { border-color: var(--admin-border-strong); }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .btn-secondary:hover:not(:disabled) { border-color: var(--admin-border-strong); background: var(--admin-hover); color: var(--admin-text); }
+:is(.lk-app, .login-shell, .confirm-dialog, .merge-dialog, .lk-dialog) .form-field { color: var(--admin-text-2); font-size: var(--fs-sm); }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .btn-secondary { border-color: var(--admin-border-strong); }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .btn-secondary:hover:not(:disabled) { border-color: var(--admin-border-strong); background: var(--admin-hover); color: var(--admin-text); }
 
 /* Inline actions read as buttons: padded, rounded, a tinted background on hover. */
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button { min-height: 30px; padding: 0 10px; margin: 0 -2px; border-radius: var(--radius); color: var(--color-link); font-size: var(--fs-sm); text-decoration: none; }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button:hover:not(:disabled) { background: var(--admin-hover); text-decoration: none; }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; text-decoration: none; }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button.quiet { color: var(--admin-text-2); }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button.quiet:hover:not(:disabled) { color: var(--admin-text); }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button.danger:hover:not(:disabled) { background: #fdecea; color: var(--color-danger); }
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .text-button:disabled { color: #b9b7ae; }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button { min-height: 30px; padding: 0 10px; margin: 0 -2px; border-radius: var(--radius); color: var(--color-link); font-size: var(--fs-sm); text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button:hover:not(:disabled) { background: var(--admin-hover); text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button.quiet { color: var(--admin-text-2); }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button.quiet:hover:not(:disabled) { color: var(--admin-text); }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button.danger:hover:not(:disabled) { background: #fdecea; color: var(--color-danger); }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button:disabled { color: #b9b7ae; }
 /* Admin buttons show hover as a tinted background, so arrow buttons (the pager) get no underline. */
-:is(.lk-app, .confirm-dialog, .merge-dialog, .properties-drawer, .lk-dialog) .arrow-link .arrow-link-label { text-decoration: none; }
+:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .arrow-link .arrow-link-label { text-decoration: none; }
 /* Row-level actions get a visible outline so they are recognisable as buttons at a glance. */
 .btn-row { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 1px solid var(--admin-border); border-radius: var(--radius); background: var(--admin-card); color: var(--admin-text); font: var(--fs-xs)/1.4 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer; }
 .btn-row:visited { color: var(--admin-text); }
@@ -52,12 +52,6 @@
 .btn-row.danger:hover:not(:disabled) { border-color: #f3c3bd; background: #fdecea; color: var(--color-danger); }
 .btn-row:disabled { cursor: not-allowed; border-color: var(--admin-border); background: var(--admin-card); color: #b9b7ae; }
 
-/* View switches become a segmented control: the selected option is a raised white pill. */
-.lk-app .view-switch { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: var(--card-radius); background: #ebeae5; }
-.lk-app .view-switch > button { min-height: 28px; padding: 0 12px; border-radius: var(--radius); color: var(--admin-text-2); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
-.lk-app .view-switch > button:hover { color: var(--admin-text); }
-.lk-app .view-switch > button[aria-pressed="true"] { background: var(--admin-card); color: var(--admin-text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); text-decoration: none; }
-.lk-app .view-switch > button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 1px; text-decoration: none; }
 
 /* Disclosures in the admin: plain sans text with a caret, darker than before. */
 .lk-app .disclosure > summary, .lk-app .disclosure-section > summary { color: var(--admin-text-2); }
@@ -113,15 +107,15 @@
 }
 @media (max-height: 620px) { .login-shell { align-items: start; padding-top: 24px; padding-bottom: 24px; } }
 
-.lk-toolbar-count, .admin-toolbar-count { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
-.lk-toolbar-note, .admin-toolbar-note { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); }
+.admin-toolbar-count { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
+.admin-toolbar-note { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); }
 .card-body { padding: 4px 0 0; }
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--lk-line); color: var(--lk-muted); font-size: 12px; }
 .card-footer .pager { margin: 0; gap: 16px; }
 .admin-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px 40px; }
 
-/* Data tables: 36px header, 44px rows. A row that opens the drawer highlights on hover and, while it is
-   shown in the drawer, gets a pale blue fill and a blue rule on the left. */
+/* Data tables: 36px header, 44px rows. A row that opens a detail pane highlights on hover and, while
+   it is shown there, gets a pale blue fill and a blue rule on the left. */
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
 .data-table th { height: 36px; padding: 0 12px; border-bottom: 1px solid var(--lk-line); background: transparent; color: var(--admin-text-2); font-size: var(--fs-xs); font-weight: 400; text-align: left; white-space: nowrap; }
 .data-table td { height: 44px; padding: 4px 12px; border-bottom: 1px solid var(--lk-line); vertical-align: middle; }
@@ -138,7 +132,6 @@
 .data-table .cell-nowrap { white-space: nowrap; }
 .data-table .cell-number { color: var(--admin-text-2); font: var(--fs-xs) var(--font-mono); text-align: right; white-space: nowrap; }
 .data-table .cell-date { color: var(--admin-text-2); font: var(--fs-xs) var(--font-mono); white-space: nowrap; }
-.data-table .cell-muted { color: var(--admin-text-2); }
 .data-table .cell-actions { width: 1%; text-align: right; white-space: nowrap; }
 .data-table .cell-actions > * + * { margin-left: 6px; }
 .data-table .none { color: #9a998f; }

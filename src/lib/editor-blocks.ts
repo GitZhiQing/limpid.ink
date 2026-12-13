@@ -1,11 +1,11 @@
-/** What `/` at the start of a line offers (plan 5.3), and the headings the edit view lists beside the
+/** What `/` at the start of a line offers, and the headings the edit view lists beside the
  *  text. Plain data, shared by the editor and its tests. */
 
 export type BlockKind = "heading" | "quote" | "list" | "ordered" | "code" | "math" | "table" | "rule" | "image";
 export type SlashItem = { kind: BlockKind; label: string; hint: string; keys: string[] };
 
 // Keys: pinyin initials and full pinyin, then the English and Markdown words people already know.
-export const slashItems: SlashItem[] = [
+const slashItems: SlashItem[] = [
   { kind: "heading", label: "小标题", hint: "##", keys: ["xbt", "biaoti", "xiaobiaoti", "bt", "h2", "heading", "title"] },
   { kind: "quote", label: "引用", hint: ">", keys: ["yy", "yinyong", "quote", "blockquote"] },
   { kind: "list", label: "列表", hint: "-", keys: ["lb", "liebiao", "list", "ul", "bullet"] },

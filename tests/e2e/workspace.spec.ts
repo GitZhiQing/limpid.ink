@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createArticle, publishArticle, sameOrigin, session } from "./support";
 import { artifact } from "../support/scratch";
 
-// The admin shell (plan 4.1–4.3): sidebar counts and filters, the article list beside the editor,
+// The admin shell: sidebar counts and filters, the article list beside the editor,
 // switching articles in place, row actions that take effect at once with undo, and the recycle bin.
 test("三栏：侧栏筛选、同屏切换文章、行操作即时生效可撤销、统一回收站", async ({ page, context }) => {
   test.setTimeout(120000);

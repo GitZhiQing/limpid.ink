@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
 import { mediaUrl, type MediaInfo, type MediaList, type MediaUse } from "@/lib/media";
 
-/* Choosing images from the library, in a popover (plan 5.3; the moments composer uses it too): recent
+/* Choosing images from the library, in a popover (the moments composer uses it too): recent
    images, a search, and upload. A click chooses that one image; Ctrl/⌘ (or Shift) clicks collect
    several, numbered in order, up to `limit`. Uploading hands the files to `upload`, which shows them
    the way pasting does. */

@@ -18,7 +18,6 @@ export function Popover({ trigger, children, open, onOpenChange, align = "start"
     </RadixPopover.Portal>
   </RadixPopover.Root>;
 }
-export const PopoverClose = RadixPopover.Close;
 
 /** A popover with no trigger of its own, placed at a point: the caret, or a widget inside the editor.
  *  `anchor` is read whenever the popover is positioned; `within` is an element in the scrolling area,

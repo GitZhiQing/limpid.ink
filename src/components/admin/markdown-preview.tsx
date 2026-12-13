@@ -7,7 +7,7 @@ import { apiRequest } from "@/lib/api-client";
 import type { DraftInput, Taxonomy } from "@/lib/content";
 import { ArticleFrame } from "@/components/public/article-frame";
 
-/* The preview (plan 5.2): rendered on the server by the same pipeline as the public page, a quarter
+/* The preview: rendered on the server by the same pipeline as the public page, a quarter
    second after typing stops; a result that arrives after a newer one is thrown away. Each result is
    merged into the page block by block (idiomorph), so unchanged images are not loaded again and the
    scroll position stays. Blocks carry their source line (`data-line`): the editor lines the two sides

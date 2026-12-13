@@ -29,7 +29,7 @@ import type { EditorHandle } from "./markdown-editor";
 
 const MarkdownEditor = dynamic(() => import("./markdown-editor"), { ssr: false, loading: () => <p className="editor-loading">正在加载编辑器…</p> });
 type Mode = "edit" | "split" | "preview";
-/** The view is kept per browser, not per article (plan 5.2). */
+/** The view is kept per browser, not per article. */
 const VIEW_KEY = "limpid:editor-view";
 const modes: Mode[] = ["edit", "split", "preview"];
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
@@ -340,7 +340,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   const refreshLists = async () => {
     await Promise.all([queryClient.invalidateQueries({ queryKey: ["admin-posts"] }), queryClient.invalidateQueries({ queryKey: overviewKey }), queryClient.invalidateQueries({ queryKey: ["trash"] }), queryClient.invalidateQueries({ queryKey: ["revisions", initial.id] })]);
   };
-  /** Publish, withdraw or recycle at once (plan 8): save to the latest first, then act; the toast
+  /** Publish, withdraw or recycle at once: save to the latest first, then act; the toast
    *  offers undo. Recycling leaves for the list. */
   async function run(action: Action) {
     if (busy) return;
@@ -383,7 +383,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
       setError(failure instanceof Error ? failure.message : "恢复失败。");
     } finally { setBusy(false); }
   }
-  /** Load the server's version. What is typed here is saved first as a version of its own (plan 5.10),
+  /** Load the server's version. What is typed here is saved first as a version of its own,
    *  so nothing is lost and there is nothing to ask. */
   async function reload() {
     setBusy(true); setError("");
@@ -412,7 +412,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   const savingLabel = saveState === "conflict" ? "版本冲突" : saveState === "error" ? (autoRetry ? "离线，恢复后自动保存" : "保存失败") : saveState === "saving" || hasUnsaved ? "保存中…" : "已保存";
   const set = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => form.setValue(key, value as never, { shouldDirty: true });
   const publishedNow = article.status === "published" || article.status === "changed";
-  // The primary button says what publishing would do (plan 5.8).
+  // The primary button says what publishing would do.
   const primary = uploads > 0 ? { label: `等 ${uploads} 张图片…`, disabled: true, quiet: false }
     : article.status === "published" && !hasUnsaved ? { label: "已发布", disabled: true, quiet: true }
     : article.status === "draft" ? { label: "发布", disabled: false, quiet: false }

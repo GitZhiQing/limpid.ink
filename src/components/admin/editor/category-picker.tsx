@@ -5,7 +5,7 @@ import * as RadixPopover from "@radix-ui/react-popover";
 import { matchTerm, type Category } from "@/lib/taxonomy";
 import { slugFromTitle } from "@/lib/slug";
 
-/* Choosing the category (plan 5.5): every category listed in the owner's order, one click picks and
+/* Choosing the category: every category listed in the owner's order, one click picks and
    closes. Digits 1–9 pick by position, 0 is "不分类", ↑ ↓ Enter work too. A filter appears only when
    there are more than nine. "新建分类…" turns into a name field with the address it will get. */
 

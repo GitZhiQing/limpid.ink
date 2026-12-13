@@ -1,4 +1,4 @@
-/* ---------- The redesigned admin's look (2026-12-13) ----------
+/* ---------- The admin's look ----------
    White paper for the work area, a pale warm sidebar (#f7f7f4), hairlines between columns instead of
    cards, controls that are plain text until hovered. The tokens live on :root under --lk-* so portals
    (popovers, menus, the toast, the command menu) get them too. admin.css still styles the inside of
@@ -203,7 +203,7 @@
   .lk-pane { position: static; max-height: none; border-left: 0; }
   .lk-pane-bar { justify-content: space-between; padding: 0; }
   .lk-pane-back { display: inline-flex; margin-left: -8px; }
-  .lk-pane-head, .lk-pane-section, .lk-pane-footer { padding-left: 0; padding-right: 0; }
+  .lk-pane-head, .lk-pane-section { padding-left: 0; padding-right: 0; }
 }
 
 /* ---------- Articles: list column + editor ----------
@@ -243,7 +243,7 @@
 .lk-quiet-button { min-height: 28px; padding: 0 10px; border-radius: var(--lk-radius); color: var(--lk-link); font-size: 13px; white-space: nowrap; }
 .lk-quiet-button:hover:not(:disabled) { background: var(--lk-hover); }
 .lk-quiet-button:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
-/* Status: a dot and a word, no tinted background (plan section 10). */
+/* Status: a dot and a word, no tinted background. */
 .lk-status { display: inline-flex; align-items: center; gap: 5px; color: var(--lk-muted); white-space: nowrap; }
 .lk-status::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--lk-faint); }
 .lk-status[data-status="published"]::before { background: var(--lk-ok); }
@@ -351,7 +351,7 @@
   .lk-table-tools input[type="search"] { width: 100%; }
 }
 
-/* ---------- Moments (plan 7) ----------
+/* ---------- Moments ----------
    The public timeline, 640px wide like the public page, with the composer on top. Times and actions
    share the first line of each moment; the actions appear on hover or focus. */
 .lk-moments-column { max-width: 640px; }
@@ -411,7 +411,7 @@
   .lk-composer { padding: 10px 12px 8px; }
 }
 
-/* ---------- Media (plan 4.2) ----------
+/* ---------- Media ----------
    A grid of pictures on the paper; a picture opens the viewer: the image on a dark ground and an
    information column on the right. */
 .lk-media-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -481,7 +481,7 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
   .lk-viewer-stage { padding: 12px 48px; }
 }
 
-/* ---------- Settings (plan 4.2, 2026-12-14) ----------
+/* ---------- Settings ----------
    The sections at the left, the section at the right; on the paper, no cards: a section is a small
    heading over a hairline. */
 .lk-settings { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 40px; }
@@ -527,7 +527,7 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
   .lk-toolbar input[type="search"] { flex: 1 1 100%; width: 100%; }
 }
 
-/* ---------- Phone tabs (plan 4.3) ---------- */
+/* ---------- Phone tabs ---------- */
 .lk-tabs { display: none; }
 @media (max-width: 640px) {
   .lk-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--lk-line); background: var(--lk-side); }

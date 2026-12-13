@@ -8,7 +8,7 @@ import { formatImageLine, galleryAt, galleryOpening, parseImageLine, type ImageV
 import type { ImageLayout } from "@/lib/media";
 import { AnchoredPopover } from "../ui/popover";
 
-/* The popover behind an image line's thumbnail (plan 5.3): layout (or, in a gallery, its columns),
+/* The popover behind an image line's thumbnail: layout (or, in a gallery, its columns),
    description, caption and source. It rewrites that line of Markdown — nothing else holds these. A
    layout applies at once; the text fields apply on Enter or when the popover closes. Each change is
    one step of the editor's undo. */

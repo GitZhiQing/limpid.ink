@@ -2,7 +2,7 @@ import type { DraftInput } from "./content";
 
 export type LineEdit = { start: number; end: number; lines: string[] };
 export type DiffPart = { kind: "equal" | "removed" | "added"; text: string };
-export function lineEdits(before: string, after: string): LineEdit[] {
+function lineEdits(before: string, after: string): LineEdit[] {
   if (before === after) return [];
   const a = before.split("\n"), b = after.split("\n");
   if (a.length * b.length > 1500000) {

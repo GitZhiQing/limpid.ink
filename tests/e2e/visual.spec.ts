@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import { auditControls } from "./control-audit";
 import { origin, owner } from "./support";
+import { artifact } from "../support/scratch";
 
 test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ page, context, browser }) => {
   test.setTimeout(150000);
@@ -39,7 +39,7 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
     expect(await page.locator(".article-title").evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(width <= 640 ? 25 : 26);
     // Article body 16px at every width (spec §2).
     expect(await page.locator(".prose").evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
-    await page.screenshot({ path: path.resolve("test-results", `reading-${width}.png`), fullPage: true });
+    await page.screenshot({ path: artifact(`reading-${width}.png`), fullPage: true });
     // Like a tag, "← 返回归档" is one unit: on hover a single underline, drawn by one element, runs under
     // the arrow, the space and the words. No other element in the link draws a line of its own.
     if (width > 640) {

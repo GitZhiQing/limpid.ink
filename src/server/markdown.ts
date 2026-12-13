@@ -20,7 +20,7 @@ import { imageRecordMap, assertMediaReady } from "./media";
 import { getDatabase, type DatabaseContext } from "./db";
 import { mediaUrl } from "@/lib/media";
 
-export const MARKDOWN_BYTE_LIMIT = 256 * 1024;
+const MARKDOWN_BYTE_LIMIT = 256 * 1024;
 const parser = markdownParser;
 
 export function validateMarkdown(source: string) {
@@ -42,7 +42,7 @@ export function validateMarkdown(source: string) {
 }
 
 export function searchText(source: string) { return mdastToString(validateMarkdown(source)); }
-export function sourceHash(source: string) { return createHash("sha256").update(source).digest("hex"); }
+function sourceHash(source: string) { return createHash("sha256").update(source).digest("hex"); }
 
 let highlighter: ReturnType<typeof createHighlighter> | undefined;
 function getHighlighter() {

@@ -8,7 +8,7 @@ import { ImageChooser, asUse } from "../ui/image-chooser";
 import { insertImages } from "./markdown-commands";
 import { uploadAtCaret } from "./image-uploads";
 
-/* Inserting an image no longer opens a dialog (plan 5.3): `/图片` opens this popover at the caret.
+/* Inserting an image: `/图片` opens this popover at the caret.
    One image is inserted on its own; several become a gallery. Uploads go through the same card as
    pasting, at the caret. */
 

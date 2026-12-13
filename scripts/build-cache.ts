@@ -15,7 +15,7 @@ import path from "node:path";
    previous build keeps working; builds older than the previous one are removed. */
 
 const ROOT = process.cwd();
-export const BUILD_ROOT = path.join(ROOT, "node_modules", ".cache", "limpid-ink", "builds");
+const BUILD_ROOT = path.join(ROOT, "node_modules", ".cache", "limpid-ink", "builds");
 /** Inputs that change what `next build` produces. Tests, docs and most scripts do not. */
 const INPUTS = ["src", "public", "drizzle", "next.config.ts", "postcss.config.mjs", "tsconfig.json", "package-lock.json"];
 const IGNORED = new Set(["node_modules", ".DS_Store", "Thumbs.db"]);
@@ -34,7 +34,7 @@ function* files(entry: string): Generator<string> {
 }
 
 /** A short hash of every build input's path and content, plus the build environment. */
-export function buildFingerprint(environment: Record<string, string> = {}) {
+function buildFingerprint(environment: Record<string, string> = {}) {
   const hash = createHash("sha256");
   hash.update(JSON.stringify(Object.entries(environment).sort()));
   for (const entry of INPUTS) for (const file of files(entry)) {
@@ -45,7 +45,7 @@ export function buildFingerprint(environment: Record<string, string> = {}) {
 }
 
 /** Where a build of `kind` with this fingerprint lives, relative to the project (Next.js wants that). */
-export function buildDirectory(kind: string, fingerprint: string) {
+function buildDirectory(kind: string, fingerprint: string) {
   return path.relative(ROOT, path.join(BUILD_ROOT, `${kind}-${fingerprint}`)).split(path.sep).join("/");
 }
 function isBuilt(directory: string) {

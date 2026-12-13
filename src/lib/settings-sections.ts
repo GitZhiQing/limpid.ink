@@ -1,4 +1,4 @@
-/* The settings pages (plan 4.2, 2026-12-14): one place for the site, the account and maintenance,
+/* The settings pages: one place for the site, the account and maintenance,
    each section at /admin/settings/<section>. */
 
 export const settingsSections = [

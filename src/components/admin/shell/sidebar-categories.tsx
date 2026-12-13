@@ -14,7 +14,7 @@ import { Menu } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { taxonomyKey, useCreateTerm, useTaxonomy } from "../editor/taxonomy-state";
 
-/* Categories in the sidebar (plan 6.2): every one, with the live articles using it; a click filters
+/* Categories in the sidebar: every one, with the live articles using it; a click filters
    the list. Drag to reorder (or Alt ↑ ↓ on a focused one); the order is the editor's and the public
    archive's. Double-click renames; ⋯ holds rename, address, merge into… and delete; ＋ makes one. */
 

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createArticle, publishArticle, sameOrigin, session } from "./support";
 import { artifact } from "../support/scratch";
 
-// The property line under the title (plan 5.4–5.7) and the tag table's merge (6.3, 6.4).
+// The property line under the title and the tag table's merge (6.3, 6.4).
 test("属性行：分类数字键、标签行内输入与防重复、网址自动生成与手改", async ({ page, context }) => {
   test.setTimeout(120000);
   await session(context);

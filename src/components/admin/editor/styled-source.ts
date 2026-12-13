@@ -5,12 +5,12 @@ import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewU
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 
-/* Styled source (plan 5.3, the iA Writer way): every character stays; the marks (`#` `**` `>` `-`,
+/* Styled source (the iA Writer way): every character stays; the marks (`#` `**` `>` `-`,
    link brackets, fences) are faint, headings are larger by level, bold and italic show as such, link
    text is blue and its address faint. Code, formulas and image directives are set in the mono face. */
 
 const marks = "var(--editor-marker)";
-export const sourceHighlight = HighlightStyle.define([
+const sourceHighlight = HighlightStyle.define([
   { tag: tags.heading1, fontSize: "24px", fontWeight: "600", color: "var(--color-ink)" },
   { tag: tags.heading2, fontSize: "20px", fontWeight: "600", color: "var(--color-ink)" },
   { tag: tags.heading3, fontSize: "18px", fontWeight: "600", color: "var(--color-ink)" },

@@ -97,7 +97,7 @@ export function mediaReferences(context: DatabaseContext, id: string): MediaRefe
 export function isMediaPublic(context: DatabaseContext, id: string) {
   return mediaReferences(context, id).some(item => item.scope === "公开版");
 }
-export function mediaInfo(context: DatabaseContext, row: typeof media.$inferSelect): MediaInfo {
+function mediaInfo(context: DatabaseContext, row: typeof media.$inferSelect): MediaInfo {
   const refs = mediaReferences(context, row.id);
   return { id: row.id, originalName: row.originalName, mime: row.mime, bytes: row.bytes, storedBytes: row.storedBytes, width: row.width, height: row.height, state: row.state, version: row.version, alt: row.alt, caption: row.caption, source: row.source, createdAt: row.createdAt.toISOString(), references: refs.length, publishedReferences: refs.filter(item => item.scope === "公开版").length };
 }
@@ -124,7 +124,7 @@ const LOSSLESS_ALLOWANCE = 2.5;
  *  - WebP stays as it is.
  *  Orientation is applied to the pixels and the colour profile is kept. Encoding is deterministic, so a
  *  retried upload produces the same bytes and is recognised. */
-export async function pastedAsWebp(bytes: Buffer) {
+async function pastedAsWebp(bytes: Buffer) {
   const { format } = formatOf(bytes);
   if (format === "webp") return bytes;
   await imageMetadata(bytes);

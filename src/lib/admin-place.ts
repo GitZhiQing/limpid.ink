@@ -1,4 +1,4 @@
-/* "/admin" goes back to where the owner last was (plan 4.2). The place is a cookie the admin writes as
+/* "/admin" goes back to where the owner last was. The place is a cookie the admin writes as
    it moves; only admin paths are ever taken from it. */
 export const PLACE_COOKIE = "limpid-admin-place";
 const allowed = /^\/admin\/(posts|moments|media|tags|trash|settings)(\/[A-Za-z0-9_-]+)*$/;

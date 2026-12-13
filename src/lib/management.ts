@@ -19,11 +19,11 @@ export const defaultSettings: SettingsValues = {
   homePinnedCount: 1, homeRecentCount: 5
 };
 
-/* Moments (plan 7): one text and up to nine images, public or only for the owner. Writing one posts it;
+/* Moments: one text and up to nine images, public or only for the owner. Writing one posts it;
    editing changes it in place. There are no drafts: what has not been posted stays in the browser. */
 export const MOMENT_TEXT_LIMIT = 5000;
 export const MOMENT_IMAGE_LIMIT = 9;
-export const momentTextSchema = z.string().max(MOMENT_TEXT_LIMIT, "小记最多 5000 个字符。");
+const momentTextSchema = z.string().max(MOMENT_TEXT_LIMIT, "小记最多 5000 个字符。");
 export const momentVisibilitySchema = z.enum(["public", "private"]);
 export type MomentVisibility = z.infer<typeof momentVisibilitySchema>;
 const postedAtSchema = z.iso.datetime({ offset: true });

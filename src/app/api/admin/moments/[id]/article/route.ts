@@ -5,7 +5,7 @@ import { momentService } from "@/server/moments";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** A new article draft from this moment (plan 7.3). Returns the article. */
+/** A new article draft from this moment. Returns the article. */
 export async function POST(request: Request, context: IdContext) {
   return adminWrite(request, async (body, actor) => {
     z.object({}).strict().parse(body);

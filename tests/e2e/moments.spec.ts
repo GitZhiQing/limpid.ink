@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { artifact } from "../support/scratch";
 import { origin, sameOrigin, session } from "./support";
 
-// The moments page (plan 7): a box on top of the timeline. Writing posts at once, every change takes
+// The moments page: a box on top of the timeline. Writing posts at once, every change takes
 // effect at once and can be undone; what is typed and not posted stays in the browser.
 test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见性、修改时间、展开成文章、删除与撤销", async ({ page, context, browser }) => {
   test.setTimeout(90000);

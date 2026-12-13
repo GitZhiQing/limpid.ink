@@ -7,8 +7,8 @@ import { renderMarkdown } from "./markdown";
 import { momentIsPublic, readMomentImages } from "./moments";
 import { AppError } from "./errors";
 
-export const xml = (value: string) => value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character]!);
-export function publicPostRows(context = getDatabase()) {
+const xml = (value: string) => value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character]!);
+function publicPostRows(context = getDatabase()) {
   return context.db.select({ slug: articles.slug, title: articleRevisions.title, markdown: articleRevisions.markdown, publishedAt: articles.firstPublishedAt, updatedAt: articles.publicUpdatedAt }).from(articles).innerJoin(articleRevisions, and(eq(articles.publishedRevisionId, articleRevisions.id), eq(articles.id, articleRevisions.articleId))).orderBy(desc(articles.publicUpdatedAt), articles.id).all();
 }
 export function publicSitemap(context = getDatabase(), config = readConfig()) {

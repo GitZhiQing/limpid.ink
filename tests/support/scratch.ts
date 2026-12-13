@@ -31,7 +31,7 @@ export function startRun(label: string) {
 }
 
 /** This run's directory. Outside a test run (a script started by hand) a fresh one is made. */
-export function runDirectory() {
+function runDirectory() {
   return process.env.LIMPID_TEST_RUN ?? startRun("manual");
 }
 

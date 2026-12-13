@@ -6,7 +6,7 @@ import { slashMatches } from "@/lib/editor-blocks";
 import { insertBlock } from "./markdown-commands";
 import { inCode } from "./styled-source";
 
-/* `/` at the start of a line opens a menu of blocks (plan 5.3). Chinese input methods type the slash
+/* `/` at the start of a line opens a menu of blocks. Chinese input methods type the slash
    key as “、” (or a full-width “／”), so those open it too. What follows narrows the list: the name,
    pinyin initials (`tp` 图片) or an English word. */
 

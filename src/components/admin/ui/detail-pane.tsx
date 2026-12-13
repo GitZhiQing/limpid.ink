@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/* The detail pane (plan, principle 4: "同屏，不叠层"). A list on the left, the item it is showing on the
+/* The detail pane: in the same page, not layered over it. A list on the left, the item it is showing on the
    right, side by side in the page: nothing slides over the list, nothing dims, nothing locks scrolling.
    It replaces the old right-hand drawer on every page except the article editor, which has its own
    three columns.

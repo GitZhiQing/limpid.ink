@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { EditorView } from "@codemirror/view";
 import { anchorsBetween, mapScroll, type Anchor, type Side } from "@/lib/scroll-map";
 
-/* Split-view scrolling (plan 5.2). The preview's blocks carry the line they start on; the top of that
+/* Split-view scrolling. The preview's blocks carry the line they start on; the top of that
    line in the source and the top of the block in the preview are a matching pair, and positions in
    between are interpolated. Only the side being worked on (the last one wheeled, touched, clicked or
    typed in) moves the other, so the two never pull at each other. */

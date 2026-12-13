@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { matchTerm, nameDistance, type Term } from "@/lib/taxonomy";
 import { sameKey } from "@/lib/slug";
 
-/* Tags typed in the line (plan 5.6). Chosen tags read "#名称"; the end of the line is where you type.
+/* Tags typed in the line. Chosen tags read "#名称"; the end of the line is where you type.
    - Enter, Tab or a comma (either width) confirms; Enter while an input method is still composing
      only commits the characters.
    - An empty field's Backspace selects the last tag first, a second one removes it; ← → move between
@@ -14,7 +14,7 @@ import { sameKey } from "@/lib/slug";
      the same as an existing tag picks that tag; only a new name offers "创建 #…".
    - "还能加 N 个" from 17; at 20 the field goes away. */
 
-export const MAX_TAGS = 20;
+const MAX_TAGS = 20;
 type Suggestion = { kind: "tag"; tag: Term; near?: boolean } | { kind: "create"; name: string };
 
 function mentioned(tags: Term[], text: string) {

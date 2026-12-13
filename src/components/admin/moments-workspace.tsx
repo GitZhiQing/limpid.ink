@@ -15,12 +15,12 @@ import { Menu, Popover } from "./ui/popover";
 import { overviewKey } from "./shell/sidebar";
 import { MomentComposer, type ComposerValue } from "./moments/composer";
 
-/* The moments page (plan 7.1) is the public timeline with a box on top: the same thin rule, hollow
+/* The moments page is the public timeline with a box on top: the same thin rule, hollow
    dots, mono times, 16px text and picture grids. Writing posts at once; hovering a moment shows
    "编辑" and ⋯; a double click on its text edits it in place. Everything can be undone from the toast.
    What is typed and not posted stays in this browser (that replaces drafts). */
 
-export const momentsKey = ["admin-moments"] as const;
+const momentsKey = ["admin-moments"] as const;
 const LOCAL_KEY = "limpid:moment-draft";
 const empty: ComposerValue = { text: "", images: [], visibility: "public" };
 type Pages = InfiniteData<AdminMomentPage, string>;

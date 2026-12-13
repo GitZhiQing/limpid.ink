@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { normalizeSlug, slugFromTitle, slugKeepingAll, slugLatinOnly } from "@/lib/slug";
 import type { SlugMode } from "@/lib/content";
 
-/* The article's address (plan 5.7), clicked to edit in place. "自动" follows the title until the
+/* The article's address, clicked to edit in place. "自动" follows the title until the
    article is first published; anything typed makes it "手动"; clearing it goes back to automatic.
    While editing, a few alternatives sit beside the field: the suggestion, the one keeping function
    words, and Latin-only (when the title has enough Latin letters). */

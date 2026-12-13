@@ -4,7 +4,7 @@ import { StateEffect, StateField, type EditorState, type SelectionRange } from "
 import { EditorView, showTooltip, type Tooltip } from "@codemirror/view";
 import { format, type InlineFormat } from "./markdown-commands";
 
-/* Selecting text brings up a small bar above it (plan 5.3): 粗体、斜体、链接、行内代码. The shortcuts
+/* Selecting text brings up a small bar above it: 粗体、斜体、链接、行内代码. The shortcuts
    (Ctrl/⌘ B, I, K, E) do the same without it. While the mouse is still selecting, the bar waits. */
 
 const reveal = StateEffect.define<boolean>();

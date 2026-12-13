@@ -1,6 +1,6 @@
 "use client";
 
-/* Settings pieces on white paper (plan 10, 2026-12-14): no cards. A section is a small heading and a
+/* Settings pieces on white paper: no cards. A section is a small heading and a
    hairline; a form row keeps the explanation on the left and the control on the right; filters are the
    same segmented buttons as the rest of the admin. */
 

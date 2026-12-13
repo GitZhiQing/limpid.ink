@@ -12,7 +12,7 @@ import { assertMediaReady, imageRecordMap } from "./media";
 import { recordUndo } from "./undo";
 import { articleService } from "./articles";
 
-/* Moments (plan 7): one text and up to nine images, public or only for the owner, at a time on the
+/* Moments: one text and up to nine images, public or only for the owner, at a time on the
    timeline. Posting, editing, changing visibility or time, and moving to the recycle bin all happen
    at once and can be undone. Readers see public moments that are not in the recycle bin. */
 
@@ -35,14 +35,14 @@ export function readMomentImages(context: DatabaseContext, momentId: string): Me
   return context.db.select({ mediaId: momentMedia.mediaId, alt: momentMedia.alt, caption: momentMedia.caption, source: momentMedia.source })
     .from(momentMedia).where(eq(momentMedia.momentId, momentId)).orderBy(asc(momentMedia.position)).all();
 }
-export function writeMomentImages(context: DatabaseContext, momentId: string, input: MediaUse[]) {
+function writeMomentImages(context: DatabaseContext, momentId: string, input: MediaUse[]) {
   const items = mediaUsesSchema.parse(input);
   assertMediaReady(context, items.map(item => item.mediaId));
   context.db.delete(momentMedia).where(eq(momentMedia.momentId, momentId)).run();
   if (items.length) context.db.insert(momentMedia).values(items.map((item, position) => ({ ...item, momentId, position }))).run();
 }
 /** The images with their sizes and stored widths, for showing them. */
-export function sizedMomentImages(context: DatabaseContext, uses: MediaUse[]): MomentImage[] {
+function sizedMomentImages(context: DatabaseContext, uses: MediaUse[]): MomentImage[] {
   const records = imageRecordMap(context, uses.map(item => item.mediaId));
   return uses.map(item => {
     const record = records.get(item.mediaId);
@@ -54,7 +54,7 @@ export function sizedMomentImages(context: DatabaseContext, uses: MediaUse[]): M
 const sameImages = (a: MediaUse[], b: MediaUse[]) => JSON.stringify(a.map(item => [item.mediaId, item.alt, item.caption, item.source])) === JSON.stringify(b.map(item => [item.mediaId, item.alt, item.caption, item.source]));
 
 /** The fields an undo compares and puts back. */
-export function momentFields(context: DatabaseContext, row: Row) {
+function momentFields(context: DatabaseContext, row: Row) {
   return { text: row.text, images: readMomentImages(context, row.id), visibility: row.visibility, postedAt: row.postedAt.getTime(), deletedAt: row.deletedAt?.getTime() ?? null };
 }
 
@@ -168,7 +168,7 @@ export function momentService(context: DatabaseContext = getDatabase()) {
     return output(read(id));
   }
 
-  /** A new article draft from this moment's text and images (plan 7.3). The moment stays as it is. */
+  /** A new article draft from this moment's text and images. The moment stays as it is. */
   function toArticle(id: string, actorId: string) {
     owner(actorId);
     const row = read(id);

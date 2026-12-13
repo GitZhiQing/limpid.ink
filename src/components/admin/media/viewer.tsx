@@ -9,14 +9,14 @@ import type { UndoToken } from "@/lib/undo";
 import { MediaRepairTools } from "../media-repair-tools";
 import { useToast } from "../ui/toast";
 
-/* The media viewer (plan 4.2): the picture fills the window on a dark ground, an information column on
+/* The media viewer: the picture fills the window on a dark ground, an information column on
    the right — the default description used for new insertions, where the image is used, recycling,
    and the file check. ← → step through the grid; Esc closes and focus goes back to the tile. Nothing
    is asked before acting: recycling happens at once and the toast offers undo. */
 
 const uploaded = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
 const stateLabels = { processing: "上传未完成", failed: "上传失败", recycled: "已回收", ready: "" } as const;
-export const referenceHref = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/settings/about";
+const referenceHref = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/settings/about";
 type Values = { alt: string; caption: string; source: string };
 
 export function MediaViewer({ id, listed, position, step, close, updated }: {

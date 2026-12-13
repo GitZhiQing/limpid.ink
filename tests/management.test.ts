@@ -45,7 +45,7 @@ describe("站点设置与分类标签", () => {
     expect(renamed.slug).toBe("stable-category"); expect(renamed.version).toBe(2); expect(renamed.publicCount).toBe(1);
     expect(articleService(context).getPublicPost(post.slug).post?.category?.name).toBe("新分类");
     expect(() => taxonomyService(context).change(category.id, { kind: "category", name: "过期改名", expectedVersion: 1 }, actor)).toThrow("已被修改");
-    // The drawer lists the articles that use it and where: the public version first.
+    // The detail pane lists the articles that use it and where: the public version first.
     expect(taxonomyUsage("category", category.id, context)).toEqual([expect.objectContaining({ id: post.id, title: "引用测试", scope: "公开版" })]);
     post = articleService(context).saveDraft(post.id, { ...draftValues(post.draft), tagIds: [] }, post.version, actor);
     expect(taxonomyUsage("tag", tag.id, context)[0]).toMatchObject({ id: post.id, scope: "公开版" });

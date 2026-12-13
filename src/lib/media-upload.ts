@@ -85,7 +85,7 @@ async function prepare(file: File, name: string): Promise<File> {
 
 /** One upload request with progress. `processing` turns true once the bytes are sent and the server is
  *  deriving sizes. Reusing an `id` for the same bytes makes a retried upload idempotent. */
-export function sendImage(file: File, options: { id?: string; signal?: AbortSignal; onProgress?: (percent: number, processing: boolean) => void } = {}) {
+function sendImage(file: File, options: { id?: string; signal?: AbortSignal; onProgress?: (percent: number, processing: boolean) => void } = {}) {
   return new Promise<MediaInfo>((resolve, reject) => {
     if (!file.size || file.size > MAX_UPLOAD_BYTES) { reject(new ApiError(413, "单张图片最多10MiB。")); return; }
     if (options.signal?.aborted) { reject(new ApiError(0, "上传已取消。")); return; }
@@ -114,7 +114,7 @@ export function sendImage(file: File, options: { id?: string; signal?: AbortSign
 // The server takes two transfers at a time. Pasted and dropped images go through one queue, so a burst
 // of pastes waits its turn instead of failing with "busy".
 let tail: Promise<unknown> = Promise.resolve();
-export function queueUpload<T>(task: () => Promise<T>): Promise<T> {
+function queueUpload<T>(task: () => Promise<T>): Promise<T> {
   const run = tail.then(task, task);
   tail = run.catch(() => undefined);
   return run;

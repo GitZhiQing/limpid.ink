@@ -5,7 +5,7 @@ import { Decoration, ViewPlugin, WidgetType, type DecorationSet, type EditorView
 import { parseImageLine } from "@/lib/image-line";
 import { mediaUrl } from "@/lib/media";
 
-/* An image line ends in a small thumbnail (plan 5.3): the text stays as it is, the picture tells which
+/* An image line ends in a small thumbnail: the text stays as it is, the picture tells which
    image it is. Clicking the thumbnail opens the image popover (排版、描述、图注) for that line. */
 
 export type OpenImage = (line: number, anchor: HTMLElement) => void;

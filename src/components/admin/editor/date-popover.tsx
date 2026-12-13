@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Popover } from "../ui/popover";
 import { fullDay } from "@/lib/admin-format";
 
-/* The date in the property line (plan 5.4). Published: the first publication date, read-only.
+/* The date in the property line. Published: the first publication date, read-only.
    Not yet: a faint "未发布"; the popover lets the owner give the publication time (Beijing time),
    which is used when publishing; empty means the moment of publishing. */
 

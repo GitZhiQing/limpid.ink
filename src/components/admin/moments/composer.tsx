@@ -10,7 +10,7 @@ import { mediaUrl, type MediaUse } from "@/lib/media";
 import { Popover } from "../ui/popover";
 import { ImageChooser, asUse } from "../ui/image-chooser";
 
-/* The moment composer (plan 7.2, 7.3): the box at the top of the timeline, and the same box when a
+/* The moment composer: the box at the top of the timeline, and the same box when a
    moment is edited in place.
    - The text grows with what is typed. Ctrl/⌘ Enter posts (or saves); Esc leaves an edit.
    - Images form a strip under the text: drag to reorder, × to remove, click one for its description

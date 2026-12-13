@@ -1,4 +1,4 @@
-/** Split-view scrolling (plan 5.2): matching points on both sides — the top of a source line and the
+/** Split-view scrolling: matching points on both sides — the top of a source line and the
  *  top of the preview block rendered from it — and straight lines between them. */
 export type Anchor = { source: number; preview: number };
 export type Side = keyof Anchor;

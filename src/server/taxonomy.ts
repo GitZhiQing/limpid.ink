@@ -15,7 +15,7 @@ import { articles, categories, tags, articleRevisions, revisionTags, auditLog, a
 import { AppError, conflict, missing } from "./errors";
 import { recordUndo } from "./undo";
 
-/* Categories and tags (plan section 6).
+/* Categories and tags.
 
    A merged item keeps its row and points at its target (`merged_into`, always one hop: merging into
    an item that was itself merged follows it, and anything merged into the source moves along). Old

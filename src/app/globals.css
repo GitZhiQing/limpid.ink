@@ -98,7 +98,6 @@ h1, h2, h3 { font-weight: 500; }
 .empty-state { color: var(--color-muted); font-size: var(--fs-base); }
 /* Width follows the expected content, not the column. */
 :is(input, select).w-num { width: 7rem; }
-:is(input, select).w-short { width: 16rem; max-width: 100%; }
 
 /* A native file input hidden over a button-shaped label. */
 .file-field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
@@ -135,12 +134,6 @@ h1, h2, h3 { font-weight: 500; }
 .text-button.danger:hover:not(:disabled), .text-button.danger:focus-visible { color: var(--color-danger-hover); }
 .text-button:disabled { opacity: 1; color: var(--color-placeholder); }
 
-/* Page-level view switches: toggle buttons underlined like the reader navigation. */
-.view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
-.view-switch > button { min-height: var(--control-sm); padding: 0; color: var(--color-muted); font-size: var(--fs-sm); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; text-decoration-thickness: 1px; }
-.view-switch > button:hover { color: var(--color-link); }
-.view-switch > button[aria-pressed="true"] { color: var(--color-ink); text-decoration-color: color-mix(in srgb, var(--color-link) 45%, transparent); }
-.view-switch > button:focus-visible { outline: none; color: var(--color-link); text-decoration-color: currentColor; text-decoration-style: dotted; }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 24px; margin-top: 24px; font-size: var(--fs-sm); }
 .pager-status { color: var(--color-muted); font: var(--fs-xs) var(--font-mono); }

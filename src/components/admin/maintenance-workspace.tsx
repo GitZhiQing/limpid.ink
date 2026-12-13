@@ -11,7 +11,7 @@ import { OpenButton, PaneHead, PaneSection, SplitView, useSelection } from "./ui
 import type { BackupList, BackupSummary, IntegrityReport, RecoveryResult, RetentionPlan, VerificationResult } from "@/lib/backup";
 import type { MaintenanceOverview, SessionList } from "@/lib/maintenance";
 
-export function relative(value: string) {
+function relative(value: string) {
   const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60000);
   if (minutes < 1) return "刚刚";
   if (minutes < 60) return `${minutes} 分钟前`;
@@ -33,7 +33,7 @@ export function IntegrityDetails({ report }: { report: IntegrityReport }) {
   return <><p>数据库结构、文章与图片的对应关系、公开内容都正常；{report.originals} 张原图和 {report.mediaFiles} 个图片文件都已逐一核对。</p><p className="muted">公开文章 {report.inventory.publicPosts} 篇 · 公开小记 {report.inventory.publicMoments} 条 · 公开图片 {report.inventory.publicMedia.length} 张</p>{report.warnings.map(text => <p key={text} className="muted">{text}</p>)}</>;
 }
 
-/* Backups, in /admin/settings/backups (plan 4.2, 2026-12-14; before: the 备份 tab of /admin/maintenance).
+/* Backups, in /admin/settings/backups.
    The list of backups; one opens in the pane beside it with the three steps of a recovery. */
 type Props = { initial: BackupList; retention: RetentionPlan; overview: MaintenanceOverview; initialItem: string | null };
 export function MaintenanceWorkspace({ initial, retention: initialRetention, overview: initialOverview, initialItem }: Props) {
@@ -116,8 +116,8 @@ export function MaintenanceWorkspace({ initial, retention: initialRetention, ove
       <button className="btn btn-primary" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "create" }); }}>立即备份</button>
     </PageHeading>
 
-    {/* Feedback appears where the action was taken: in the backup's drawer while it is open (on a phone
-        the drawer covers the page), otherwise here under the tabs. */}
+    {/* Feedback appears where the action was taken: in the backup's pane while it is open (on a phone
+        the pane covers the page), otherwise here under the heading. */}
     {!openBackup && feedback}
 
     <div className="maintenance-panel">

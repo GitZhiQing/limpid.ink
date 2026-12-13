@@ -9,7 +9,7 @@ import { MediaViewer } from "./media/viewer";
 import { Pager } from "./pager";
 import { overviewKey } from "./shell/sidebar";
 
-/* The media page (plan 4.2): a grid of pictures on the paper, nothing else around them. Upload with the
+/* The media page: a grid of pictures on the paper, nothing else around them. Upload with the
    button, by pasting anywhere on the page or by dropping files on it. A picture opens the viewer, whose
    address is ?item=<id>, so a link or a reload shows the same one. */
 

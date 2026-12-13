@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { sameKey } from "./slug";
 
-/* Categories and tags as the admin sees them (plan section 6). Both can be merged into another one of
+/* Categories and tags as the admin sees them. Both can be merged into another one of
    their kind; a merged item keeps its name and address and points at its target, so old revisions
    and old archive links still resolve. Only items that are not merged are offered anywhere. */
 
@@ -26,8 +26,8 @@ export type Term = {
 export type Category = Term & { position: number };
 export type TaxonomyOverview = { categories: Category[]; tags: Term[] };
 
-export const termName = z.string().trim().min(1, "请填写名称。").max(40, "名称最多 40 个字。");
-export const termSlug = z.string().trim().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "网址名只能用小写字母、数字和单个连字符。");
+const termName = z.string().trim().min(1, "请填写名称。").max(40, "名称最多 40 个字。");
+const termSlug = z.string().trim().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "网址名只能用小写字母、数字和单个连字符。");
 export const createTermSchema = z.object({ kind: z.enum(["category", "tag"]), name: termName, slug: termSlug.optional() }).strict();
 export const changeTermSchema = z.object({
   kind: z.enum(["category", "tag"]),

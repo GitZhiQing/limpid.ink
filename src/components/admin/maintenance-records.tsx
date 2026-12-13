@@ -16,7 +16,7 @@ const short = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "A
 const shortId = (value: string) => value.length > 14 ? `${value.slice(0, 8)}…` : value;
 
 /** "Edge · Windows" from a user-agent string; enough to recognise one's own devices. */
-export function deviceName(agent: string | null) {
+function deviceName(agent: string | null) {
   if (!agent) return "未知设备";
   if (/^curl\//i.test(agent)) return "命令行（curl）";
   if (/^node\b/i.test(agent) || /undici/i.test(agent)) return "脚本（Node.js）";
@@ -26,7 +26,7 @@ export function deviceName(agent: string | null) {
 }
 
 /** Data check: what it does and the button, beside the history of past checks. */
-export function MaintenanceChecks({ lastCheck, onResult, onError }: { lastCheck: MaintenanceOverview["lastCheck"]; onResult: (value: { title: string; report: IntegrityReport }) => void; onError: (message: string) => void }) {
+function MaintenanceChecks({ lastCheck, onResult, onError }: { lastCheck: MaintenanceOverview["lastCheck"]; onResult: (value: { title: string; report: IntegrityReport }) => void; onError: (message: string) => void }) {
   const client = useQueryClient();
   const checks = useQuery({ queryKey: ["maintenance", "checks"], queryFn: () => apiRequest<{ items: IntegrityRun[] }>("/api/admin/maintenance?view=checks") });
   const check = useMutation({ mutationFn: () => apiRequest<IntegrityReport>("/api/admin/maintenance", { method: "POST", body: JSON.stringify({ action: "check" }) }) });
@@ -61,7 +61,7 @@ export function MaintenanceChecks({ lastCheck, onResult, onError }: { lastCheck:
 }
 
 type SessionView = "active" | "all";
-export function MaintenanceSessions() {
+function MaintenanceSessions() {
   const client = useQueryClient();
   const [pending, setPending] = useState<AdminSession | "others" | null>(null), [error, setError] = useState("");
   const [view, setView] = useState<SessionView>("active"), [showAll, setShowAll] = useState(false);
@@ -104,7 +104,7 @@ export function MaintenanceSessions() {
 }
 
 /** The activity log: filters in the toolbar, one row per entry; "详情" unfolds the raw record under it. */
-export function MaintenanceAudit() {
+function MaintenanceAudit() {
   const [page, setPage] = useState(1), [action, setAction] = useState(""), [resource, setResource] = useState("");
   const [from, setFrom] = useState(""), [to, setTo] = useState("");
   const [logins, setLogins] = useState(false), [more, setMore] = useState(false);
@@ -154,8 +154,8 @@ export function MaintenanceAudit() {
   </section>;
 }
 
-/* The record sections of the settings (plan 4.2, 2026-12-14; before: tabs of /admin/maintenance):
-   数据检查, 登录设备, 操作记录. Each is its own page with a heading that says how things stand. */
+/* The record sections of the settings: 数据检查, 登录设备, 操作记录. Each is its own page with a
+   heading that says how things stand. */
 export function SettingsRecords({ section, overview: initial }: { section: "checks" | "sessions" | "audit"; overview: MaintenanceOverview }) {
   const overview = useQuery({ queryKey: ["maintenance", "overview"], queryFn: () => apiRequest<MaintenanceOverview>("/api/admin/maintenance?view=overview"), initialData: initial });
   const [result, setResult] = useState<{ title: string; report: IntegrityReport } | null>(null);

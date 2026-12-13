@@ -8,7 +8,7 @@ import type { RevisionData, RevisionSummary, Taxonomy } from "@/lib/content";
 import type { DiffPart } from "@/lib/revision-diff";
 import { MarkdownPreview } from "./markdown-preview";
 
-/* Version history (plan 5.9): the writing area turns into the history view. The list of versions is
+/* Version history: the writing area turns into the history view. The list of versions is
    on the right (number, time, "公开中"); on the left the chosen version as the finished page, or
    what changed between it and the current draft. "恢复为新草稿" takes effect at once, with undo in the
    toast. Esc goes back to writing. */

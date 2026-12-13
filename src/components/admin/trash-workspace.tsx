@@ -9,7 +9,7 @@ import type { TrashItem } from "@/lib/overview";
 import { useToast } from "./ui/toast";
 import { overviewKey } from "./shell/sidebar";
 
-/* The recycle bin (plan 4.1): articles, moments and images together, newest first; filter by kind,
+/* The recycle bin: articles, moments and images together, newest first; filter by kind,
    restore in one click. Nothing here is ever erased. */
 
 type Kind = "all" | TrashItem["kind"];

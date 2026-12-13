@@ -10,7 +10,7 @@ import { DatePopover } from "./date-popover";
 import { usePosts } from "../posts/article-list";
 import type { Term } from "@/lib/taxonomy";
 
-/* Above the writing area (plan 5.4): the title in the reading face, then one line like the public
+/* Above the writing area: the title in the reading face, then one line like the public
    article's — date / category / #tags — each part its own control. A second line (address, pin to
    the home page) shows while the pointer or focus is in the heading, and always when it has
    something other than the defaults. */

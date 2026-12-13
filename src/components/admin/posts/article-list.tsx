@@ -14,11 +14,11 @@ import { useToast } from "../ui/toast";
 import { overviewKey, useNewArticle } from "../shell/sidebar";
 import { ContentTransfer } from "./content-transfer";
 
-/* The article list column (plan 5.11): beside the editor, so switching articles is one click and the
+/* The article list column: beside the editor, so switching articles is one click and the
    list stays put. Filters come from the sidebar through the address (?status, ?category, ?tag); the
    column itself only searches and sorts. It can widen into a table for tidying up. */
 
-export const postsKey = ["admin-posts", "all"] as const;
+const postsKey = ["admin-posts", "all"] as const;
 export function usePosts(initial?: ArticleListItem[]) {
   return useQuery({ queryKey: postsKey, queryFn: () => apiRequest<{ items: ArticleListItem[] }>("/api/admin/posts?status=all"), initialData: initial ? { items: initial } : undefined });
 }
@@ -40,7 +40,7 @@ function useFilter(items: ArticleListItem[]) {
 }
 
 /** Run an article action that may be undone, then refresh what shows it. */
-export function useArticleAction() {
+function useArticleAction() {
   const client = useQueryClient();
   const toast = useToast();
   const refresh = async () => {

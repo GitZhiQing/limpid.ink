@@ -13,7 +13,7 @@ import { Menu } from "./ui/popover";
 import { PaneHead, PaneSection, SplitView, useSelection } from "./ui/detail-pane";
 import { taxonomyKey, useTaxonomy } from "./editor/taxonomy-state";
 
-/* The tag table (plan 6.3). Tags pile up as they are typed, so this is where they get tidied: sort by
+/* The tag table. Tags pile up as they are typed, so this is where they get tidied: sort by
    any column, rename in place, change the address while no public article uses it, merge several
    into one (with undo), delete the unused, and look at groups that are likely the same tag. Merged
    tags stay listed under "已合并", where they can be split off again. */

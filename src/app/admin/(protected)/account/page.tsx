@@ -1,4 +1,4 @@
 import { permanentRedirect } from "next/navigation";
 
-// The account is a section of the settings now (2026-12-14).
+// The old address of the account: a section of the settings.
 export default function AccountPage() { permanentRedirect("/admin/settings/account"); }
