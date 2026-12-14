@@ -1,7 +1,7 @@
 /** What `/` at the start of a line offers, and the headings the edit view lists beside the
  *  text. Plain data, shared by the editor and its tests. */
 
-export type BlockKind = "heading" | "quote" | "list" | "ordered" | "code" | "math" | "table" | "rule" | "image";
+export type BlockKind = "heading" | "subheading" | "todo" | "quote" | "list" | "ordered" | "code" | "math" | "table" | "rule" | "image";
 export type SlashItem = { kind: BlockKind; label: string; hint: string; keys: string[] };
 
 // Keys: pinyin initials and full pinyin, then the English and Markdown words people already know.
@@ -14,7 +14,9 @@ const slashItems: SlashItem[] = [
   { kind: "math", label: "公式", hint: "$$", keys: ["gs", "gongshi", "math", "latex", "katex", "formula"] },
   { kind: "table", label: "表格", hint: "| |", keys: ["bg", "biaoge", "table"] },
   { kind: "rule", label: "分隔线", hint: "---", keys: ["fgx", "fenge", "fengexian", "hr", "rule", "line", "divider"] },
-  { kind: "image", label: "图片", hint: "插入", keys: ["tp", "tupian", "image", "img", "picture", "photo"] }
+  { kind: "image", label: "图片", hint: "插入", keys: ["tp", "tupian", "image", "img", "picture", "photo"] },
+  { kind: "todo", label: "待办事项", hint: "- [ ]", keys: ["todo", "task", "daiban", "db"] },
+  { kind: "subheading", label: "三级标题", hint: "###", keys: ["h3", "sjbt", "sanji"] }
 ];
 
 /** Items for what follows the `/`: the label, or the start of a key. Labels that begin with it first. */
@@ -26,7 +28,7 @@ export function slashMatches(query: string): SlashItem[] {
 }
 
 /** Line prefixes, and whole blocks with where the caret goes (`select` selects up to that offset). */
-export const linePrefixes: Partial<Record<BlockKind, string>> = { heading: "## ", quote: "> ", list: "- ", ordered: "1. " };
+export const linePrefixes: Partial<Record<BlockKind, string>> = { heading: "## ", subheading: "### ", todo: "- [ ] ", quote: "> ", list: "- ", ordered: "1. " };
 export const blockSnippets: Partial<Record<BlockKind, { text: string; caret: number; select?: number }>> = {
   code: { text: "```\n\n```", caret: 4 },
   math: { text: "$$\n\n$$", caret: 3 },

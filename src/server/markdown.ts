@@ -13,7 +13,8 @@ import { createHighlighter } from "shiki";
 import { visit, SKIP } from "unist-util-visit";
 import { toString as mdastToString } from "mdast-util-to-string";
 import type { Element, Root } from "hast";
-import type { Root as MarkdownRoot } from "mdast";
+import type { Parent as MarkdownParent, Root as MarkdownRoot } from "mdast";
+import { defaultSettings, type LineBreaks } from "@/lib/management";
 import { AppError } from "./errors";
 import { markdownParser, validateImageSyntax, documentMediaIds, directiveAttributes, localMediaId } from "./image-syntax";
 import { imageRecordMap, assertMediaReady } from "./media";
@@ -156,6 +157,28 @@ const sanitizeSchema: typeof defaultSchema = {
 // The preview's schema allows one more attribute: the source line. Public pages never carry it.
 const previewSchema: typeof defaultSchema = { ...sanitizeSchema, attributes: { ...sanitizeSchema.attributes, "*": [...(sanitizeSchema.attributes?.["*"] ?? []), "dataLine"] } };
 
+/** Only soft breaks in prose become hard breaks. Work before the HTML conversion so that
+ * formatting whitespace, explicit breaks, code and math literals are left alone. */
+function preserveLineBreaks() {
+  return (tree: MarkdownRoot) => {
+    visit(tree, node => {
+      if (!("children" in node)) return;
+      const parent: MarkdownParent = node;
+      if (!parent.children.some(child => child.type === "text" && /[\r\n]/.test(child.value))) return;
+      const children: MarkdownParent["children"] = [];
+      for (const child of parent.children) {
+        if (child.type !== "text" || !/[\r\n]/.test(child.value)) { children.push(child); continue; }
+        const lines = child.value.split(/\r\n?|\n/);
+        lines.forEach((value, index) => {
+          if (index) children.push({ type: "break" });
+          if (value) children.push({ type: "text", value });
+        });
+      }
+      parent.children = children;
+    });
+  };
+}
+
 function mediaPlugin(records: ReturnType<typeof imageRecordMap>) {
   function properties(src: string, square = false) {
     const id = localMediaId(src), info = id ? records.get(id) : null;
@@ -207,8 +230,8 @@ function takeSlot(wait: boolean): Promise<void> | void {
 function releaseSlot() { activeRenders--; renderQueue.shift()?.(); }
 
 // Public pages render the same published Markdown over and over, and prefetching multiplies that. The
-// HTML depends only on the source and the image records it points to, so it is kept under both, least
-// recently used first out. Requests for a page that is still rendering share that render.
+// HTML varies with the source, line-break mode, preview markers and referenced images. Include all
+// four when sharing a running render or serving a cached result.
 const CACHE_CHARACTERS = 16 * 1024 * 1024, CACHE_ENTRIES = 500;
 type Rendered = { ids: string[]; records: string; html: string };
 const globalRenders = globalThis as typeof globalThis & { limpidRenders?: { cache: Map<string, Rendered>; size: number; running: Map<string, Promise<string>> } };
@@ -230,11 +253,14 @@ function forget(hash: string) {
 /** Render Markdown to sanitized HTML. `wait` queues the render when the renderer is busy (public
  *  pages); without it a busy renderer refuses with 429 (editor previews). `lines` marks blocks with
  *  their source line, for the editor's preview. */
-export async function renderMarkdown(source: string, context?: DatabaseContext, { wait = false, lines = false } = {}) {
+export async function renderMarkdown(source: string, context?: DatabaseContext, { wait = false, lines = false, lineBreaks = defaultSettings.lineBreaks }: {
+  wait?: boolean; lines?: boolean; lineBreaks?: LineBreaks;
+} = {}) {
   const hash = sourceHash(source);
-  const cacheKey = lines ? `${hash}:lines` : hash;
+  const publicKey = `${hash}:${lineBreaks}`;
+  const cacheKey = lines ? `${publicKey}:lines` : publicKey;
   // A source rendered before already passed validation; only its image records need checking again.
-  const known = renders.cache.get(cacheKey) ?? renders.cache.get(hash);
+  const known = renders.cache.get(cacheKey) ?? renders.cache.get(publicKey);
   const ids = known?.ids ?? documentMediaIds(validateMarkdown(source));
   const database = ids.length ? context ?? getDatabase() : null;
   if (database) assertMediaReady(database, ids, false);
@@ -251,7 +277,7 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
     const slot = takeSlot(wait);
     const task = (async () => {
       await slot;
-      try { return await renderHtml(source, records, lines); } finally { releaseSlot(); }
+      try { return await renderHtml(source, records, lines, lineBreaks); } finally { releaseSlot(); }
     })();
     renders.running.set(key, task);
     void task.then(html => remember(cacheKey, { ids, records: recordKey, html }), () => undefined).finally(() => renders.running.delete(key));
@@ -260,12 +286,13 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
   return { html: await running, sourceHash: hash };
 }
 
-async function renderHtml(source: string, records: ReturnType<typeof imageRecordMap>, lines: boolean) {
+async function renderHtml(source: string, records: ReturnType<typeof imageRecordMap>, lines: boolean, lineBreaks: LineBreaks) {
   const start = performance.now();
   // Raw HTML/JSX is never parsed into elements. Only the renderer creates styles and math nodes.
   const result = await unified()
     .use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
     .use(mediaPlugin(records))
+    .use(lineBreaks === "preserve" ? preserveLineBreaks : () => undefined)
     .use(remarkRehype, { allowDangerousHtml: false })
     .use(lines ? linePlugin : () => undefined)
     .use(codePlugin)

@@ -63,6 +63,8 @@ const labels: Record<string, string> = {
   "tag.rename": "标签改名",
   "tag.delete": "删除标签",
   "settings.save": "保存站点设置",
+  "about.save": "保存关于页草稿",
+  "about.publish": "更新关于页公开版",
   "content.export": "导出内容",
   "content.import-prepare": "检查导入内容",
   "content.import": "导入内容",

@@ -3,10 +3,31 @@
 import { EditorSelection, Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { isolateHistory } from "@codemirror/commands";
+import { completionStatus } from "@codemirror/autocomplete";
+import { syntaxTree } from "@codemirror/language";
 import { asBlock } from "@/lib/media";
 import { blockSnippets, linePrefixes, type BlockKind } from "@/lib/editor-blocks";
+import { inFormula } from "./styled-source";
 
-export type InlineFormat = "bold" | "italic" | "code" | "link";
+/** Split view always keeps Enter as a raw newline. In preserve mode the writing canvas does
+ * the same. Shift+Enter explicitly marks a hard break in either view, even for strict readers. */
+export function paragraphBreak(view: EditorView, hardBreak: boolean) {
+  const { state } = view;
+  if (view.composing || state.readOnly || completionStatus(state) === "active") return false;
+  if (!hardBreak && !view.dom.closest('.editor-body[data-mode="edit"][data-line-breaks="strict"]')) return false;
+  const { head, empty } = state.selection.main;
+  const line = state.doc.lineAt(head);
+  if (!empty || head === line.from || !line.text.trim() || /^\s*(?:[/、／]|::|\$\$|!\[|\|)/.test(line.text)) return false;
+  let node = syntaxTree(state).resolveInner(head, -1);
+  while (node.parent?.parent) node = node.parent;
+  if (!/^(Paragraph|ATXHeading[1-6])$/.test(node.name) || inFormula(view, line.number)) return false;
+  const insert = hardBreak ? "  \n" : "\n\n";
+  view.dispatch({ changes: { from: head, insert }, selection: EditorSelection.cursor(head + insert.length), scrollIntoView: true,
+    annotations: [Transaction.userEvent.of("input.type"), isolateHistory.of("full")] });
+  return true;
+}
+
+export type InlineFormat = "bold" | "italic" | "strike" | "code" | "link";
 
 /** Bold, italic and inline code wrap the selection, or unwrap it when it is already wrapped; a link
  *  wraps it as the link text and selects the address to type over. */
@@ -19,7 +40,7 @@ export function format(view: EditorView, kind: InlineFormat) {
     insert = `[${selected}](https://)`;
     anchor = from + selected.length + 3; head = anchor + 8;
   } else {
-    const marker = kind === "bold" ? "**" : kind === "italic" ? "*" : selected.includes("`") ? "``" : "`";
+    const marker = kind === "bold" ? "**" : kind === "italic" ? "*" : kind === "strike" ? "~~" : selected.includes("`") ? "``" : "`";
     const pad = marker === "``" ? " " : "";
     const open = marker + pad, close = pad + marker;
     if (from >= open.length && view.state.sliceDoc(from - open.length, from) === open && view.state.sliceDoc(to, to + close.length) === close) {

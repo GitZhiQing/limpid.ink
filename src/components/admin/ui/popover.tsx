@@ -6,14 +6,15 @@ import { Icon } from "../../icon";
 
 /** A floating panel attached to its trigger: nothing behind dims or locks; Esc and a click outside
  *  close it, and focus returns to the trigger. */
-export function Popover({ trigger, children, open, onOpenChange, align = "start", side = "bottom", label, className = "" }: {
+export function Popover({ trigger, children, open, onOpenChange, onCloseAutoFocus, align = "start", side = "bottom", label, className = "" }: {
   trigger: React.ReactElement; children: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   align?: "start" | "center" | "end"; side?: "top" | "bottom" | "left" | "right"; label?: string; className?: string;
 }) {
   return <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
     <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
     <RadixPopover.Portal>
-      <RadixPopover.Content className={`lk-pop ${className}`.trim()} align={align} side={side} sideOffset={6} collisionPadding={12} aria-label={label}>
+      <RadixPopover.Content className={`lk-pop ${className}`.trim()} align={align} side={side} sideOffset={6} collisionPadding={12} aria-label={label} onCloseAutoFocus={onCloseAutoFocus}>
         {children}
       </RadixPopover.Content>
     </RadixPopover.Portal>

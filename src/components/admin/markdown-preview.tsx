@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Idiomorph } from "idiomorph";
 import { apiRequest } from "@/lib/api-client";
 import type { DraftInput, Taxonomy } from "@/lib/content";
+import { defaultSettings, type LineBreaks } from "@/lib/management";
 import { ArticleFrame } from "@/components/public/article-frame";
 
 /* The preview: rendered on the server by the same pipeline as the public page, a quarter
@@ -13,6 +14,8 @@ import { ArticleFrame } from "@/components/public/article-frame";
    scroll position stays. Blocks carry their source line (`data-line`): the editor lines the two sides
    up by them, marks the block the caret is in, and a double click goes to that line. */
 
+// Changing the site preference must refresh unchanged drafts, history and merge previews alike.
+export const PreviewLineBreaks = createContext<LineBreaks>(defaultSettings.lineBreaks);
 const WAIT = 250;
 const morph = (element: HTMLDivElement, html: string) => { Idiomorph.morph(element, html, { morphStyle: "innerHTML" }); };
 
@@ -28,6 +31,7 @@ export function MarkdownPreview({ draft, taxonomy, composing, publishedAt, enabl
   /** The body changed or moved (new HTML, images loaded, a new width). */
   onRendered?: () => void;
 }) {
+  const lineBreaks = useContext(PreviewLineBreaks);
   const [html, setHtml] = useState("");
   const [state, setState] = useState<"waiting" | "loading" | "ready" | "error">("waiting");
   const [retry, setRetry] = useState(0);
@@ -55,7 +59,7 @@ export function MarkdownPreview({ draft, taxonomy, composing, publishedAt, enabl
       }
     }, WAIT);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [draft.markdown, composing, render, enabled, retry]);
+  }, [draft.markdown, composing, render, enabled, retry, lineBreaks]);
 
   /** Put the mark beside the block the caret is in: the last block starting at or before its line. */
   const place = useCallback(() => {

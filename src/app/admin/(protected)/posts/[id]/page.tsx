@@ -3,13 +3,18 @@ import { z } from "zod";
 import { requireAdminPage } from "@/server/auth-page";
 import { articleService } from "@/server/articles";
 import { taxonomyOverview } from "@/server/taxonomy";
+import { readAbout, readSettings } from "@/server/settings";
 import { AppError } from "@/server/errors";
 import { ArticleEditor } from "@/components/admin/article-editor";
 
 export const metadata = { title: "写作" };
 export default async function ArticlePage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdminPage();
-  const id = z.uuid().safeParse((await params).id);
+  const { id: segment } = await params;
+  if (segment === "about") {
+    return <ArticleEditor key="about" about={readAbout()} initialLineBreaks={readSettings().values.lineBreaks} />;
+  }
+  const id = z.uuid().safeParse(segment);
   if (!id.success) notFound();
   let article;
   try { article = articleService().getAdminArticle(id.data); }
@@ -17,5 +22,5 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
   // A recycled article is read-only until restored, which happens in the recycle bin.
   if (article.deletedAt) redirect("/admin/trash");
   // key: another article is a fresh editor, never the previous one's state with new props.
-  return <ArticleEditor key={article.id} initial={article} initialTaxonomy={taxonomyOverview()} />;
+  return <ArticleEditor key={article.id} initial={article} initialTaxonomy={taxonomyOverview()} initialLineBreaks={readSettings().values.lineBreaks} />;
 }

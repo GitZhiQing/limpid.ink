@@ -84,7 +84,35 @@ const lines = ViewPlugin.fromClass(class {
   }
 }, { decorations: plugin => plugin.decorations });
 
-export const styledSource = [syntaxHighlighting(sourceHighlight), lines];
+/** Keep delimiters editable on the active line, visually quiet elsewhere. The characters stay
+ * in the document, including when copying a selection, undoing or switching to the split view. */
+function delimiters(view: EditorView) {
+  const { state } = view;
+  const ranges: import("@codemirror/state").Range<Decoration>[] = [];
+  const { from, to } = state.selection.main;
+  const start = state.doc.lineAt(from).from, end = state.doc.lineAt(to).to;
+  syntaxTree(state).iterate({ ...view.viewport, enter(node) {
+    if (node.from >= start && node.to <= end) return false;
+    if (node.name === "FencedCode" || node.name === "CodeBlock") return false;
+    if (node.name === "HeaderMark" || node.name === "EmphasisMark" || node.name === "StrikethroughMark" || node.name === "CodeMark") {
+      const tail = node.name === "HeaderMark" && state.sliceDoc(node.to, node.to + 1) === " " ? 1 : 0;
+      ranges.push(Decoration.mark({ class: "cm-quiet-mark" }).range(node.from, node.to + tail));
+    }
+  } });
+  return Decoration.set(ranges, true);
+}
+const quietMarks = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+  constructor(view: EditorView) { this.decorations = delimiters(view); }
+  update(change: ViewUpdate) {
+    if (change.docChanged || change.selectionSet || change.viewportChanged || syntaxTree(change.startState) !== syntaxTree(change.state)) this.decorations = delimiters(change.view);
+  }
+}, { decorations: plugin => plugin.decorations });
+export const styledSource = [syntaxHighlighting(sourceHighlight), lines, quietMarks];
+
+export function inFormula(view: EditorView, number: number) {
+  return view.plugin(lines)?.math.has(number) ?? false;
+}
 
 /** Is `pos` inside a code block (where `/` is just a character)? */
 export function inCode(state: EditorState, pos: number) {

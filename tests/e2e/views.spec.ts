@@ -53,6 +53,7 @@ test("分栏：两边按段落同步滚动、光标所在段落有标记、双�
   const article = await longArticle(context.request, suffix);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/admin/posts/${article.id}`);
+  await page.getByRole("button", { name: "分栏", exact: true }).click();
   await expect(page.getByRole("button", { name: "分栏", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".preview-shell .prose h2")).toHaveCount(8);
   // Preview blocks carry their source line.
@@ -125,7 +126,8 @@ test("三种视图：快捷键切换并按设备记住、预览里改标题、�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/admin/posts/${article.id}`);
   const view = (name: string) => page.getByRole("button", { name, exact: true });
-  await expect(view("分栏")).toHaveAttribute("aria-pressed", "true");
+  await expect(view("编辑")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeVisible();
 
   // Ctrl/⌘ Alt 1 / 2 / 3. The choice is kept for this browser, not for the article.
   await page.locator(".cm-content").click();

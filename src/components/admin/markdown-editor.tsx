@@ -11,7 +11,8 @@ import { styledSource } from "./editor/styled-source";
 import { imageThumbs } from "./editor/image-thumbs";
 import { selectionToolbar } from "./editor/selection-toolbar";
 import { slashMenu } from "./editor/slash-menu";
-import { format } from "./editor/markdown-commands";
+import { format, paragraphBreak } from "./editor/markdown-commands";
+import { BlockTools, moveBlock } from "./editor/block-tools";
 import { ImagePopover, type ImageTarget } from "./editor/image-popover";
 import { ImageInsert } from "./editor/image-insert";
 
@@ -60,6 +61,11 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
         placeholder("写点什么，或输入 / 插入内容"),
         editable.current.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
         Prec.highest(keymap.of([
+          { key: "Enter", run: target => paragraphBreak(target, false) },
+          { key: "Shift-Enter", run: target => paragraphBreak(target, true) },
+          { key: "Alt-ArrowUp", run: target => moveBlock(target, -1) },
+          { key: "Alt-ArrowDown", run: target => moveBlock(target, 1) },
+          { key: "Mod-Shift-s", run: target => format(target, "strike"), preventDefault: true },
           { key: "Mod-b", run: target => format(target, "bold") },
           { key: "Mod-i", run: target => format(target, "italic") },
           { key: "Mod-k", run: target => format(target, "link") },
@@ -125,6 +131,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
 
   return <div className="markdown-surface">
     <div className="markdown-editor" ref={container} data-drop-hint="松开即可插入图片" />
+    {view && !readOnly && !uploading && <BlockTools view={view} insertImage={setInserting} />}
     <div className="editor-count" aria-hidden="true">{count.toLocaleString("zh-CN")} 字</div>
     {uploading > 0 && <span className="sr-only" role="status">图片上传中，完成后自动插入</span>}
     <ImagePopover view={view} target={image} onClose={() => setImage(null)} />

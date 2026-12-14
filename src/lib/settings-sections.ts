@@ -2,7 +2,7 @@
 export const dataSettings = "/admin/settings/site#data";
 const moved: Record<string, string> = {
   home: "/admin/settings/site#home",
-  about: "/admin/settings/site#about",
+  about: "/admin/posts/about",
   sessions: "/admin/settings/account#sessions",
   maintenance: dataSettings,
   backups: dataSettings,

@@ -68,6 +68,6 @@ export function draftSignature(draft: DraftInput) {
   });
 }
 
-export function draftValues(draft: RevisionData): DraftInput {
+export function draftValues(draft: DraftInput): DraftInput {
   return { title: draft.title, slug: draft.slug, markdown: draft.markdown, categoryId: draft.categoryId, tagIds: [...draft.tagIds], pinned: draft.pinned, publishedAt: draft.publishedAt };
 }

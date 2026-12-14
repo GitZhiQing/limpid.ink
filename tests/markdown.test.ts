@@ -57,6 +57,30 @@ describe("安全 Markdown 与真实渲染", () => {
     expect(page).not.toContain("math-block");
     expect((await renderMarkdown(source, undefined, { lines: true })).html).toBe(preview);
   });
+  it("保留单换行只影响正文，预览、公开版和两种模式各自缓存，不改源码哈希", async () => {
+    const source = "测试文本\r\n**第二行**\n第三行\n\n下一段  \n强制换行\\\n末尾";
+    const [standard, preserved] = await Promise.all([
+      renderMarkdown(source, undefined, { lineBreaks: "strict" }), renderMarkdown(source, undefined, { lineBreaks: "preserve" })
+    ]);
+    expect(preserved.sourceHash).toBe(standard.sourceHash);
+    expect(standard.html.match(/<br>/g)).toHaveLength(2);
+    expect(preserved.html.match(/<br>/g)).toHaveLength(4);
+    expect(preserved.html).toMatch(/测试文本<br>\s*<strong>第二行<\/strong><br>\s*第三行/);
+    expect(preserved.html.match(/<p>/g)).toHaveLength(2);
+    expect(preserved.html).not.toContain("data-line");
+    const preview = await renderMarkdown(source, undefined, { lineBreaks: "preserve", lines: true });
+    expect(preview.html).toContain('data-line="5"');
+    expect(preview.html.replace(/ data-line="\d+"/g, "")).toEqual(preserved.html);
+    expect((await renderMarkdown(source, undefined, { lineBreaks: "strict", lines: true })).html.match(/<br>/g)).toHaveLength(2);
+    expect(await renderMarkdown(source)).toEqual(preserved);
+  });
+  it("单换行模式保留引用与列表项内换行，不修改代码、表格、数学公式或图组", async () => {
+    const blocks = ["```txt\nline 1\nline 2\n```", "`code\nspan`", "| 一 | 二 |\n| --- | --- |\n| 甲 | 乙 |", "$$\na +\nb\n$$", ':::gallery{columns="2"}\n::image{src="https://example.test/a.jpg"}\n\n::image{src="https://example.test/b.jpg"}\n:::'].join("\n\n");
+    expect((await renderMarkdown(blocks, undefined, { lineBreaks: "strict" })).html).toBe((await renderMarkdown(blocks)).html);
+    const prose = (await renderMarkdown("> 甲\n> 乙\n\n- 一\n  二\n- 三", undefined, { lineBreaks: "preserve" })).html;
+    expect(prose.match(/<br>/g)).toHaveLength(2);
+    expect(prose.match(/<li>/g)).toHaveLength(2);
+  });
   it("正文和公式超限明确失败，而不是假成功", async () => {
     await expect(renderMarkdown("中".repeat(100000))).rejects.toMatchObject({ status: 413 });
     await expect(renderMarkdown(`$${"x".repeat(11000)}$`)).rejects.toMatchObject({ status: 413 });

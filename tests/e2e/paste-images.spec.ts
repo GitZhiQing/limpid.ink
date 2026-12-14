@@ -41,6 +41,7 @@ test("编辑区与小记直接粘贴、拖入图片，上传完成后才进入�
 
   const created = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   await page.goto(`/admin/posts/${created.id}`);
+  await page.getByRole("button", { name: "分栏", exact: true }).click();
   const editor = page.locator(".cm-content");
   await editor.click();
   await page.keyboard.type("第一段文字");

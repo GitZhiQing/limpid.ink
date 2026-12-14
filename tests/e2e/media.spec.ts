@@ -36,6 +36,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     let post = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
     post = await (await context.request.put(`/api/admin/posts/${post.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: post.version, draft: { title: "真实图片排版验证", slug: `photo-${suffix}`, markdown: `普通图片：\n\n![横图描述](/media/${wide.id} "普通图注")`, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
     await page.goto(`/admin/posts/${post.id}`);
+    await page.getByRole("button", { name: "分栏", exact: true }).click();
     // "/图片" at the start of a line opens the insert popover at the caret: recent images, a search.
     const editor = page.locator(".cm-content");
     await editor.click();

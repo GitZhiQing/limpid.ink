@@ -97,7 +97,7 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   }
   await auditControls(page, ["/", `/posts/${slug}`], [1280, 390]);
   await page.goto("/about");
-  await expect(page.getByRole("link", { name: "编辑关于" })).toHaveAttribute("href", "/admin/settings/site#about");
+  await expect(page.getByRole("link", { name: "编辑关于" })).toHaveAttribute("href", "/admin/posts/about");
   await page.goto(`/posts/${slug}`);
   await page.getByRole("link", { name: "编辑本文" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/posts/${article.id}$`));

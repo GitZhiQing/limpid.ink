@@ -11,6 +11,7 @@ const reveal = StateEffect.define<boolean>();
 const tools: { kind: InlineFormat; label: string; text: string; keys: string }[] = [
   { kind: "bold", label: "加粗", text: "B", keys: "B" },
   { kind: "italic", label: "斜体", text: "I", keys: "I" },
+  { kind: "strike", label: "删除线", text: "S", keys: "Shift S" },
   { kind: "link", label: "链接", text: "链接", keys: "K" },
   { kind: "code", label: "行内代码", text: "代码", keys: "E" }
 ];

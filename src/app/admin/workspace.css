@@ -245,6 +245,12 @@
 .lk-list-search { padding: 6px 12px 8px; }
 .lk-list-search input { width: 100%; background: var(--lk-field); }
 .lk-list-items { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 8px 24px; list-style: none; scrollbar-width: thin; }
+.lk-fixed-page, .lk-fixed-page:visited { display: flex; align-items: center; flex: none; gap: 8px; margin: 0 8px 6px; padding: 8px 12px; border-radius: var(--lk-radius); color: var(--lk-ink); text-decoration: none; font: 500 14px/1.5 var(--font-sans); }
+.lk-fixed-page .icon { color: var(--lk-muted); font-size: 15px; }
+.lk-fixed-page small { margin-left: auto; color: var(--lk-muted); font: 400 12px/1.5 var(--font-sans); }
+.lk-fixed-page:hover { background: var(--lk-wash); text-decoration: none; }
+.lk-fixed-page[aria-current="page"] { background: var(--lk-selected); color: var(--lk-link); }
+.lk-fixed-page:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
 .lk-list-item { position: relative; border-radius: var(--lk-radius); }
 .lk-list-item + .lk-list-item { margin-top: 1px; }
 .lk-list-link, .lk-list-link:visited { display: grid; gap: 2px; padding: 9px 36px 9px 12px; border-radius: var(--lk-radius); color: var(--lk-ink); text-decoration: none; }
@@ -278,6 +284,7 @@
 /* The list widened into a table, for tidying up. */
 .lk-article-table { padding: 0 var(--admin-gutter) 48px 8px; }
 .lk-article-table .lk-list-head { padding-left: 12px; }
+.lk-article-table .lk-fixed-page { max-width: 300px; margin-inline: 0; }
 .lk-article-table .lk-list-search { max-width: 320px; padding-left: 12px; }
 .lk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .lk-table th { height: 34px; padding: 0 10px; border-bottom: 1px solid var(--lk-line); color: var(--lk-faint); font-size: 12px; font-weight: 400; text-align: left; white-space: nowrap; }

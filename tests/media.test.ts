@@ -10,7 +10,7 @@ import { mediaService, isMediaPublic, assertMediaReady, uploadsRoot, safeMediaPa
 import { articleService } from "../src/server/articles";
 import { renderMarkdown, validateMarkdown } from "../src/server/markdown";
 import { momentService } from "../src/server/moments";
-import { readSettings, saveSettings } from "../src/server/settings";
+import { readSettings, saveSettings, readAbout, saveAboutDraft, publishAbout } from "../src/server/settings";
 import { draftValues } from "../src/lib/content";
 import { imagesMarkdown, imageDirective, MAX_UPLOAD_BYTES, type MediaUse, type MediaInfo } from "../src/lib/media";
 
@@ -207,6 +207,23 @@ describe("Markdown图像排版与公开权限", () => {
     expect(isMediaPublic(context, first.id)).toBe(true);
     saveSettings({ ...current.values, aboutMarkdown: "已移除配图" }, current.version, actor, context);
     expect(isMediaPublic(context, first.id)).toBe(false);
+  });
+  it("关于草稿中的配图不会公开或被误回收，发布后随公开版切换", async () => {
+    const library = mediaService(context);
+    const image = await library.upload({ id: randomUUID(), name: "about-only.png", type: "image/png", bytes: original }, actor);
+    const before = readAbout(context);
+    const saved = saveAboutDraft(imagesMarkdown([use(image)]), before.version, actor, context);
+    expect(isMediaPublic(context, image.id)).toBe(false);
+    expect(library.get(image.id).references).toMatchObject([{ kind: "about", scope: "草稿" }]);
+    expect(library.list(1, "unused", "about-only").total).toBe(0);
+    expect(() => library.recycle(image.id, image.version, actor)).toThrow("引用");
+    const published = publishAbout(saved.version, actor, context);
+    expect(isMediaPublic(context, image.id)).toBe(true);
+    const next = saveAboutDraft(before.markdown, published.version, actor, context);
+    expect(isMediaPublic(context, image.id)).toBe(true);
+    publishAbout(next.version, actor, context);
+    expect(isMediaPublic(context, image.id)).toBe(false);
+    expect(library.list(1, "unused", "about-only").total).toBe(1);
   });
   it("没有引用的图片可回收恢复但原图不删除", async () => {
     let unused = await mediaService(context).upload({ id: randomUUID(), name: "未使用.png", type: "image/png", bytes: original }, actor);

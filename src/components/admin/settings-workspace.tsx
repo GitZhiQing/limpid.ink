@@ -1,43 +1,60 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { settingsSchema, type SettingsData, type SettingsValues } from "@/lib/management";
 import type { HomeOrder, HomePinned as Pinned } from "@/lib/home";
 import { apiRequest } from "@/lib/api-client";
 import { useUnsaved } from "@/lib/use-unsaved";
+import { canLeaveEditor } from "@/lib/editor-navigation";
 import { Card, FilterChips, FormField, PageHeading } from "./admin-page";
 import { HomePinned } from "./home-pinned";
+import { LineBreakOptions } from "./line-break-options";
 import { DataManagement } from "./data-management";
-import { Icon } from "../icon";
 
-/* The 站点 page of /admin/settings: the site's name and description, the home page (how the articles are
-   ordered, how many, and the pinned ones in their order) and the about page, one under another (#home,
-   #about). They are one settings record, edited in one form and saved whole from the bar at the bottom. */
+/** Site details, writing preferences and home order share one form. */
 
 const homeOrders: { value: HomeOrder; label: string }[] = [{ value: "updated", label: "更新时间" }, { value: "published", label: "发布时间" }];
 
-type Field = "title" | "subtitle" | "description" | "homeRecentCount" | "aboutMarkdown";
+type Field = "title" | "subtitle" | "description" | "homeRecentCount";
 const length = (text: string) => [...text].length;
 
 export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; pinned: Pinned[] }) {
+  const queryClient = useQueryClient();
   const [version, setVersion] = useState(initial.version);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema), defaultValues: initial.values });
   const description = useWatch({ control: form.control, name: "description" }) ?? "";
-  const [homeOrder, pinnedOrder, pinnedIds] = useWatch({ control: form.control, name: ["homeOrder", "homePinnedOrder", "homePinnedIds"] });
+  const [homeOrder, pinnedOrder, pinnedIds, lineBreaks] = useWatch({ control: form.control, name: ["homeOrder", "homePinnedOrder", "homePinnedIds", "lineBreaks"] });
   // The choices that are not text fields live in the form's values (from defaultValues), so saving sends
   // them and a reset puts them back; picking one marks the form changed.
-  const choose = <K extends "homeOrder" | "homePinnedOrder" | "homePinnedIds">(name: K, value: SettingsValues[K]) => form.setValue(name, value as never, { shouldDirty: true });
+  const choose = <K extends "homeOrder" | "homePinnedOrder" | "homePinnedIds" | "lineBreaks">(name: K, value: SettingsValues[K]) => form.setValue(name, value as never, { shouldDirty: true });
   const dirty = form.formState.isDirty;
   useUnsaved(dirty);
-  const save = useMutation({ mutationFn: (input: SettingsValues) => apiRequest<SettingsData>("/api/admin/settings", { method: "PUT", body: JSON.stringify({ values: input, expectedVersion: version }) }) });
+  // Fragments are not sent to the server. Honour old bookmarks without discarding edits.
+  const router = useRouter();
+  useEffect(() => {
+    const follow = async () => {
+      if (location.hash !== "#about") return;
+      if (await canLeaveEditor()) router.replace("/admin/posts/about");
+      else window.history.replaceState(null, "", location.pathname + location.search);
+    };
+    void follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [router]);
+  const save = useMutation({ mutationFn: ({ aboutMarkdown: _, ...values }: SettingsValues) => apiRequest<SettingsData>("/api/admin/settings", { method: "PUT", body: JSON.stringify({ values, expectedVersion: version }) }) });
   const submit = form.handleSubmit(async input => {
     setError(""); setSaved(false);
-    try { const result = await save.mutateAsync(input); setVersion(result.version); form.reset(result.values); setSaved(true); }
+    try {
+      const result = await save.mutateAsync(input);
+      queryClient.setQueryData(["site-settings"], result);
+      setVersion(result.version); form.reset(result.values); setSaved(true);
+    }
     catch (failure) { setError(failure instanceof Error ? failure.message : "设置未保存。"); }
   });
   async function reload() {
@@ -68,6 +85,7 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
           help={`页面上看不到，用于搜索结果和 RSS。${characters > 80 ? `现在 ${characters} 字，搜索结果通常只显示前 80 字左右。` : ""}`}>
           <textarea rows={3} {...field("description")} maxLength={200} />
         </FormField>
+        <div id="writing"><LineBreakOptions value={lineBreaks} onChange={value => choose("lineBreaks", value)} disabled={save.isPending} /></div>
       </div>
     </Card>
     <Card title="首页" id="home">
@@ -91,13 +109,6 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
           <HomePinned items={pinned} order={pinnedOrder ?? "updated"} ids={pinnedIds ?? []} rest={homeOrder ?? "updated"} disabled={save.isPending}
             onOrder={value => choose("homePinnedOrder", value)} onIds={value => choose("homePinnedIds", value)} />
         </div>
-      </div>
-    </Card>
-    <Card title="关于页" id="about" aside={<a className="lk-nav" href="/about" target="_blank" rel="noopener">查看关于页<Icon name="external" className="external" /></a>}>
-      <div className="settings-fields settings-fields-wide">
-        <FormField label="正文" htmlFor="settings-aboutMarkdown" help="用 Markdown 写，排版和文章正文相同。" error={errors.aboutMarkdown?.message}>
-          <textarea className="settings-markdown" rows={14} {...field("aboutMarkdown")} />
-        </FormField>
       </div>
     </Card>
     <DataManagement unsaved={dirty || save.isPending} />

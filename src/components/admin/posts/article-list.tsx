@@ -149,6 +149,10 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
       {filter.picker}
       {(term || filter.query) && <button type="button" className="lk-icon-button" aria-label="清除筛选" title="清除筛选" onClick={clearQuery}>×</button>}
     </div>
+    {(!term || "关于页 about".includes(term)) && <Link href={href("about")} prefetch={false} className="lk-fixed-page" aria-current={openId === "about" ? "page" : undefined}
+      onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void open("about"); }}>
+      <Icon name="posts" /><span>关于</span><small>固定页面</small>
+    </Link>}
   </>;
   const empty = posts.isPending ? null : <p className="lk-list-empty">{term || filter.query ? "没有匹配的文章" : "还没有文章"}{!term && !filter.query && <><br /><button type="button" className="lk-link-button" onClick={() => void newArticle.run()}>新建一篇</button></>}</p>;
 

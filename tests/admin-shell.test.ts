@@ -16,7 +16,7 @@ describe("/admin 回到上次所在", () => {
 describe("设置旧地址", () => {
   it("保留站点和登录设备锚点，维护相关地址统一进入数据管理", () => {
     expect(movedSection("home")).toBe("/admin/settings/site#home");
-    expect(movedSection("about")).toBe("/admin/settings/site#about");
+    expect(movedSection("about")).toBe("/admin/posts/about");
     expect(movedSection("sessions")).toBe("/admin/settings/account#sessions");
     for (const key of ["maintenance", "backups", "checks", "audit"]) expect(movedSection(key)).toBe("/admin/settings/site#data");
     expect(movedSection("nonsense")).toBeNull();

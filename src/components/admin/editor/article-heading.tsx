@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Icon } from "../../icon";
+import { Popover } from "../ui/popover";
 import type { ArticleListItem, DraftInput, SlugMode } from "@/lib/content";
 import { liveCategories, liveTags, useCreateTerm, useTaxonomy } from "./taxonomy-state";
 import { CategoryPicker } from "./category-picker";
@@ -10,10 +12,7 @@ import { DatePopover } from "./date-popover";
 import { usePosts } from "../posts/article-list";
 import type { Term } from "@/lib/taxonomy";
 
-/* Above the writing area: the title in the reading face, then one line like the public
-   article's — date / category / #tags — each part its own control. A second line (address, pin to
-   the home page) shows while the pointer or focus is in the heading, and always when it has
-   something other than the defaults. */
+/** Keep the writing surface still: the property row never grows on hover or keyboard focus. */
 
 export function ArticleHeading({ draft, slugMode, firstPublishedAt, publicSlug, slugError, disabled, set, setSlug, toBody }: {
   draft: DraftInput; slugMode: SlugMode; firstPublishedAt: string | null; publicSlug: string | null; slugError?: string; disabled?: boolean;
@@ -28,7 +27,11 @@ export function ArticleHeading({ draft, slugMode, firstPublishedAt, publicSlug, 
   const categories = liveCategories(taxonomy.data);
   const tags = liveTags(taxonomy.data);
   const categoryButton = useRef<HTMLButtonElement>(null);
-  const tagField = useRef<HTMLSpanElement>(null);
+  const [tagsOpen, setTagsOpen] = useState(false);
+  const leaveTags = useRef(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const selected = useMemo(() => tags.filter(tag => draft.tagIds.includes(tag.id)).sort((a, b) => a.slug.localeCompare(b.slug)), [tags, draft.tagIds]);
+  const tagNames = selected.map(tag => tag.name).join("、");
   const category = categories.find(item => item.id === draft.categoryId) ?? null;
   const published = !!firstPublishedAt;
 
@@ -44,15 +47,12 @@ export function ArticleHeading({ draft, slugMode, firstPublishedAt, publicSlug, 
     return tags.filter(tag => scores.has(tag.id)).sort((a, b) => scores.get(b.id)! - scores.get(a.id)! || b.count - a.count);
   }, [posts.data, tags]);
   const text = useMemo(() => `${draft.title}\n${draft.markdown}`.slice(0, 20000), [draft.title, draft.markdown]);
-  // Non-default values keep the second line in view: pinned, an address typed by hand (before it is
-  // published; after, every address is fixed), or an address someone else has.
-  const extra = !!draft.pinned || (!published && slugMode === "manual") || !!slugError;
+  const optionsLabel = slugError ? "网址需修改" : draft.pinned ? "已置顶" : "网址与置顶";
 
-  return <header className="lk-heading" data-extra={extra || undefined}>
+  return <header className="lk-heading">
     <label className="lk-title-field">
       <span className="sr-only">文章标题</span>
-      {draft.pinned && <span className="lk-title-pin" aria-hidden="true">[置顶]</span>}
-      <textarea className="lk-title" rows={1} value={draft.title} placeholder="无标题" maxLength={200} disabled={disabled} aria-label="文章标题"
+      <textarea className="lk-title" autoFocus={!draft.title && !draft.markdown && !published} rows={1} value={draft.title} placeholder="无标题" maxLength={200} disabled={disabled} aria-label="文章标题"
         onChange={event => set("title", event.target.value.replace(/\n/g, " "))}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -60,25 +60,43 @@ export function ArticleHeading({ draft, slugMode, firstPublishedAt, publicSlug, 
           if (event.key === "Tab" && !event.shiftKey) { event.preventDefault(); categoryButton.current?.focus(); }
         }} />
     </label>
-    <p className="lk-meta">
-      <span className="lk-meta-item"><DatePopover firstPublishedAt={firstPublishedAt} publishedAt={draft.publishedAt} disabled={disabled} onChange={value => set("publishedAt", value)} /></span>
-      <span className="lk-meta-item">
-        <CategoryPicker categories={categories} value={draft.categoryId} disabled={disabled}
-          onChange={id => { set("categoryId", id); requestAnimationFrame(() => tagField.current?.querySelector<HTMLInputElement>("input")?.focus()); }}
-          onCreate={async (name, slug) => (await createTerm("category", name, slug || undefined)).id}
-          trigger={<button ref={categoryButton} type="button" className="lk-meta-button" data-empty={!category || undefined} disabled={disabled} aria-label={category ? `分类：${category.name}` : "分类：未分类"}
-            onKeyDown={event => { if (event.key === "Tab" && !event.shiftKey) { event.preventDefault(); tagField.current?.querySelector<HTMLInputElement>("input")?.focus(); } }}>{category?.name ?? "未分类"}</button>} />
-      </span>
-      <span className="lk-meta-item lk-meta-tags" ref={tagField} data-empty={!draft.tagIds.length || undefined}>
+    <div className="lk-meta" role="group" aria-label="文章属性">
+      <DatePopover firstPublishedAt={firstPublishedAt} publishedAt={draft.publishedAt} disabled={disabled} onChange={value => set("publishedAt", value)} />
+      <CategoryPicker categories={categories} value={draft.categoryId} disabled={disabled}
+        onChange={id => set("categoryId", id)}
+        onCreate={async (name, slug) => (await createTerm("category", name, slug || undefined)).id}
+        trigger={<button ref={categoryButton} type="button" className="lk-meta-button lk-meta-category" disabled={disabled} title={category?.name ?? "选择分类"} aria-label={`分类：${category?.name ?? "未分类"}`}
+          onKeyDown={event => { if (event.key === "Tab" && !event.shiftKey) { event.preventDefault(); setTagsOpen(true); } }}>
+          <Icon name="categories" /><span className="lk-meta-text">{category?.name ?? "未分类"}</span>
+        </button>} />
+      <Popover label="编辑标签" className="lk-tag-pop" open={tagsOpen} onOpenChange={setTagsOpen}
+        onCloseAutoFocus={event => {
+          if (!leaveTags.current) return;
+          event.preventDefault(); leaveTags.current = false; toBody();
+        }}
+        trigger={<button type="button" className="lk-meta-button lk-meta-tags" disabled={disabled} title={tagNames || "添加标签"} aria-label={tagNames ? `标签：${tagNames}` : "添加标签"}>
+          <Icon name="tags" />
+          <span className="lk-meta-text">{selected[0]?.name ?? <><span className="lk-meta-wide">添加</span>标签</>}</span>
+          {selected.length > 1 && <span className="lk-meta-count">+{selected.length - 1}</span>}
+        </button>}>
         <TagInput tags={tags} selected={draft.tagIds} disabled={disabled} text={text} together={together}
           onChange={ids => set("tagIds", ids)}
           onCreate={async name => (await createTerm("tag", name)).id}
-          onLeave={toBody} />
-      </span>
-    </p>
-    <p className="lk-meta lk-meta-second">
-      <SlugField slug={draft.slug} mode={slugMode} title={draft.title} published={published} originalSlug={publicSlug} error={slugError} disabled={disabled} onChange={setSlug} />
-      <label className="lk-pin-toggle"><input type="checkbox" checked={draft.pinned} disabled={disabled} onChange={event => set("pinned", event.target.checked)} />首页置顶</label>
-    </p>
+          onLeave={() => { leaveTags.current = true; setTagsOpen(false); }} />
+      </Popover>
+      <span className="lk-meta-divider" aria-hidden="true" />
+      <Popover label="网址与置顶" className="lk-post-options" align="end" open={optionsOpen} onOpenChange={setOptionsOpen}
+        trigger={<button type="button" className="lk-meta-button lk-meta-options" disabled={disabled} data-pinned={draft.pinned || undefined} data-error={!!slugError || undefined}
+          aria-label="网址与置顶" title={slugError || (draft.pinned ? "网址与置顶 · 已置顶" : "网址与置顶")}>
+          <Icon name={draft.pinned && !slugError ? "pin" : "properties"} /><span>{optionsLabel}</span>
+        </button>}>
+        <SlugField slug={draft.slug} mode={slugMode} title={draft.title} published={published} originalSlug={publicSlug} error={slugError} disabled={disabled} onChange={setSlug} />
+        <label className="lk-pin-toggle">
+          <span><strong>首页置顶</strong><small>{published ? "更新公开版后生效" : "发布后显示在首页顶部"}</small></span>
+          <input type="checkbox" className="lk-switch" aria-label="首页置顶" checked={draft.pinned} disabled={disabled} onChange={event => set("pinned", event.target.checked)} />
+        </label>
+      </Popover>
+    </div>
+    {slugError && !optionsOpen && <p className="lk-slug-error" role="alert">{slugError} <button type="button" className="lk-link-button" onClick={() => setOptionsOpen(true)}>修改网址</button></p>}
   </header>;
 }

@@ -5,11 +5,11 @@ import { usePathname } from "next/navigation";
 
 const links = [["/admin/posts", "文章"], ["/admin/moments", "小记"], ["/admin/media", "素材"], ["/admin/settings/site", "设置"]] as const;
 
-/** The page being read, opened in the admin: an article's editor, or the settings holding the about page. */
+/** Both posts and the fixed about page open in the writing workspace. */
 function editTarget(path: string) {
   const post = path.match(/^\/posts\/([a-z0-9-]+)$/);
   if (post) return { href: `/admin/posts/by-slug/${post[1]}`, label: "编辑本文" };
-  if (path === "/about") return { href: "/admin/settings/site#about", label: "编辑关于" };
+  if (path === "/about") return { href: "/admin/posts/about", label: "编辑关于" };
   return null;
 }
 

@@ -82,6 +82,8 @@ export function setSettingsMedia(context: DatabaseContext, ids: string[]) {
   context.db.delete(settingsMedia).run();
   if (ids.length) context.db.insert(settingsMedia).values([...new Set(ids)].map(mediaId => ({ mediaId }))).run();
 }
+// Draft-only references prevent recycling without granting public access via settings_media.
+const aboutDraftMedia = sql`SELECT ref.value FROM site_settings s, json_each(s.value, '$.aboutEditor.draft.mediaIds') ref`;
 export function mediaReferences(context: DatabaseContext, id: string): MediaReference[] {
   const revisionRefs = context.db.select({ id: articles.id, title: articleRevisions.title, revision: articleRevisions.number, revisionId: articleRevisions.id, draftId: articles.draftRevisionId, publishedId: articles.publishedRevisionId, deletedAt: articles.deletedAt }).from(revisionMedia)
     .innerJoin(articleRevisions, eq(revisionMedia.revisionId, articleRevisions.id)).innerJoin(articles, eq(articles.id, articleRevisions.articleId)).where(eq(revisionMedia.mediaId, id)).all();
@@ -91,7 +93,8 @@ export function mediaReferences(context: DatabaseContext, id: string): MediaRefe
     ...revisionRefs.map(row => ({ kind: "article" as const, id: row.id, title: row.title || "未命名草稿", revision: row.revision, scope: row.deletedAt ? "回收站中的文章" : row.revisionId === row.publishedId ? "公开版" : row.revisionId === row.draftId ? "草稿" : "历史版本" })),
     // A moment in the recycle bin keeps its images, like an article, until it is restored.
     ...momentRefs.map(row => ({ kind: "moment" as const, id: row.id, title: row.text.slice(0, 40) || "图片小记", scope: row.deletedAt ? "回收站中的小记" : row.visibility === "public" ? "公开版" : "仅自己可见" })),
-    ...(context.db.select().from(settingsMedia).where(eq(settingsMedia.mediaId, id)).get() ? [{ kind: "about" as const, id: "site", title: "关于页面", scope: "公开版" }] : [])
+    ...(context.db.select().from(settingsMedia).where(eq(settingsMedia.mediaId, id)).get() ? [{ kind: "about" as const, id: "site", title: "关于页", scope: "公开版" }] : []),
+    ...(context.db.get(sql`SELECT 1 WHERE ${id} IN (${aboutDraftMedia})`) ? [{ kind: "about" as const, id: "site", title: "关于页", scope: "草稿" }] : [])
   ];
 }
 export function isMediaPublic(context: DatabaseContext, id: string) {
@@ -229,7 +232,7 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
     const size = 24;
     const term = `%${keyword.trim().slice(0, 100).replace(/[\\%_]/g, "\\$&")}%`;
     // Unused: no article revision, moment or the about page refers to it — the same rule recycling checks.
-    const unreferenced = sql`NOT EXISTS (SELECT 1 FROM revision_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM moment_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM settings_media WHERE media_id = ${media.id})`;
+    const unreferenced = sql`NOT EXISTS (SELECT 1 FROM revision_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM moment_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM settings_media WHERE media_id = ${media.id}) AND ${media.id} NOT IN (${aboutDraftMedia})`;
     const scopes = { all: ne(media.state, "recycled"), unused: and(ne(media.state, "recycled"), unreferenced), recycled: eq(media.state, "recycled") };
     const filter = and(scopes[chosen], sql`${media.originalName} LIKE ${term} ESCAPE '\\'`);
     const total = db.select({ count: sql<number>`count(*)` }).from(media).where(filter).get()?.count ?? 0;

@@ -1,11 +1,15 @@
 import { z } from "zod";
 import { mediaUsesSchema, type MediaUse } from "./media";
 
+export const aboutMarkdownSchema = z.string().max(64 * 1024, "关于页正文不能超过 65536 个字符。");
+export type AboutData = { version: number; markdown: string; changed: boolean };
+
 export const settingsSchema = z.object({
   title: z.string().trim().min(1, "请填写站名。").max(40),
   subtitle: z.string().trim().max(60),
   description: z.string().trim().max(200),
-  aboutMarkdown: z.string().max(64 * 1024),
+  aboutMarkdown: aboutMarkdownSchema,
+  lineBreaks: z.enum(["strict", "preserve"]),
   // The home page: every pinned article (in homePinnedOrder; "custom" follows homePinnedIds), then
   // homeRecentCount of the rest, newest first by homeOrder.
   homeOrder: z.enum(["updated", "published"]),
@@ -14,13 +18,14 @@ export const settingsSchema = z.object({
   homePinnedIds: z.array(z.uuid()).max(500)
 }).strict();
 export type SettingsValues = z.infer<typeof settingsSchema>;
+export type LineBreaks = SettingsValues["lineBreaks"];
 export type SettingsData = { values: SettingsValues; version: number; updatedAt: string | null };
 
 export const defaultSettings: SettingsValues = {
   title: "Limpid.Ink", subtitle: "至清的博客",
   description: "Limpid.Ink，至清的博客。问渠那得清如许？为有源头活水来。",
   aboutMarkdown: "这里是 Limpid.Ink，至清的博客。\n\n> 问渠那得清如许？为有源头活水来。\n> ——朱熹《观书有感》\n\n首页只列出值得先读的几篇，其他内容在归档里慢慢找。",
-  homeOrder: "updated", homeRecentCount: 5, homePinnedOrder: "updated", homePinnedIds: []
+  lineBreaks: "preserve", homeOrder: "updated", homeRecentCount: 5, homePinnedOrder: "updated", homePinnedIds: []
 };
 
 /* Moments: one text and up to nine images, public or only for the owner. Writing one posts it;

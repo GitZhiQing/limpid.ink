@@ -138,7 +138,19 @@
    follow one another with space between them and no rules; text controls share one width, a number
    stays narrow, and the about page's Markdown takes a wider column. */
 .settings-fields { display: grid; gap: 22px; max-width: 480px; padding-top: 18px; }
-.settings-fields-wide { max-width: 720px; }
+#writing { min-width: 0; scroll-margin-top: 72px; }
+.lk-break-options { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: var(--control-md); font: 500 var(--fs-sm)/1.5 var(--font-sans); cursor: pointer; }
+.lk-break-options small { display: block; margin-top: 2px; color: var(--lk-muted); font: 400 var(--fs-xs)/1.5 var(--font-sans); }
+.lk-break-dialog.lk-dialog { max-width: 320px; }
+.lk-break-dialog .lk-dialog-body { padding: 14px 18px 18px; scrollbar-gutter: auto; }
+.lk-break-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.lk-switch[type="checkbox"] { appearance: none; flex: none; width: 34px; height: 20px; padding: 3px; border-radius: 20px; background: #c6c8c4; cursor: pointer; }
+.lk-switch::before { display: block; content: ""; width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #181c2730; }
+.lk-switch[type="checkbox"]:checked { background: var(--lk-link); }
+.lk-switch:checked::before { transform: translateX(14px); }
+.lk-switch:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) { .lk-switch::before { transition: transform var(--lk-ease); } }
+@media (forced-colors: active) { .lk-switch[type="checkbox"] { appearance: auto; } .lk-switch::before { display: none; } }
 .settings-field { display: grid; gap: 6px; min-width: 0; }
 .settings-field > :is(label, .settings-label) { color: var(--admin-text); font-size: var(--fs-sm); font-weight: 500; line-height: 1.5; }
 .settings-field > .lk-segments { justify-self: start; }
@@ -199,7 +211,6 @@
 
 
 /* ---------- Settings and account ---------- */
-.settings-markdown { font: var(--fs-sm)/1.8 var(--font-mono); }
 .account-current { color: var(--admin-text); overflow-wrap: anywhere; }
 .account-password-form, .account-workspace > .account-sessions { margin-top: 32px; }
 

@@ -21,8 +21,26 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   // The address follows the title.
   await title.fill("字体是文字的衣服");
   await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.slug, { timeout: 15000 }).toBe("zi-ti-wen-zi-yi-fu");
+  const options = page.getByRole("button", { name: "网址与置顶", exact: true });
+  const bodyTop = () => page.locator(".markdown-surface").evaluate(el => el.getBoundingClientRect().top);
+  await page.mouse.move(0, 0);
+  await title.blur();
+  const before = await bodyTop();
   await page.locator(".lk-heading").hover();
+  expect(await bodyTop()).toBe(before);
+  await expect(page.locator(".lk-slug-value")).toHaveCount(0);
+  await options.click();
   await expect(page.locator(".lk-slug-mode")).toHaveText("自动");
+  const pin = page.getByRole("checkbox", { name: "首页置顶" });
+  await pin.check();
+  await expect(options).toContainText("已置顶");
+  await page.keyboard.press("Escape");
+  await expect(options).toBeFocused();
+  expect(await bodyTop()).toBe(before);
+  await options.click();
+  await expect(pin).toBeChecked();
+  await pin.uncheck();
+  await page.keyboard.press("Escape");
 
   // Tab from the title reaches the category; digits pick by position, 0 clears.
   await title.press("Tab");
@@ -32,11 +50,15 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   // The picker's "新建分类…" fields focus like every other field. Esc closes the picker; Enter on the
   // category opens it again, for the digits.
   await list.getByRole("button", { name: "新建分类…" }).click();
+  await expect(list.getByRole("textbox", { name: "新分类名称" })).toBeVisible();
   await auditFocus(page, "分类选择里新建分类", page.locator(".lk-category-create"));
   await page.getByRole("textbox", { name: "新分类名称" }).press("Escape");
   await expect(list).toHaveCount(0);
-  // "未分类" shows while the pointer or focus is in the heading.
-  await page.locator(".lk-heading").hover();
+  // Keyboard editing remains available without hovering over the heading.
+  await page.getByRole("button", { name: "分类：未分类" }).press("Tab");
+  await expect(page.getByRole("combobox", { name: "添加标签" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".cm-content")).toBeFocused();
   await page.getByRole("button", { name: "分类：未分类" }).press("Enter");
   await expect(list).toBeVisible();
   const index = await list.getByRole("option").evaluateAll((options, name) => options.findIndex(option => option.textContent?.includes(name)), `属性乙${suffix}`);
@@ -46,8 +68,9 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   void first;
 
   // Tags: the text mentions one; typed pinyin initials find it; a really-the-same name picks it.
+  await page.getByRole("button", { name: "添加标签" }).click();
   const field = page.getByRole("combobox", { name: "添加标签" });
-  await field.click();
+  await expect(field).toBeFocused();
   await expect(page.getByRole("listbox", { name: "标签建议" })).toContainText("正文提到");
   await expect(page.getByRole("option", { name: new RegExp(`自托管${suffix}`) })).toBeVisible();
   await field.pressSequentially("ztg");
@@ -82,26 +105,35 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.tagIds, { timeout: 15000 }).toEqual([tool.id]);
   await page.screenshot({ path: artifact("properties-1440.png") });
 
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: `标签：自托管${suffix}` })).toBeVisible();
+  expect(await bodyTop()).toBe(before);
   // The address typed by hand stays when the title changes; clearing it goes back to automatic.
-  await page.locator(".lk-heading").hover();
+  await options.click();
   await page.getByRole("button", { name: /^文章网址 / }).click();
   await page.getByRole("textbox", { name: "文章网址" }).fill(`fonts-${suffix}`);
-  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "确定", exact: true }).click();
+  await expect(page.locator(".lk-slug-text")).toHaveText(`fonts-${suffix}`);
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveAttribute("aria-expanded", "false");
   await title.fill("换了标题");
   await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.slug, { timeout: 15000 }).toBe(`fonts-${suffix}`);
-  await page.locator(".lk-heading").hover();
+  await options.click();
   await expect(page.locator(".lk-slug-mode")).toHaveText("手动");
   await page.getByRole("button", { name: /^文章网址 / }).click();
   await page.getByRole("button", { name: "改回自动" }).click();
   await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.slug, { timeout: 15000 }).toBe("huan-le-biao-ti");
   // An address another article has is shown beside the address, naming it.
   const other = await createArticle(context.request, { title: `占用网址${suffix}`, slug: `taken-${suffix}` });
-  // The address line shows while the pointer is over the heading (it is automatic again, so not pinned).
-  await page.locator(".lk-heading").hover();
+  // The panel stays open when changing the automatic address.
   await page.getByRole("button", { name: /^文章网址 / }).click();
   await page.getByRole("textbox", { name: "文章网址" }).fill(`taken-${suffix}`);
   await page.keyboard.press("Enter");
   await expect(page.locator(".lk-slug-error")).toContainText(`《${other.draft.title}》`);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".lk-heading .lk-slug-error")).toContainText(`《${other.draft.title}》`);
+  await page.getByRole("button", { name: "修改网址", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "网址与置顶" })).toBeVisible();
   expect(faults).toEqual([]);
 });
 

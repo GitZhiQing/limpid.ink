@@ -43,7 +43,9 @@ describe("图片行：读出和写回", () => {
 
 describe("/ 菜单和小标题目录", () => {
   it("按名称、拼音首字母、全拼和英文匹配，名称开头的排前面", () => {
-    expect(slashMatches("").length).toBe(9);
+    expect(slashMatches("").length).toBe(11);
+    expect(slashMatches("todo")[0].kind).toBe("todo");
+    expect(slashMatches("h3")[0].kind).toBe("subheading");
     expect(slashMatches("tp").map(item => item.kind)).toEqual(["image"]);
     expect(slashMatches("列表").map(item => item.kind)).toEqual(["list", "ordered"]);
     expect(slashMatches("code").map(item => item.kind)).toEqual(["code"]);

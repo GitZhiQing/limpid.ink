@@ -3,17 +3,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AboutData, LineBreaks, SettingsData } from "@/lib/management";
+import { LineBreakDialog } from "./editor/line-break-dialog";
+import { lineBreakLabel } from "./line-break-options";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { draftSchema, draftSignature, draftValues, type ArticleData, type DraftInput, type RevisionSummary, type SlugMode, type Taxonomy } from "@/lib/content";
 import type { EditorLeaveDetail } from "@/lib/editor-navigation";
 import type { WithUndo } from "@/lib/undo";
 import type { TaxonomyOverview } from "@/lib/taxonomy";
-import { MarkdownPreview } from "./markdown-preview";
+import { MarkdownPreview, PreviewLineBreaks } from "./markdown-preview";
 import { RevisionHistory } from "./revision-history";
 import { ArticleMerge } from "./article-merge";
 import { statusLabels } from "@/lib/admin-format";
@@ -43,10 +46,39 @@ function complete(value: z.input<typeof draftSchema>): DraftInput {
   return { title: value.title ?? "", slug: value.slug ?? "", markdown: value.markdown ?? "", categoryId: value.categoryId ?? null, tagIds: value.tagIds ?? [], pinned: value.pinned ?? false, publishedAt: value.publishedAt ?? null };
 }
 
-export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleData; initialTaxonomy: TaxonomyOverview }) {
+// A fixed page shares the writing surface and save loop, not post identity, taxonomy or history.
+type EditorDocument = Pick<ArticleData, "id" | "version" | "slug" | "slugMode" | "status" | "firstPublishedAt" | "publishedRevisionId"> & {
+  draft: DraftInput & { id: string };
+};
+function aboutDocument({ version, markdown, changed }: AboutData): EditorDocument {
+  return {
+    id: "about", version, slug: "about", slugMode: "manual", status: changed ? "changed" : "published",
+    firstPublishedAt: null, publishedRevisionId: null,
+    draft: { id: String(version), title: "关于", slug: "about", markdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null }
+  };
+}
+type EditorProps = { initialLineBreaks: LineBreaks } & (
+  | { initial: ArticleData; initialTaxonomy: TaxonomyOverview; about?: never }
+  | { about: AboutData; initial?: never; initialTaxonomy?: never }
+);
+export function ArticleEditor(props: EditorProps) {
+  const { initialTaxonomy, initialLineBreaks } = props;
+  const isAbout = !!props.about;
+  const initial = props.about ? aboutDocument(props.about) : props.initial;
   const router = useRouter();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const [breakDialog, setBreakDialog] = useState(false);
+  const settings = useQuery({
+    queryKey: ["site-settings"], queryFn: ({ signal }) => apiRequest<SettingsData>("/api/admin/settings", { signal }),
+    refetchOnWindowFocus: "always", staleTime: 30_000
+  });
+  const lineBreaks = settings.data?.values.lineBreaks ?? initialLineBreaks;
+  async function openBreakDialog() {
+    const result = await settings.refetch();
+    if (!result.isSuccess) { toast.show({ message: "读取换行设置失败，请重试。", tone: "error" }); return; }
+    setBreakDialog(true);
+  }
   const form = useForm<z.input<typeof formSchema>, unknown, DraftInput>({ resolver: zodResolver(formSchema), defaultValues: draftValues(initial.draft) });
   const watched = useWatch({ control: form.control });
   const draft = complete(watched as z.input<typeof draftSchema>);
@@ -55,7 +87,9 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   // Live categories and tags, shared with the sidebar and the tag table (one query).
   const taxonomyQuery = useTaxonomy(initialTaxonomy);
   const taxonomy: Taxonomy = { categories: liveCategories(taxonomyQuery.data), tags: liveTags(taxonomyQuery.data) };
-  const [mode, setModeState] = useState<Mode>("split");
+  const [mode, setModeState] = useState<Mode>("edit");
+  const listQuery = useSearchParams().toString();
+  const listHref = `/admin/posts${listQuery ? `?${listQuery}` : ""}`;
   // Read by the shortcuts, whose listener is not renewed on every view change.
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -71,7 +105,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   const [focused, setFocused] = useState(false);
   const [history, setHistory] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
-  const mergeBase = useRef<string | null>(initial.draft.id);
+  const mergeBase = useRef<string | null>(isAbout ? null : initial.draft.id);
   // How the address is kept: "auto" follows the title until first published. Sent with each save.
   const [slugMode, setSlugMode] = useState<SlugMode>(initial.slugMode);
   const slugModeRef = useRef(slugMode);
@@ -89,8 +123,8 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   const lastSaved = useRef(savedSignature);
   const stateRef = useRef<SaveState>("saved");
   const compositionRef = useRef(false);
-  const flight = useRef<Promise<ArticleData | null> | null>(null);
-  const flushRef = useRef<(chase?: boolean) => Promise<ArticleData | null>>(async () => null);
+  const flight = useRef<Promise<EditorDocument | null> | null>(null);
+  const flushRef = useRef<(chase?: boolean) => Promise<EditorDocument | null>>(async () => null);
   // Autosave bookkeeping: when the current unsaved run began, and how many automatic retries have failed.
   const dirtySince = useRef<number | null>(null);
   const retries = useRef(0);
@@ -102,8 +136,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   const recoveryKey = `limpid:unsubmitted:${initial.id}`;
   const hasUnsaved = signature !== savedSignature || slugMode !== serverArticle.current.slugMode;
 
-  // Desktop opens in the split view, narrow windows in the edit view (no room for two columns); after
-  // that, whichever view was chosen last in this browser.
+  // Start with the article list and one writing surface. Preserve an explicit view preference.
   const narrow = () => window.matchMedia("(max-width: 900px)").matches;
   function setMode(value: Mode) {
     const next = value === "split" && narrow() ? "edit" : value;
@@ -117,7 +150,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     try { stored = localStorage.getItem(VIEW_KEY); ratio = localStorage.getItem(SPLIT_KEY); } catch { /* defaults */ }
     if (ratio) setSplit(clampSplit(Number(ratio)));
     const single = window.matchMedia("(max-width: 900px)");
-    const wanted = modes.includes(stored as Mode) ? stored as Mode : "split";
+    const wanted = modes.includes(stored as Mode) ? stored as Mode : "edit";
     const sync = () => setModeState(current => single.matches && current === "split" ? "edit" : current);
     setModeState(wanted === "split" && single.matches ? "edit" : wanted);
     single.addEventListener("change", sync);
@@ -197,13 +230,18 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     return () => window.removeEventListener("keydown", keys);
   }, [focused]);
 
-  const save = useMutation({ mutationFn: (body: { expectedVersion: number; draft: DraftInput; slugMode: SlugMode }) => apiRequest<ArticleData>(`/api/admin/posts/${initial.id}/draft`, { method: "PUT", body: JSON.stringify(body) }) });
+  const save = useMutation({ mutationFn: async (body: { expectedVersion: number; draft: DraftInput; slugMode: SlugMode }): Promise<EditorDocument> => {
+    if (isAbout) return aboutDocument(await apiRequest<AboutData>("/api/admin/about", {
+      method: "PUT", body: JSON.stringify({ expectedVersion: body.expectedVersion, markdown: body.draft.markdown })
+    }));
+    return apiRequest<ArticleData>(`/api/admin/posts/${initial.id}/draft`, { method: "PUT", body: JSON.stringify(body) });
+  } });
   const act = useMutation({ mutationFn: ({ action, body }: { action: Action; body: Record<string, unknown> }) => apiRequest<WithUndo<ArticleData>>(`/api/admin/posts/${initial.id}/${action}`, { method: "POST", body: JSON.stringify(body) }) });
   const restore = useMutation({ mutationFn: (body: { expectedVersion: number; revisionId: string }) => apiRequest<WithUndo<ArticleData>>(`/api/admin/posts/${initial.id}/restore`, { method: "POST", body: JSON.stringify(body) }) });
 
   function status(value: SaveState) { stateRef.current = value; setSaveState(value); }
-  function adopt(result: ArticleData, reset = false) {
-    serverArticle.current = result; version.current = result.version; mergeBase.current = result.draft.id; setArticle(result);
+  function adopt(result: EditorDocument, reset = false) {
+    serverArticle.current = result; version.current = result.version; mergeBase.current = isAbout ? null : result.draft.id; setArticle(result);
     setSlugMode(result.slugMode); slugModeRef.current = result.slugMode;
     // The server may have made the address from the title; show it without counting it as an edit.
     if (!reset && form.getValues("slug") !== result.draft.slug && (result.slugMode === "auto" || !form.getValues("slug"))) form.setValue("slug", result.draft.slug);
@@ -217,7 +255,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   // `chase` is for explicit saves (leaving, publishing, Ctrl/⌘ S): keep saving until the stored draft
   // matches the latest input. Autosave passes false and stores one snapshot per run, so typing during a
   // save does not produce a burst of revisions; the next pause saves the rest.
-  async function flushSave(chase = true): Promise<ArticleData | null> {
+  async function flushSave(chase = true): Promise<EditorDocument | null> {
     if (compositionRef.current || stateRef.current === "conflict") return null;
     if (flight.current) {
       const previous = await flight.current;
@@ -242,6 +280,10 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
           if (draftSignature(complete(form.getValues())) === lastSaved.current && slugModeRef.current === result.slugMode) {
             status("saved");
             try { sessionStorage.removeItem(recoveryKey); } catch { /* a cache never counts as server persistence */ }
+            if (isAbout) {
+              void queryClient.invalidateQueries({ queryKey: ["media"] });
+              return result;
+            }
             await queryClient.invalidateQueries({ queryKey: ["revisions", initial.id] });
             void queryClient.invalidateQueries({ queryKey: ["admin-posts"] }); void queryClient.invalidateQueries({ queryKey: overviewKey });
             return result;
@@ -349,6 +391,15 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     try {
       const current = await flushRef.current();
       if (!current) { if (stateRef.current === "dirty") setError("还有没保存上的输入，请结束输入后再试。"); return; }
+      if (isAbout) {
+        if (action !== "publish") return;
+        const published = await apiRequest<AboutData>("/api/admin/about", { method: "POST", body: JSON.stringify({ expectedVersion: current.version }) });
+        adopt(aboutDocument(published));
+        void queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+        void queryClient.invalidateQueries({ queryKey: ["media"] });
+        toast.show({ message: "关于页已更新", link: { label: "查看", href: "/about", external: true } });
+        return;
+      }
       const result = await act.mutateAsync({ action, body: action === "publish" ? { expectedVersion: current.version, revisionId: current.draft.id } : { expectedVersion: current.version } });
       const title = current.draft.title || "未命名草稿";
       if (action === "recycle") {
@@ -384,11 +435,15 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
       setError(failure instanceof Error ? failure.message : "恢复失败。");
     } finally { setBusy(false); }
   }
-  /** Load the server's version. What is typed here is saved first as a version of its own,
-   *  so nothing is lost and there is nothing to ask. */
+  /** Posts can retain local input in history; fixed pages must ask before replacing it. */
   async function reload() {
+    if (isAbout && hasUnsaved && !window.confirm("载入最新草稿会替换当前输入。需要保留时，请先导出副本。确定载入？")) return;
     setBusy(true); setError("");
     try {
+      if (isAbout) {
+        adopt(aboutDocument(await apiRequest<AboutData>("/api/admin/about")), true);
+        return;
+      }
       const local = complete(form.getValues());
       const server = await apiRequest<ArticleData>(`/api/admin/posts/${initial.id}`);
       if (draftSignature(local) !== draftSignature(draftValues(server.draft))) {
@@ -404,8 +459,8 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   function exportDraft() {
     const value = complete(form.getValues());
     const metadata = ["---", `title: ${JSON.stringify(value.title)}`, `slug: ${JSON.stringify(value.slug)}`, `category: ${JSON.stringify(taxonomy.categories.find(item => item.id === value.categoryId)?.slug ?? null)}`, `tags: ${JSON.stringify(taxonomy.tags.filter(item => value.tagIds.includes(item.id)).map(item => item.slug))}`, `pinned: ${value.pinned}`, `publishedAt: ${JSON.stringify(value.publishedAt)}`, "---", "", value.markdown];
-    const url = URL.createObjectURL(new Blob([metadata.join("\n")], { type: "text/markdown;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `${value.slug.replace(/[^a-z0-9-]/g, "").slice(0, 80) || "article"}--local-draft.md`;
+    const url = URL.createObjectURL(new Blob([isAbout ? value.markdown : metadata.join("\n")], { type: "text/markdown;charset=utf-8" }));
+    const link = document.createElement("a"); link.href = url; link.download = isAbout ? "about.md" : `${value.slug.replace(/[^a-z0-9-]/g, "").slice(0, 80) || "article"}--local-draft.md`;
     link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   // Saving is automatic, so pending input reads as "保存中…" rather than "未保存", which would suggest the
@@ -425,33 +480,39 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     if (mode === "split") { editorHandle.current?.goToLine(line); return; }
     pendingLine.current = line; setMode("edit");
   }
-  const heading = <ArticleHeading draft={draft} slugMode={slugMode} firstPublishedAt={article.firstPublishedAt} publicSlug={article.firstPublishedAt ? article.slug : null} slugError={slugError} disabled={busy || mergeOpen}
+  const publicHref = isAbout ? "/about" : `/posts/${article.slug}`;
+  const heading = isAbout ? <header className="lk-heading"><h1 className="lk-title lk-about-title">关于</h1></header>
+    : <ArticleHeading draft={draft} slugMode={slugMode} firstPublishedAt={article.firstPublishedAt} publicSlug={article.firstPublishedAt ? article.slug : null} slugError={slugError} disabled={busy || mergeOpen}
     set={set} setSlug={(slug, mode) => { setSlugError(""); setSlugMode(mode); slugModeRef.current = mode; form.setValue("slug", slug, { shouldDirty: true }); }}
     toBody={() => { if (mode === "preview") setMode("edit"); requestAnimationFrame(() => bodyFocus.current()); }} />;
   const more: MenuEntry[] = [
     { label: focused ? "退出专注" : "专注写作", hint: "Ctrl \\", onSelect: () => setFocused(value => !value) },
     { label: "查找替换", hint: "Ctrl F", onSelect: () => { if (mode === "preview") setMode("edit"); requestAnimationFrame(() => editorHandle.current?.find()); } },
-    { label: "版本历史", onSelect: () => setHistory(true) },
-    { label: "导出 Markdown", onSelect: exportDraft },
-    ...(publishedNow ? [{ label: "复制公开链接", onSelect: () => { void navigator.clipboard?.writeText(new URL(`/posts/${article.slug}`, location.origin).href).then(() => toast.show({ message: "已复制公开链接" })); } }] : []),
-    { kind: "separator" },
-    publishedNow
-      ? { label: "撤回", tone: "danger", disabled: busy || composing, onSelect: () => void run("unpublish") }
-      : { label: "移到回收站", tone: "danger", disabled: busy || composing, onSelect: () => void run("recycle") }
+    { label: lineBreakLabel, hint: lineBreaks === "strict" ? "已开启" : "已关闭", onSelect: () => void openBreakDialog() },
+    isAbout ? { kind: "link", label: "查看关于页", href: publicHref, external: true } : { label: "版本历史", onSelect: () => setHistory(true) },
+    { label: "导出 Markdown", onSelect: exportDraft }
   ];
+  if (publishedNow) more.push({ label: "复制公开链接", onSelect: () => { void navigator.clipboard?.writeText(new URL(publicHref, location.origin).href).then(() => toast.show({ message: "已复制公开链接" })); } });
+  if (!isAbout) more.push({ kind: "separator" }, publishedNow
+    ? { label: "撤回", tone: "danger", disabled: busy || composing, onSelect: () => void run("unpublish") }
+    : { label: "移到回收站", tone: "danger", disabled: busy || composing, onSelect: () => void run("recycle") });
 
-  return <section className="article-workspace" data-composing={composing || undefined} data-focus={focused} data-history={history || undefined} onCompositionStartCapture={() => composition(true)} onCompositionEndCapture={() => queueMicrotask(() => composition(false))}>
+  return <PreviewLineBreaks.Provider value={lineBreaks}><section className="article-workspace" data-composing={composing || undefined} data-focus={focused} data-history={history || undefined} onCompositionStartCapture={() => composition(true)} onCompositionEndCapture={() => queueMicrotask(() => composition(false))}>
     <div className="editor-command-bar">
       <div className="editor-bar">
-        <nav className="editor-breadcrumb" aria-label="写作位置"><Link href="/admin/posts" className="lk-nav editor-back" aria-label="返回文章列表"><Icon name="back" /><span>文章</span></Link></nav>
-        <span className="editor-crumb"><Link href="/admin/posts">文章</Link><span aria-hidden="true"> / </span><Link href={`/admin/posts?status=${article.status}`}>{statusLabels[article.status]}</Link></span>
+        <nav className="editor-breadcrumb" aria-label="写作位置"><Link href={listHref} className="lk-nav editor-back" aria-label="返回文章列表"><Icon name="back" /><span>文章</span></Link></nav>
+        <span className="editor-crumb">
+          <button type="button" className="lk-icon-button" aria-label={focused ? "退出专注模式" : "专注写作"} title={focused ? "退出专注模式（Esc）" : "专注写作（Ctrl / ⌘ + 反斜杠）"} aria-pressed={focused} onClick={() => setFocused(value => !value)}><Icon name="focus" /></button>
+          {isAbout ? <span className="lk-status" data-status={article.status}>{article.status === "changed" ? "有未发布改动" : "固定页面"}</span>
+            : <Link href={`/admin/posts?status=${article.status}`} className="lk-status" data-status={article.status} title={statusLabels[article.status]}>{article.status === "changed" ? "有未发布改动" : statusLabels[article.status]}</Link>}
+        </span>
         <div className="editor-modes" role="group" aria-label="编辑器视图">{modes.map((value, index) => <button key={value} className="editor-mode" data-mode-choice={value} aria-pressed={!history && mode === value} title={`${value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"} · Ctrl Alt ${index + 1}`} onClick={() => { setHistory(false); setMode(value); }}>{value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"}</button>)}</div>
         <div className="editor-actions">
           <span className={`save-status${saveState === "error" || saveState === "conflict" ? " error" : ""}`} role="status" data-testid="save-status" title={savingLabel} data-state={hasUnsaved && saveState === "saved" ? "dirty" : saveState}><span className="save-label">{savingLabel}</span>{savingLabel === "已保存" && <span className="sr-only">到 SQLite</span>}</span>
           {focused && <button type="button" className="text-button quiet editor-focus-exit" aria-pressed="true" onClick={() => setFocused(false)}>退出专注</button>}
           <button className={`btn ${primary.quiet ? "btn-secondary editor-published" : "btn-primary"}`} data-changed={article.status === "changed" || undefined} title={article.status === "changed" ? "有未发布的修改" : primary.quiet ? "公开版就是当前草稿" : undefined}
             disabled={primary.disabled || busy || composing || saveState === "conflict"} onClick={() => void run("publish")}>{primary.label}</button>
-          {primary.quiet && <a className="lk-nav editor-public-link" href={`/posts/${article.slug}`} target="_blank" rel="noopener">查看公开版<Icon name="external" className="external" /></a>}
+          {primary.quiet && <a className="lk-nav editor-public-link" href={publicHref} target="_blank" rel="noopener">查看公开版<Icon name="external" className="external" /></a>}
           <Menu label="文章操作" items={more} trigger={<button type="button" className="lk-icon-button editor-more-button" aria-label="更多操作">⋯</button>} />
         </div>
       </div>
@@ -467,7 +528,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
     {recovery && <div className="editor-alert" role="status" data-tone="notice"><span>有一份没保存上的内容</span><button className="text-button" onClick={() => { form.reset(recovery.draft); if (recovery.version !== version.current) { mergeBase.current = recovery.baseRevisionId ?? null; status("conflict"); } setRecovery(null); }}>放回编辑器</button><button className="text-button quiet" onClick={() => { setRecovery(null); try { sessionStorage.removeItem(recoveryKey); } catch { /* optional */ } }}>丢掉</button></div>}
     {history
       ? <RevisionHistory id={initial.id} currentRevisionId={article.draft.id} publishedRevisionId={article.publishedRevisionId} taxonomy={taxonomy} busy={busy} restore={item => void restoreVersion(item)} close={() => setHistory(false)} />
-      : <div className="editor-body" data-mode={mode} style={mode === "split" ? { gridTemplateColumns: `minmax(0, ${split}fr) 1px minmax(0, ${1 - split}fr)` } : undefined}>
+      : <div className="editor-body" data-mode={mode} data-line-breaks={lineBreaks} style={mode === "split" ? { gridTemplateColumns: `minmax(0, ${split}fr) 1px minmax(0, ${1 - split}fr)` } : undefined}>
         <section className="source-pane" aria-label="Markdown 编辑" ref={sourcePane}>
           {mode === "edit" && <EditorOutline markdown={draft.markdown} handle={editorHandle} scroller={sourcePane} />}
           <div className="source-column">
@@ -481,8 +542,13 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
           if (done) try { localStorage.setItem(SPLIT_KEY, String(value)); } catch { /* the default is fine */ }
         }} />}
         <MarkdownPreview draft={draft} taxonomy={taxonomy} composing={composing} publishedAt={article.firstPublishedAt} enabled={mode !== "edit"}
-          header={mode === "preview" ? heading : undefined} scrollRef={previewPane} currentLine={mode === "split" ? cursorLine : null} onLine={toLine} onRendered={() => { if (mode === "preview") showReveal("preview"); else follow.current(); }} />
+          header={isAbout ? <h1 className="page-heading">关于</h1> : mode === "preview" ? heading : undefined} scrollRef={previewPane} currentLine={mode === "split" ? cursorLine : null} onLine={toLine} onRendered={() => { if (mode === "preview") showReveal("preview"); else follow.current(); }} />
       </div>}
     {mergeOpen && mergeBase.current && <ArticleMerge id={initial.id} baseRevisionId={mergeBase.current} localDraft={complete(form.getValues())} taxonomy={taxonomy} close={() => setMergeOpen(false)} saved={result => { adopt(result, true); setMergeOpen(false); setError(""); void queryClient.invalidateQueries({ queryKey: ["revisions", initial.id] }); }} />}
-  </section>;
+    {breakDialog && settings.data && <LineBreakDialog initial={settings.data} close={() => setBreakDialog(false)} saved={result => {
+      queryClient.setQueryData(["site-settings"], result);
+      setBreakDialog(false);
+      toast.show({ message: `${lineBreakLabel}：${result.values.lineBreaks === "strict" ? "已开启" : "已关闭"}` });
+    }} />}
+  </section></PreviewLineBreaks.Provider>;
 }

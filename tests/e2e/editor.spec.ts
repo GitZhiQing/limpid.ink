@@ -27,10 +27,13 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   const slug = `browser-${randomUUID().slice(0, 8)}`;
   await page.getByRole("textbox", { name: "文章标题", exact: true }).fill("浏览器真实写作验证");
   // The address follows the title until it is typed.
+  await page.getByRole("button", { name: "网址与置顶" }).click();
   await expect(page.getByRole("button", { name: /^文章网址 \/posts\/liu-lan-qi/ })).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: /^文章网址 / }).click();
   await page.getByRole("textbox", { name: "文章网址", exact: true }).fill(slug);
   await page.keyboard.press("Enter");
+  await expect(page.locator(".lk-slug-text")).toHaveText(slug);
+  await page.keyboard.press("Escape");
   const editor = page.locator(".cm-content");
   await expect(editor).toBeVisible();
   // There is no save button: a pause in typing saves by itself.
@@ -95,6 +98,7 @@ test("中文输入合成不制造中间版本", async ({ page, context }) => {
   await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
   const article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
   await page.goto(`/admin/posts/${article.id}`);
+  await page.getByRole("button", { name: "分栏", exact: true }).click();
   const title = page.getByRole("textbox", { name: "文章标题", exact: true });
   await title.dispatchEvent("compositionstart");
   await title.fill("输入合成中的中文标题");
@@ -117,6 +121,7 @@ test("选区工具条、/ 菜单、撤销重做、查找替换和专注模式使
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "写作工具验证", slug: `tools-${randomUUID().slice(0, 8)}`, markdown: initialMarkdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/admin/posts/${article.id}`);
+  await page.getByRole("button", { name: "分栏", exact: true }).click();
   const editor = page.locator(".cm-content");
   await expect(editor).toHaveText(initialMarkdown);
   expect(await editor.evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
@@ -244,6 +249,7 @@ test("写作区等高、小屏布局不裁切、不改写正文", async ({ page,
   article = await (await context.request.put(`/api/admin/posts/${article.id}/draft`, { headers: { Origin: origin }, data: { expectedVersion: article.version, draft: { title: "把注意力留给文字", slug: `layout-${randomUUID().slice(0, 8)}`, markdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null } } })).json();
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(`/admin/posts/${article.id}`);
+  await page.getByRole("button", { name: "分栏", exact: true }).click();
   await expect(page.locator(".preview-shell .prose")).toContainText("留一点空白");
   const sourceBounds = await page.locator(".source-pane").boundingBox();
   const previewBounds = await page.locator(".preview-pane").boundingBox();
@@ -255,8 +261,19 @@ test("写作区等高、小屏布局不裁切、不改写正文", async ({ page,
     await expect(page.locator(".source-pane")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await expect(page.getByRole("textbox", { name: "文章标题", exact: true })).toHaveValue("把注意力留给文字");
-    await page.locator(".lk-heading").hover();
+    const properties = page.getByRole("group", { name: "文章属性" });
+    await expect(properties).toBeVisible();
+    const geometry = await properties.evaluate(el => {
+      const items = Array.from(el.querySelectorAll("button"), b => b.getBoundingClientRect());
+      return { rows: new Set(items.map(b => b.top)).size, overflow: el.scrollWidth - el.clientWidth };
+    });
+    expect(geometry).toEqual({ rows: 1, overflow: 0 });
+    await properties.getByRole("button", { name: "网址与置顶" }).click();
     await expect(page.getByRole("button", { name: `文章网址 /posts/${article.draft.slug}，点击修改` })).toBeVisible();
+    const panel = page.getByRole("dialog", { name: "网址与置顶" });
+    await expect(panel).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
     if (width <= 640) {
       await page.getByRole("button", { name: "预览", exact: true }).click();
       await expect(page.locator(".preview-shell .prose")).toContainText("留一点空白");

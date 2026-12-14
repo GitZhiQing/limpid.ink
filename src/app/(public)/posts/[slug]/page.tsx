@@ -3,6 +3,7 @@ import { ArticleFrame } from "@/components/public/article-frame";
 import { articleService } from "@/server/articles";
 import { AppError } from "@/server/errors";
 import { renderMarkdown } from "@/server/markdown";
+import { readSettings } from "@/server/settings";
 
 async function read(slug: string) {
   try { return articleService().getPublicPost(slug); }
@@ -16,6 +17,6 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const result = await read((await params).slug);
   if (result.redirect) permanentRedirect(`/posts/${result.redirect}`);
   const post = result.post!;
-  const rendered = await renderMarkdown(post.markdown, undefined, { wait: true });
+  const rendered = await renderMarkdown(post.markdown, undefined, { wait: true, lineBreaks: readSettings().values.lineBreaks });
   return <ArticleFrame {...post} html={rendered.html} />;
 }

@@ -90,6 +90,8 @@ try {
   const settings = await successful("/api/admin/settings");
   await successful("/api/admin/settings", "PUT", { expectedVersion: settings.version, values: { ...settings.values, title: "恢复站点标题", aboutMarkdown: `备份中的关于正文\n\n![关于公开图](/media/${publicMedia.id})` } });
   assert.equal((await request(`/media/${privateMedia.id}`, "GET", undefined, false)).status, 404);
+  const about = await successful("/api/admin/about");
+  const aboutDraft = await successful("/api/admin/about", "PUT", { expectedVersion: about.version, markdown: `关于页未发布内容\n\n![草稿图片](/media/${privateMedia.id})` });
   const backup = await successful("/api/admin/backups", "POST", { action: "create" });
   assert.equal(backup.verified, true); assert.ok(!("root" in backup));
   assert.ok(existsSync(path.join(backupService(null, config).root, backup.item.id, "manifest.json")));
@@ -123,11 +125,15 @@ try {
   const moments = await (await request("/api/moments", "GET", undefined, false)).json(); assert.equal(moments.items[0].text, "备份中的公开小记"); assert.equal(moments.items[0].images[0].caption, "小记独立图注");
   assert.equal((await successful(`/api/admin/moments/${hidden.id}`)).text, "备份中的私人小记");
   const recoveredSettings = await successful("/api/admin/settings"); assert.equal(recoveredSettings.values.title, "恢复站点标题");
-  assert.ok((await (await request("/about", "GET", undefined, false)).text()).includes("备份中的关于正文"));
+  assert.deepEqual(await successful("/api/admin/about"), aboutDraft);
+  const publicAbout = await (await request("/about", "GET", undefined, false)).text();
+  assert.ok(publicAbout.includes("备份中的关于正文"));
+  assert.ok(!publicAbout.includes("关于页未发布内容"));
   const taxonomy = await successful("/api/admin/taxonomy"); assert.equal(taxonomy.categories[0].slug, "restore-category"); assert.equal(taxonomy.categories[0].name, "恢复后的稳定名称");
   await successful(`/api/admin/posts/${post.id}/unpublish`, "POST", { expectedVersion: loaded.version });
   await successful(`/api/admin/moments/${moment.id}`, "PATCH", { expectedVersion: moment.version, visibility: "private" });
-  await successful("/api/admin/settings", "PUT", { expectedVersion: recoveredSettings.version, values: { ...recoveredSettings.values, aboutMarkdown: "恢复后移除公开图片" } });
+  const editedAbout = await successful("/api/admin/about", "PUT", { expectedVersion: aboutDraft.version, markdown: "恢复后移除公开图片" });
+  await successful("/api/admin/about", "POST", { expectedVersion: editedAbout.version });
   assert.equal((await request(`/media/${publicMedia.id}`, "GET", undefined, false)).status, 404); assert.equal((await request(`/media/${publicMedia.id}`)).status, 200);
   await stop();
   const unchangedSource = openReadonlyDatabase(parkedFilename);

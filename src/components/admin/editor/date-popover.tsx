@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { Popover } from "../ui/popover";
 import { fullDay } from "@/lib/admin-format";
+import { Icon } from "../../icon";
 
-/* The date in the property line. Published: the first publication date, read-only.
-   Not yet: a faint "未发布"; the popover lets the owner give the publication time (Beijing time),
-   which is used when publishing; empty means the moment of publishing. */
+/* Before first publication this is an optional date, not a publication status. */
 
 function local(value: string | null) {
   if (!value) return "";
@@ -17,8 +16,10 @@ export function DatePopover({ firstPublishedAt, publishedAt, disabled, onChange 
   firstPublishedAt: string | null; publishedAt: string | null; disabled?: boolean; onChange: (value: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  if (firstPublishedAt) return <span className="lk-meta-date" title={`首次发布于 ${local(firstPublishedAt).replace("T", " ")}（北京时间）`}><time dateTime={firstPublishedAt}>{fullDay(firstPublishedAt)}</time></span>;
-  return <Popover open={open} onOpenChange={setOpen} label="发布时间" trigger={<button type="button" className="lk-meta-button lk-meta-date" disabled={disabled} data-empty={!publishedAt || undefined}>{publishedAt ? <time dateTime={publishedAt}>{fullDay(publishedAt)}</time> : "未发布"}</button>}>
+  if (firstPublishedAt) return <span className="lk-meta-date" title={`首次发布于 ${local(firstPublishedAt).replace("T", " ")}（北京时间）`}><Icon name="calendar" /><time dateTime={firstPublishedAt}>{fullDay(firstPublishedAt)}</time></span>;
+  return <Popover open={open} onOpenChange={setOpen} label="发布时间" trigger={<button type="button" className="lk-meta-button lk-meta-date" disabled={disabled} aria-label={publishedAt ? `发布时间：${local(publishedAt).replace("T", " ")}` : "发布时间"} title={publishedAt ? `发布时间：${local(publishedAt).replace("T", " ")}` : "设置发布时间，默认使用发布时刻"}>
+    <Icon name="calendar" />{publishedAt ? <time dateTime={publishedAt}>{fullDay(publishedAt)}</time> : <span><span className="lk-meta-wide">发布</span>时间</span>}
+  </button>}>
     <label className="lk-date-field"><span>发布时间（北京时间）</span>
       <input type="datetime-local" value={local(publishedAt)} onChange={event => {
         const value = event.target.value;

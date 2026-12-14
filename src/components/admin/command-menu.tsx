@@ -7,6 +7,7 @@ import { Command } from "cmdk";
 import { apiRequest } from "@/lib/api-client";
 import { canLeaveEditor } from "@/lib/editor-navigation";
 import type { SearchHit, SearchResults } from "@/lib/search";
+import { lineBreakLabel } from "./line-break-options";
 import { dataSettings } from "@/lib/settings-sections";
 
 /* ⌘K / Ctrl+K: go anywhere in the admin and find any article, moment, category, tag or image.
@@ -26,8 +27,9 @@ const pages: Page[] = [
   { label: "分类", href: "/admin/categories", keywords: ["fenlei", "categories"] },
   { label: "标签", href: "/admin/tags", keywords: ["biaoqian", "tags"] },
   { label: "设置", href: "/admin/settings/site", keywords: ["站点设置", "shezhi", "zhandian", "zhanming", "settings", "site"] },
+  { label: lineBreakLabel, href: "/admin/settings/site#writing", keywords: ["yangehuanhang", "huanhang", "换行设置", "duannei", "xiezuo", "markdown", "breaks"] },
   { label: "首页设置", href: "/admin/settings/site#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
-  { label: "关于页面", href: "/admin/settings/site#about", keywords: ["guanyu", "about"] },
+  { label: "关于页", href: "/admin/posts/about", keywords: ["关于页面", "编辑关于", "guanyu", "about"] },
   { label: "账号", href: "/admin/settings/account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
   { label: "登录设备", href: "/admin/settings/account#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] },
   { label: "数据管理", href: dataSettings, keywords: ["备份", "导出", "维护", "beifen", "daochu", "shujuguanli", "weihu", "backup", "export", "maintenance"] }
