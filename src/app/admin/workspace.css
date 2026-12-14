@@ -502,7 +502,6 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 .lk-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--lk-line); }
 .lk-section-head h2 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
 .lk-section-aside { display: flex; align-items: center; gap: 12px; color: var(--lk-faint); font-size: 12px; }
-.lk-section .form-row { padding: 18px 0; border-bottom-color: var(--lk-line); }
 .lk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; margin-bottom: 12px; }
 .lk-toolbar input[type="search"] { flex: 0 1 240px; width: 240px; min-width: 140px; }
 .maintenance-workspace > .maintenance-result, .maintenance-workspace > .management-error, .maintenance-workspace > .admin-notice { margin: 0 0 16px; }

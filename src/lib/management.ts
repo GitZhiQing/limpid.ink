@@ -6,8 +6,12 @@ export const settingsSchema = z.object({
   subtitle: z.string().trim().max(60),
   description: z.string().trim().max(200),
   aboutMarkdown: z.string().max(64 * 1024),
-  homePinnedCount: z.number().int().min(0).max(10),
-  homeRecentCount: z.number().int().min(1).max(30)
+  // The home page: every pinned article (in homePinnedOrder; "custom" follows homePinnedIds), then
+  // homeRecentCount of the rest, newest first by homeOrder.
+  homeOrder: z.enum(["updated", "published"]),
+  homeRecentCount: z.number().int().min(1).max(30),
+  homePinnedOrder: z.enum(["updated", "published", "custom"]),
+  homePinnedIds: z.array(z.uuid()).max(500)
 }).strict();
 export type SettingsValues = z.infer<typeof settingsSchema>;
 export type SettingsData = { values: SettingsValues; version: number; updatedAt: string | null };
@@ -16,7 +20,7 @@ export const defaultSettings: SettingsValues = {
   title: "Limpid.Ink", subtitle: "至清的博客",
   description: "Limpid.Ink，至清的博客。问渠那得清如许？为有源头活水来。",
   aboutMarkdown: "这里是 Limpid.Ink，至清的博客。\n\n> 问渠那得清如许？为有源头活水来。\n> ——朱熹《观书有感》\n\n首页只列出值得先读的几篇，其他内容在归档里慢慢找。",
-  homePinnedCount: 1, homeRecentCount: 5
+  homeOrder: "updated", homeRecentCount: 5, homePinnedOrder: "updated", homePinnedIds: []
 };
 
 /* Moments: one text and up to nine images, public or only for the owner. Writing one posts it;

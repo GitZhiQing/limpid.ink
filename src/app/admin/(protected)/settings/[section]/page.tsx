@@ -1,6 +1,7 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import { requireAdminPage } from "@/server/auth-page";
 import { readSettings } from "@/server/settings";
+import { articleService } from "@/server/articles";
 import { accountService } from "@/server/account";
 import { backupService } from "@/server/backups";
 import { maintenanceService } from "@/server/maintenance";
@@ -28,7 +29,8 @@ export default async function SettingsSectionPage({ params, searchParams }: Prop
     if (!place) notFound();
     permanentRedirect(settingsHref(place, opened && place.section === "maintenance" ? `item=${encodeURIComponent(opened)}` : ""));
   }
-  if (section === "site") return <SettingsWorkspace initial={readSettings()} />;
+  // The pinned public articles, so the home section can list them and put them in order.
+  if (section === "site") return <SettingsWorkspace initial={readSettings()} pinned={articleService().homePinned()} />;
   if (section === "account") return <AccountWorkspace initial={accountService().read(admin.user.id)} />;
   const backups = backupService();
   const [list, retention] = await Promise.all([backups.list(), backups.retention()]);

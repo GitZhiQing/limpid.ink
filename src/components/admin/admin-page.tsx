@@ -1,8 +1,8 @@
 "use client";
 
-/* Settings pieces on white paper: no cards. A section is a small heading and a
-   hairline; a form row keeps the explanation on the left and the control on the right; filters are the
-   same segmented buttons as the rest of the admin. */
+/* Settings pieces on white paper: no cards. A section is a small heading and a hairline; a form field
+   is one column, the label over the control and a quiet line of help under it; filters are the same
+   segmented buttons as the rest of the admin. */
 
 /** A page's heading: the title, an optional line under it, and its buttons. */
 export function PageHeading({ title, summary, children }: { title: string; summary?: React.ReactNode; children?: React.ReactNode }) {
@@ -34,15 +34,14 @@ export function Card({ title, aside, children, className = "", label, id }: { ti
   </section>;
 }
 
-/** One settings row: name, explanation and where it appears on the left; the control on the right. */
-export function FormRow({ label, htmlFor, description, where, children }: { label: string; htmlFor?: string; description?: React.ReactNode; where?: string[]; children: React.ReactNode }) {
-  return <div className="form-row">
-    <div className="form-row-label">
-      {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
-      {description && <p>{description}</p>}
-      {where && <p className="form-row-where"><span>出现在</span>{where.map(place => <span key={place} className="where-tag">{place}</span>)}</p>}
-    </div>
-    <div className="form-row-control">{children}</div>
+/** One settings field, stacked: the label, the control, then the help and the error under it. The help
+ *  is linked to the control so a screen reader reads it with the field. */
+export function FormField({ label, htmlFor, help, error, children }: { label: string; htmlFor: string; help?: React.ReactNode; error?: string; children: React.ReactNode }) {
+  return <div className="settings-field">
+    <label htmlFor={htmlFor}>{label}</label>
+    {children}
+    {help && <p className="settings-help" id={`${htmlFor}-help`}>{help}</p>}
+    {error && <p className="form-error" id={`${htmlFor}-error`}>{error}</p>}
   </div>;
 }
 

@@ -89,6 +89,34 @@ describe("真实 SQLite 文章版本与发布", () => {
     expect(service.listPublicPosts(parseArchive(new URLSearchParams("tag=markdown&tag=typography"))).matched).toBe(1);
     expect(service.publicTaxonomy().tags.some(tag => tag.slug === "markdown")).toBe(true);
   });
+  it("首页列出全部置顶文章，再列最近更新的其余文章", () => {
+    const publishOne = (title: string, pinned: boolean) => {
+      let post = service.createArticle(owner);
+      post = service.saveDraft(post.id, { ...draftValues(post.draft), title, markdown: "正文", pinned }, post.version, owner);
+      return service.publish(post.id, post.draft.id, post.version, owner);
+    };
+    const pinnedTitles = ["置顶甲", "置顶乙", "置顶丙"];
+    for (const title of pinnedTitles) publishOne(title, true);
+    for (const title of ["普通甲", "普通乙"]) publishOne(title, false);
+    // Pinned only in an unpublished draft: not pinned on the home page yet.
+    let draftPinned = publishOne("草稿里才置顶", false);
+    draftPinned = service.saveDraft(draftPinned.id, { ...draftValues(draftPinned.draft), pinned: true }, draftPinned.version, owner);
+    const { pinned, recent } = service.homePosts({ recentLimit: 2 });
+    expect(pinned.map(post => post.title)).toEqual(expect.arrayContaining(pinnedTitles));
+    expect(pinned.every(post => post.pinned)).toBe(true);
+    expect(pinned.map(post => post.title)).not.toContain("草稿里才置顶");
+    expect(recent).toHaveLength(2);
+    expect(recent.some(post => post.pinned)).toBe(false);
+    expect(recent.map(post => post.title)).toContain("草稿里才置顶");
+    // The settings list the same pinned articles; a hand-made order is what the home page shows.
+    const listed = service.homePinned();
+    expect(listed.map(item => item.title).sort()).toEqual(pinned.map(post => post.title).sort());
+    const reversed = [...listed].reverse().map(item => item.id);
+    expect(service.homePosts({ pinnedOrder: "custom", pinnedIds: reversed }).pinned.map(post => post.title)).toEqual([...listed].reverse().map(item => item.title));
+    // By first publication, the rest come newest published first.
+    const byPublished = service.homePosts({ recentLimit: 50, order: "published" }).recent;
+    expect(byPublished.map(post => post.publishedAt)).toEqual([...byPublished.map(post => post.publishedAt)].sort().reverse());
+  });
   it("标题改名保持地址；显式改 slug 在发布时登记安全重定向", () => {
     let current = service.createArticle(owner);
     current = service.saveDraft(current.id, { ...draftValues(current.draft), title: "旧标题", slug: "old-address", markdown: "有内容" }, current.version, owner);

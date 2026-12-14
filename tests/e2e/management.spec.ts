@@ -202,8 +202,9 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(page.locator(".save-bar[data-dirty] .management-save-status")).toHaveText("有未保存的修改");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page.locator(".management-save-status")).toContainText("已保存");
-    // Undo puts every field back.
-    await page.getByRole("spinbutton", { name: "最近更新数量", exact: true }).fill("2");
+    // There is no pinned count: every pinned article goes on the home page. Undo puts every field back.
+    await expect(page.getByRole("spinbutton")).toHaveCount(1);
+    await page.getByRole("spinbutton", { name: "文章数量", exact: true }).fill("2");
     await page.getByRole("button", { name: "撤销修改", exact: true }).click();
     await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
     // The old addresses of the home and about pages lead to their sections.

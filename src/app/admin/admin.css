@@ -140,19 +140,37 @@
 .btn-row.row-details { border-color: transparent; background: transparent; color: var(--admin-text-2); }
 tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .btn-row.row-details[aria-expanded="true"], .btn-row.row-details:focus-visible { border-color: var(--admin-border); background: var(--admin-card); color: var(--admin-text); }
 
-/* Settings rows: the explanation on the left stays visible; the control sits on the right. */
-.form-row { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 10px 40px; padding: 18px 20px; border-bottom: 1px solid #efeee9; }
-.form-row:last-child { border-bottom: 0; }
-.form-row-label > :is(label, span) { display: block; color: var(--admin-text); font-size: var(--fs-base); font-weight: 500; }
-.form-row-label > p { margin: 3px 0 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; }
-.form-row-label code { font-family: var(--font-mono); }
-.form-row-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px !important; color: #8a8980 !important; }
-.where-tag { padding: 0 6px; border-radius: var(--radius); background: var(--admin-neutral-bg); color: var(--admin-text-2); line-height: 20px; }
-.form-row-control { min-width: 0; }
-.form-row-control > .form-hint { margin: 6px 0 0; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.form-row-control .form-error { display: block; margin-top: 6px; }
-.field-name { width: 22rem; max-width: 100%; }
-.field-wide { width: 100%; max-width: 640px; }
+/* Settings fields, one column: the label, the control, then the help and the error under it. Fields
+   follow one another with space between them and no rules; text controls share one width, a number
+   stays narrow, and the about page's Markdown takes a wider column. */
+.settings-fields { display: grid; gap: 22px; max-width: 480px; padding-top: 18px; }
+.settings-fields-wide { max-width: 720px; }
+.settings-field { display: grid; gap: 6px; min-width: 0; }
+.settings-field > :is(label, .settings-label) { color: var(--admin-text); font-size: var(--fs-sm); font-weight: 500; line-height: 1.5; }
+.settings-field > .lk-segments { justify-self: start; }
+/* Two small controls read as one sentence on a line; they wrap as whole words on a narrow screen. */
+.settings-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--admin-text-2); font-size: var(--fs-sm); }
+.settings-inline > input.w-num { width: 5rem; }
+/* The pinned articles on the home settings: date and title, as the home page lists them. In a hand-made
+   order each row has a handle to drag. */
+.home-pinned { display: grid; gap: 10px; }
+.home-pinned > .lk-segments { justify-self: start; }
+.home-pinned-list { margin: 0; padding: 0; border-top: 1px solid var(--lk-line); list-style: none; }
+.home-pinned-row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); font-size: var(--fs-sm); }
+.home-pinned-row[data-dragging] { position: relative; z-index: 2; box-shadow: var(--lk-shadow-pop); }
+.home-pinned-row time { flex: none; color: var(--admin-text-2); font: 11px var(--font-mono); }
+.home-pinned-title { min-width: 0; overflow: hidden; color: var(--admin-text); text-overflow: ellipsis; white-space: nowrap; }
+.home-pinned-title[data-untitled] { color: var(--admin-text-2); }
+.home-pinned-handle { display: inline-grid; place-items: center; flex: none; width: 24px; height: 28px; margin-left: -4px; border-radius: var(--lk-radius); color: var(--lk-faint); font-size: 12px; letter-spacing: -2px; cursor: grab; touch-action: none; }
+.home-pinned-handle:hover { background: var(--lk-hover); color: var(--lk-ink-2); }
+.home-pinned-handle:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
+.home-pinned-row[data-dragging] .home-pinned-handle { cursor: grabbing; }
+.home-pinned-empty { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; }
+.settings-field > :is(input:not(.w-num), textarea, select) { width: 100%; }
+.settings-help, .settings-lead { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; }
+.settings-lead { font-size: var(--fs-sm); }
+:is(.settings-help, .settings-lead) code { font-family: var(--font-mono); }
+.settings-field > .form-error { margin: 0; }
 .checklist { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; color: var(--admin-text-2); font-size: var(--fs-xs); list-style: none; }
 .checklist li::before { content: "○"; display: inline-block; width: 16px; color: var(--color-placeholder); }
 .checklist li[data-ok] { color: var(--admin-ok); }
@@ -187,15 +205,9 @@ tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .bt
 
 
 /* ---------- Settings and account ---------- */
-.settings-markdown { width: 100%; font: var(--fs-sm)/1.8 var(--font-mono); }
-.form-range { margin-left: 6px; color: var(--admin-text-2); font-size: var(--fs-xs); }
-.account-current { margin: 0; color: var(--admin-text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.account-fields { display: grid; gap: 12px; max-width: 640px; }
-.account-fields-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.account-fields .form-field { align-content: start; }
-.account-fields .btn { justify-self: start; }
+.settings-markdown { font: var(--fs-sm)/1.8 var(--font-mono); }
+.account-current { color: var(--admin-text); overflow-wrap: anywhere; }
 .account-password-form, .account-workspace > .maintenance-sessions { margin-top: 32px; }
-@media (max-width: 640px) { .account-fields-pair { grid-template-columns: minmax(0, 1fr); } }
 
 
 /* ---------- Media: shared bits (the page itself is in workspace.css) ---------- */
@@ -321,7 +333,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
   .admin-split { grid-template-columns: minmax(0, 1fr); }
-  .form-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 /* Phones: tables become stacked rows. The first cell (title, time) takes the whole first line; status
    and the row's button sit on the right; other cells follow in small type. */
@@ -337,7 +348,7 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
   .data-table .cell-fill { width: auto; max-width: none; white-space: normal; overflow-wrap: anywhere; }
   .data-table .cell-actions { width: auto; margin-left: auto; }
   .post-slug { display: block; margin: 2px 0 0; }
-  .form-row { padding: 16px 14px; }
+  .settings-fields { max-width: none; }
   .maintenance-filter-bar select { flex: 1 1 100%; width: 100%; }
   .toolbar-field { flex: 1 1 40%; }
   .toolbar-field input[type="date"] { flex: 1; width: auto; min-width: 0; }

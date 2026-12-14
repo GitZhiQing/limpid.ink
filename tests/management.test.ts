@@ -27,12 +27,22 @@ describe("站点设置与分类标签", () => {
     const before = readSettings(context);
     expect(before.version).toBe(0); expect(before.values.title).toBe("Limpid.Ink");
     expect(articleService(context).listPublicPosts(parseArchive(new URLSearchParams())).total).toBe(0);
-    const result = saveSettings({ ...before.values, title: "真实站点", aboutMarkdown: "关于内容来自持久化", homePinnedCount: 2 }, 0, actor, context);
+    const result = saveSettings({ ...before.values, title: "真实站点", aboutMarkdown: "关于内容来自持久化", homeRecentCount: 6 }, 0, actor, context);
     expect(result.version).toBe(1);
     expect(readSettings(context).values.aboutMarkdown).toBe("关于内容来自持久化");
     expect(() => saveSettings(before.values, 0, actor, context)).toThrow("另一个窗口更新");
     expect(readSettings(context).values.title).toBe("真实站点");
     expect(() => saveSettings({ ...before.values, homeRecentCount: 999 }, result.version, actor, context)).toThrow();
+    // The pinned count is no longer a setting: a save that names it is refused, and settings stored
+    // with it still load.
+    expect(() => saveSettings({ ...result.values, homePinnedCount: 2 }, result.version, actor, context)).toThrow();
+    const stored = context.sqlite.prepare("SELECT value FROM site_settings WHERE singleton = 1").get() as { value: string };
+    // Settings from before the home orders existed: the count is ignored, the orders take their defaults.
+    const { homeOrder: _order, homePinnedOrder: _pinnedOrder, homePinnedIds: _ids, ...older } = JSON.parse(stored.value);
+    context.sqlite.prepare("UPDATE site_settings SET value = ? WHERE singleton = 1").run(JSON.stringify({ ...older, homePinnedCount: 1 }));
+    expect(readSettings(context).values).toEqual({ ...result.values, homeOrder: "updated", homePinnedOrder: "updated", homePinnedIds: [] });
+    expect(() => saveSettings({ ...result.values, homePinnedOrder: "random" }, result.version, actor, context)).toThrow();
+    expect(() => saveSettings({ ...result.values, homePinnedIds: ["not-an-id"] }, result.version, actor, context)).toThrow();
   });
   it("分类标签名称可更新而slug稳定，历史引用阻止删除", () => {
     const category = createTaxonomy({ kind: "category", name: "旧分类", slug: "stable-category" }, context);

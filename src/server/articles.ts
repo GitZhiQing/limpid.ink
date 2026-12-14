@@ -16,6 +16,7 @@ import { publishFields, recordUndo } from "./undo";
 import { resolveTaxonomy } from "./taxonomy";
 import { slugFromTitle, uniqueSlug } from "@/lib/slug";
 import type { SlugMode } from "@/lib/content";
+import { orderPinned, type HomeOrder, type HomePinned, type PinnedOrder } from "@/lib/home";
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -339,12 +340,21 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     const items = publicRows(conditions).orderBy(order, asc(articles.id)).limit(pageSize).offset((page - 1) * pageSize).all().map(found => toPublic(found, resolve));
     return { items, matched, total, page, pages };
   }
-  function homePosts(pinnedLimit = 1, recentLimit = 5) {
+  /** The home page: every pinned public article in the pinned order, then `recentLimit` of the rest,
+   *  newest first by update or by first publication. */
+  function homePosts({ recentLimit = 5, order = "updated", pinnedOrder = "updated", pinnedIds = [] }: { recentLimit?: number; order?: HomeOrder; pinnedOrder?: PinnedOrder; pinnedIds?: string[] } = {}) {
     const resolve = resolveTaxonomy(context);
-    const pinned = publicRows([eq(articles.pinned, true)]).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(pinnedLimit).all().map(found => toPublic(found, resolve));
-    const conditions: SQL[] = pinned.length ? [sql`${articles.slug} NOT IN (${sql.join(pinned.map(post => sql`${post.slug}`), sql`, `)})`] : [];
-    const recent = publicRows(conditions).orderBy(desc(articles.publicUpdatedAt), asc(articles.id)).limit(recentLimit).all().map(found => toPublic(found, resolve));
+    const pinned = orderPinned(publicRows([eq(articles.pinned, true)]).all().map(found => ({ ...dates(found.row), post: toPublic(found, resolve) })), pinnedOrder, pinnedIds).map(item => item.post);
+    const date = order === "published" ? articles.firstPublishedAt : articles.publicUpdatedAt;
+    const recent = publicRows([eq(articles.pinned, false)]).orderBy(desc(date), asc(articles.id)).limit(recentLimit).all().map(found => toPublic(found, resolve));
     return { pinned, recent };
+  }
+  /** The pinned public articles, for the home settings to list and put in order. */
+  function homePinned(): HomePinned[] {
+    return publicRows([eq(articles.pinned, true)]).all().map(({ row, revision }) => ({ ...dates(row), title: revision.title }));
+  }
+  function dates(row: typeof articles.$inferSelect) {
+    return { id: row.id, publishedAt: row.firstPublishedAt!.toISOString(), updatedAt: row.publicUpdatedAt!.toISOString() };
   }
   /** What the archive can filter by: categories and tags some public article uses (merged ones shown
    *  as their targets), categories in the owner's order, tags by name; and the months. */
@@ -381,5 +391,5 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     const changed = (category !== null && category !== filters.category) || tagSlugs.some((slug, index) => slug !== filters.tags[index]);
     return changed ? { category: category ?? filters.category, tags: [...new Set(tagSlugs)].sort() } : null;
   }
-  return { archiveRedirect, getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, publicTaxonomy, compare, mergePreview, mergeSave };
+  return { archiveRedirect, getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, homePinned, publicTaxonomy, compare, mergePreview, mergeSave };
 }

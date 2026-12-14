@@ -12,7 +12,11 @@ import { setSettingsMedia } from "./media";
 export function readSettings(context: DatabaseContext = getDatabase()): SettingsData {
   const stored = context.db.select().from(siteSettings).where(eq(siteSettings.singleton, 1)).get();
   if (!stored) return { values: { ...defaultSettings }, version: 0, updatedAt: null };
-  return { values: settingsSchema.parse(JSON.parse(stored.value)), version: stored.version, updatedAt: stored.updatedAt.toISOString() };
+  // Settings saved by an older version: the pinned count is gone (every pinned article goes on the home
+  // page) and the orders came later, so they take their defaults.
+  const { homePinnedCount: _, ...saved } = JSON.parse(stored.value);
+  const { homeOrder, homePinnedOrder, homePinnedIds } = defaultSettings;
+  return { values: settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, ...saved }), version: stored.version, updatedAt: stored.updatedAt.toISOString() };
 }
 export function saveSettings(input: unknown, expectedVersion: number, actorId: string, context = getDatabase()): SettingsData {
   const values = settingsSchema.parse(input);
