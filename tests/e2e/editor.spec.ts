@@ -19,7 +19,9 @@ test("浏览器写作、自动保存、预览发布、网络失败与两个窗�
   await page.getByLabel("密码", { exact: true }).fill(owner.password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/posts$/, { timeout: 15000 }).catch(error => { throw new Error(`登录未跳转；浏览器发出的认证请求：${JSON.stringify(signInRequests)}\n${error.message}`); });
-  await page.getByRole("button", { name: "＋ 新文章" }).click();
+  // The sidebar has no "new" buttons; a new article starts from the article list's ＋.
+  await expect(page.getByRole("complementary", { name: "侧栏" }).getByRole("button", { name: /新文章|小记/ })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "文章列表" }).getByRole("button", { name: "新建文章", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").at(-1)!;
   const slug = `browser-${randomUUID().slice(0, 8)}`;

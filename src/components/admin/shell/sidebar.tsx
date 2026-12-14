@@ -15,7 +15,8 @@ import { useToast } from "../ui/toast";
 import { SidebarCategories } from "./sidebar-categories";
 import { PLACE_COOKIE } from "@/lib/admin-place";
 
-/* The admin sidebar: what you can make, where things are, and how many of each.
+/* The admin sidebar: where things are, and how many of each. Writing starts on the page it belongs to
+   (the article list's ＋, the moments page's box), not here.
    Article states, categories and tags filter the article list through its address, the same
    parameters the public archive uses (?status=draft, ?category=essay, ?tag=tools). Counts come from
    /api/admin/overview; any page that changes them invalidates ["overview"]. */
@@ -25,8 +26,9 @@ function useOverview() {
   return useQuery({ queryKey: overviewKey, queryFn: () => apiRequest<AdminOverview>("/api/admin/overview"), staleTime: 10_000 });
 }
 
-/** "＋ 新文章": make an empty draft and open it in the editor. Also bound to Ctrl/⌘ N on the admin pages
- *  (outside text fields), where the browser's own "new window" is rarely wanted. */
+/** A new article: make an empty draft and open it in the editor. The article list's ＋ and its empty
+ *  states use it; so does Ctrl/⌘ N on the admin pages (outside text fields), where the browser's own
+ *  "new window" is rarely wanted. */
 export function useNewArticle() {
   const router = useRouter();
   const client = useQueryClient();
@@ -57,7 +59,6 @@ function SidebarBody() {
   const overview = useOverview();
   const data = overview.data;
   const menu = useCommandMenu();
-  const newArticle = useNewArticle();
   const [shortcut, setShortcut] = useState("Ctrl K");
   useEffect(() => { if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut("⌘K"); }, []);
   const inPosts = path.startsWith("/admin/posts");
@@ -69,10 +70,6 @@ function SidebarBody() {
     <div className="lk-side-head">
       <Link href="/admin/posts" className="lk-side-brand">Limpid.Ink</Link>
       {menu && <button type="button" className="lk-side-search" onClick={menu.open} aria-label={`搜索（${shortcut}）`}><span aria-hidden="true">搜索</span><kbd>{shortcut}</kbd></button>}
-    </div>
-    <div className="lk-side-create">
-      <button type="button" className="lk-side-new" onClick={() => void newArticle.run()} disabled={newArticle.pending}>＋ 新文章</button>
-      <Link href="/admin/moments" className="lk-side-new">＋ 小记</Link>
     </div>
     <nav className="lk-side-nav" aria-label="后台导航">
       <div className="lk-side-group">

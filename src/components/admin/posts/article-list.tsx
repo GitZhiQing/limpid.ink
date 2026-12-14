@@ -111,7 +111,10 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
   ];
   const heading = <div className="lk-list-head">
     <h1 className="lk-list-title">{filter.label}<span className="lk-list-count">{shown.length}</span></h1>
-    <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作">⋯</button>} />
+    <span className="lk-list-tools">
+      <button type="button" className="lk-icon-button" aria-label="新建文章" title="新建文章（Ctrl/⌘ N）" onClick={() => void newArticle.run()} disabled={newArticle.pending}>＋</button>
+      <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作">⋯</button>} />
+    </span>
   </div>;
   const search = <div className="lk-list-search">
     <label className="sr-only" htmlFor="post-search">搜索标题或地址</label>
