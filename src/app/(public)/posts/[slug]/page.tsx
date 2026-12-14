@@ -1,5 +1,6 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArticleFrame } from "@/components/public/article-frame";
+import { ArticleComments } from "@/components/public/article-comments";
 import { articleService } from "@/server/articles";
 import { AppError } from "@/server/errors";
 import { renderMarkdown } from "@/server/markdown";
@@ -17,6 +18,10 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const result = await read((await params).slug);
   if (result.redirect) permanentRedirect(`/posts/${result.redirect}`);
   const post = result.post!;
-  const rendered = await renderMarkdown(post.markdown, undefined, { wait: true, lineBreaks: readSettings().values.lineBreaks });
-  return <ArticleFrame {...post} html={rendered.html} />;
+  const { lineBreaks, commentsEnabled } = readSettings().values;
+  const rendered = await renderMarkdown(post.markdown, undefined, { wait: true, lineBreaks });
+  return <>
+    <ArticleFrame {...post} html={rendered.html} />
+    {commentsEnabled && result.commentsEnabled && <ArticleComments key={post.slug} slug={post.slug} />}
+  </>;
 }

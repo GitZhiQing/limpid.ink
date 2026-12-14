@@ -302,6 +302,31 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 .article-meta a:is(:hover, :focus-visible) .tag-prefix { color: inherit; }
 /* The way back sits after the text, separated by a hairline like the end of a printed article. */
 .article-end { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--color-line); font-size: var(--fs-sm); }
+
+.article-comments { margin-top: 36px; font: var(--fs-base)/1.8 var(--font-sans); overflow-wrap: anywhere; }
+.article-comments h2 { margin-bottom: 14px; font: 600 var(--fs-lg)/1.5 var(--font-serif); }
+.article-comments h2 span { margin-left: 10px; color: var(--color-muted); font: var(--fs-xs) var(--font-mono); }
+.article-comments form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
+.article-comments input:not([type=checkbox]) { width: min(16rem, 100%); }
+.article-comments textarea { width: 100%; min-height: 90px; }
+.comment-row { display: flex; align-items: center; gap: 2px 14px; flex-wrap: wrap; color: var(--color-muted); font-size: var(--fs-sm); }
+.comment-row strong { color: var(--color-ink); font-size: var(--fs-base); }
+.comment-row time { font: 11px/1.6 var(--font-mono); }
+.comment-help, .comment-quote { color: var(--color-muted); font-size: var(--fs-xs); }
+.comment-submit label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink); min-height: var(--control-sm); cursor: pointer; }
+.comment-submit span { margin-left: auto; font: var(--fs-xs) var(--font-mono); }
+.comment-list { outline: none; margin-top: 16px; }
+.reader-comment { padding: 18px 0 12px; border-top: 1px solid var(--color-hairline); }
+.comment-quote, .comment-content blockquote { margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--color-line); color: var(--color-muted-strong); }
+.comment-content { margin: 6px 0; }
+.comment-content p { white-space: pre-line; }
+.comment-content :is(ul, ol) { padding-left: 1.6em; list-style: revert; }
+.comment-content > * + * { margin-top: .5em; }
+.comment-content :is(code, pre) { font: var(--fs-sm)/1.7 var(--font-mono); background: var(--color-field); }
+.comment-content pre { overflow-x: auto; padding: 10px; }
+.comment-list nav { justify-content: center; }
+.comment-list nav svg { width: 1em; height: 1em; }
+@media (max-width: 400px) { .comment-submit span { order: 1; width: 100%; } .comment-submit button { margin-left: auto; } }
 /* Links with a direction on the reading site ("返回归档", "上一页", "下一页"): a line icon beside the
    words. On hover the words turn blue and get one thin underline; the icon and the gap beside it never
    do. The link itself draws no line at all (it would run under the icon and break at the gap, as the
