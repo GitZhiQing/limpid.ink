@@ -67,6 +67,10 @@ a { color: var(--color-link); text-decoration: none; text-underline-offset: 5px;
 a:visited { color: var(--color-link); }
 a:hover { color: var(--color-link-hover); text-decoration: underline; }
 a:focus-visible { outline: 2px solid var(--color-link); outline-offset: 4px; }
+/* Line icons (components/icon.tsx): the text's size and colour, nudged onto the Chinese text's middle. */
+.icon { display: inline-block; flex: none; width: 1em; height: 1em; vertical-align: -.125em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* A link that opens in a new tab, inside text: the icon after the words, smaller and fainter. */
+.icon.external { width: .85em; height: .85em; margin-left: 2px; vertical-align: -.05em; opacity: .7; }
 h1, h2, h3, p { margin-top: 0; }
 h1, h2, h3 { font-weight: 500; }
 .muted { color: var(--color-muted); }
@@ -125,10 +129,12 @@ h1, h2, h3 { font-weight: 500; }
 .btn-danger:focus-visible { outline-color: var(--color-danger); }
 .btn:disabled { opacity: 1; cursor: not-allowed; background: var(--color-disabled-bg); border-color: transparent; color: var(--color-disabled); }
 
-.text-button { display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0; color: var(--color-link); font-size: var(--fs-sm); white-space: nowrap; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.text-button, .text-button:visited { display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0; color: var(--color-link); font-size: var(--fs-sm); white-space: nowrap; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .text-button:hover:not(:disabled) { color: var(--color-link-hover); text-decoration: underline; }
 .text-button:focus-visible { outline: none; text-decoration: underline dotted; }
-.text-button.quiet { color: var(--color-muted); }
+/* Quiet: the reading site's actions ("清除筛选", "加载更早的小记", "复制") and the admin's view tools. Grey at
+   rest like the links with a direction; hover or focus turns it blue (and on the reading site, underlines it). */
+.text-button.quiet, .text-button.quiet:visited { color: var(--color-muted); }
 .text-button.quiet:hover:not(:disabled), .text-button.quiet:focus-visible, .text-button.quiet[aria-pressed="true"], .text-button.quiet[aria-expanded="true"] { color: var(--color-link); }
 .text-button.danger { color: var(--color-danger); }
 .text-button.danger:hover:not(:disabled), .text-button.danger:focus-visible { color: var(--color-danger-hover); }
@@ -217,7 +223,7 @@ a.brand-name:focus-visible { outline: none; text-decoration: underline dotted va
 .archive-tags > span { display: inline-flex; }
 .archive-submit { display: flex; align-items: baseline; gap: 24px; margin-bottom: 14px; font-size: var(--fs-xs); }
 .results-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 8px 0 14px; font-size: var(--fs-xs); }
-.results-toolbar > .text-button, .results-toolbar > a { flex: 0 0 auto; font-size: var(--fs-xs); white-space: nowrap; }
+.results-toolbar > .text-button { flex: 0 0 auto; font-size: var(--fs-xs); white-space: nowrap; }
 .archive-summary { flex: 1; min-width: 0; max-width: 100%; margin: 0; overflow-x: auto; color: var(--color-muted); font-size: var(--fs-xs); white-space: nowrap; scrollbar-width: thin; }
 .archive-summary:focus-visible { outline: none; color: var(--color-ink); }
 @media (max-width: 640px) {
@@ -296,19 +302,21 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 .article-meta a:is(:hover, :focus-visible) .tag-prefix { color: inherit; }
 /* The way back sits after the text, separated by a hairline like the end of a printed article. */
 .article-end { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--color-line); font-size: var(--fs-sm); }
-/* Arrow links ("← 返回首页", "← 上一页", "下一页 →") follow the tag rule: arrow and words are one unit,
-   and on hover a single continuous underline runs under both, at one height and one thickness.
-   The line is drawn by one inner span that holds the arrow, a real space and the words. A margin or flex
-   gap between separately decorated pieces breaks the line (the old gap under the space), and an
-   automatic thickness let the arrow's fallback font draw a segment of its own. */
-.arrow-link { display: inline-flex; align-items: center; text-decoration: none; }
-.arrow-link:is(:hover, :focus-visible) { text-decoration: none; }
-.arrow-link-label { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; word-spacing: .2em; white-space: nowrap; }
+/* Links with a direction on the reading site ("返回归档", "上一页", "下一页"): a line icon beside the
+   words. On hover the words turn blue and get one thin underline; the icon and the gap beside it never
+   do. The link itself draws no line at all (it would run under the icon and break at the gap, as the
+   old arrow characters did); only the label does. Admin pages use button-style navigation instead
+   (.lk-nav in workspace.css). */
+.arrow-link, .arrow-link:visited { display: inline-flex; align-items: center; gap: 4px; color: var(--color-muted); text-decoration: none; white-space: nowrap; }
+.arrow-link:is(:hover, :focus-visible) { color: var(--color-link); text-decoration: none; }
+.arrow-link > .icon { vertical-align: 0; }
+.arrow-link-label { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .arrow-link:hover .arrow-link-label { text-decoration-color: currentColor; }
 .arrow-link:focus-visible { outline: none; }
 .arrow-link:focus-visible .arrow-link-label { text-decoration-color: currentColor; text-decoration-style: dotted; }
-.reading-return, .reading-return:visited { color: var(--color-muted); }
-.reading-return:is(:hover, :focus-visible) { color: var(--color-link); }
+/* Keyboard focus on the reading site's text links shows the way every other text control there does:
+   blue with a dotted underline, never a box. Only pictures (and the dark viewer's buttons) get one. */
+:is(.post-title, .prose a, figcaption a):focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; text-decoration-color: currentColor; text-underline-offset: 4px; }
 .not-found p { margin-bottom: 20px; color: var(--color-muted); font-size: var(--fs-base); }
 
 /* Body 16px. Headings step down from the 26px title so an h2 never reads as a second title. */
@@ -322,6 +330,7 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 .prose li { margin-bottom: 9px; }
 .prose li > p { margin: 0; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-link) 45%, transparent); }
+.prose a:hover { text-decoration-color: currentColor; }
 .prose code { padding: 2px 5px; background: var(--color-wash); font: .85em var(--font-mono); }
 .prose blockquote { margin: 24px 0; padding-left: 18px; border-left: 2px solid var(--color-line); color: var(--color-muted); }
 .prose table { display: block; width: max-content; max-width: 100%; margin: 24px 0; border-collapse: collapse; overflow-x: auto; font-size: 14px; }
@@ -329,7 +338,8 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 .prose th { background: var(--color-wash); font-weight: 500; }
 .code-block { min-width: 0; margin: 28px 0; border: 1px solid var(--color-line); background: var(--color-wash); }
 .code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--color-line); color: var(--color-muted-strong); font: 12px var(--font-mono); }
-.code-toolbar button { min-height: var(--control-sm); padding: 0; color: var(--color-muted-strong); font: var(--fs-xs) var(--font-sans); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+/* "复制" is a quiet text button (it is rendered into the article HTML, so it is styled here by place). */
+.code-toolbar button { display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0; color: var(--color-muted-strong); font: var(--fs-xs) var(--font-sans); white-space: nowrap; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .code-toolbar button:hover { color: var(--color-link); text-decoration: underline; }
 .code-toolbar button:focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; }
 .prose pre { max-width: 100%; margin: 0; padding: 19px 20px; overflow-x: auto; background: var(--color-wash) !important; font: 14px/1.8 var(--font-mono); white-space: pre; overflow-wrap: normal; }
@@ -410,7 +420,10 @@ html:root:has(.image-viewer[open]) { overflow: hidden; background-color: #121210
   .article-title { font-size: 25px; }
   .prose pre { padding: 15px; font-size: 13px; }
   .reading-return { display: inline-flex; align-items: center; min-height: 44px; }
-  .article-meta a { display: inline-flex; align-items: center; min-height: 32px; }
+  /* Category and tags: 44px-high touch targets like every other control, from a pseudo-element, so the
+     metadata line keeps its height. */
+  .article-meta a { position: relative; display: inline-flex; align-items: center; min-height: 32px; }
+  .article-meta a::after { content: ""; position: absolute; inset: -6px 0; }
   .article-header { margin-bottom: 26px; }
   /* Phones: 44px touch targets; the side arrows shrink and the image uses the full width. */
   .image-viewer-bar { padding: 4px 4px 4px 14px; }

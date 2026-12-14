@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "../../icon";
 
 /* The detail pane: in the same page, not layered over it. A list on the left, the item it is showing on the
    right, side by side in the page: nothing slides over the list, nothing dims, nothing locks scrolling.
@@ -12,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
    - Esc closes it and gives focus back to the row it came from; ↑ ↓ step through the list while focus
      is not in a field.
    - Unsaved input inside it asks before it is swapped or closed (`guard`).
-   - ≤ 1100px the pane takes the list's place, with "← 返回" at its top. */
+   - ≤ 1100px the pane takes the list's place, with "返回" at its top. */
 
 const ITEM = "item";
 function readItem() { return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(ITEM); }
@@ -88,8 +89,8 @@ export function useSelection(initial: string | null = null, steps: string[] = []
 }
 
 /** The keyboard and screen-reader entry to a row's pane. */
-export function OpenButton({ selection, item, label, children = <>详情<span aria-hidden="true"> ›</span></>, className = "lk-row-open" }: { selection: Selection; item: string; label: string; children?: React.ReactNode; className?: string }) {
-  return <button type="button" className={className} data-item-trigger="" aria-label={label} aria-expanded={selection.open === item} onClick={() => selection.show(item)}>{children}</button>;
+export function OpenButton({ selection, item, label, children = "详情", className = "lk-nav lk-row-open" }: { selection: Selection; item: string; label: string; children?: React.ReactNode; className?: string }) {
+  return <button type="button" className={className} data-item-trigger="" aria-label={label} aria-expanded={selection.open === item} onClick={() => selection.show(item)}>{children}<Icon name="open" /></button>;
 }
 
 /** The page: the list, and beside it the pane when something is open. */
@@ -99,7 +100,7 @@ export function SplitView({ selection, list, children, label }: { selection: Sel
     <div className="lk-split-list">{list}</div>
     {open && <section className="lk-pane" aria-label={label}>
       <div className="lk-pane-bar">
-        <button type="button" className="lk-pane-back" onClick={selection.close}><span aria-hidden="true">←</span> 返回</button>
+        <button type="button" className="lk-nav lk-pane-back" onClick={selection.close}><Icon name="back" />返回</button>
         <button type="button" className="lk-pane-close" onClick={selection.close} aria-label="关闭" title="关闭（Esc）">×</button>
       </div>
       <div className="lk-pane-body">{children}</div>

@@ -10,6 +10,7 @@ import { apiRequest } from "@/lib/api-client";
 import { useUnsaved } from "@/lib/use-unsaved";
 import { Card, FilterChips, FormField, PageHeading } from "./admin-page";
 import { HomePinned } from "./home-pinned";
+import { Icon } from "../icon";
 
 /* The 站点 page of /admin/settings: the site's name and description, the home page (how the articles are
    ordered, how many, and the pinned ones in their order) and the about page, one under another (#home,
@@ -91,7 +92,7 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
         </div>
       </div>
     </Card>
-    <Card title="关于页" id="about" aside={<a href="/about" target="_blank" rel="noopener">查看关于页<span aria-hidden="true"> ↗</span></a>}>
+    <Card title="关于页" id="about" aside={<a className="lk-nav" href="/about" target="_blank" rel="noopener">查看关于页<Icon name="external" className="external" /></a>}>
       <div className="settings-fields settings-fields-wide">
         <FormField label="正文" htmlFor="settings-aboutMarkdown" help="用 Markdown 写，排版和文章正文相同。" error={errors.aboutMarkdown?.message}>
           <textarea className="settings-markdown" rows={14} {...field("aboutMarkdown")} />

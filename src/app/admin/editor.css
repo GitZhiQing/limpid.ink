@@ -30,9 +30,8 @@
 .editor-crumb { color: var(--lk-faint); font-size: 13px; }
 .editor-crumb a, .editor-crumb a:visited { color: var(--lk-faint); text-decoration: none; }
 .editor-crumb a:hover { color: var(--lk-ink); text-decoration: underline; text-underline-offset: 4px; }
-.editor-back, .editor-back:visited { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 32px; padding: 0 10px; border-radius: var(--lk-radius); color: var(--lk-ink-2); font-size: 14px; text-decoration: none; white-space: nowrap; }
-.editor-back:hover { background: var(--lk-hover); color: var(--lk-ink); }
-.editor-back:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+/* Back to the list (narrow windows): the admin's button with a direction (.lk-nav), a little taller. */
+.editor-back { min-height: 32px; font-size: 14px; }
 .editor-modes { grid-column: 2; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--lk-radius-lg); background: var(--lk-wash); }
 .editor-mode { min-width: 52px; min-height: 28px; padding: 0 12px; border-radius: var(--lk-radius); color: var(--lk-ink-2); font: 400 13px/1.6 var(--font-sans); }
 .editor-mode[aria-pressed="true"] { background: var(--lk-paper); color: var(--lk-ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
@@ -42,8 +41,7 @@
 .editor-actions .btn { min-height: var(--control-sm); }
 .editor-published { color: var(--lk-muted) !important; border-color: var(--lk-line-2) !important; cursor: default; opacity: 1 !important; }
 .btn-primary[data-changed]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f4c77b; }
-.editor-public-link, .editor-public-link:visited { color: var(--lk-muted); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.editor-public-link:hover { color: var(--lk-link); text-decoration: underline; text-underline-offset: 4px; }
+.editor-public-link, .editor-public-link:visited { color: var(--lk-muted); }
 .editor-more-button { width: var(--control-sm); height: var(--control-sm); }
 /* The save state: a dot and a word. "已保存" shows for a moment, then only its dot stays; saving,
    failures and conflicts stay written. */
@@ -308,7 +306,7 @@
   .article-workspace { --source-pad: 16px; }
   .editor-command-bar { padding: 6px 12px; }
   .editor-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .editor-back, .editor-back:visited { min-width: 36px; min-height: 36px; }
+  .editor-back { min-height: 36px; }
   .editor-mode { min-width: 44px; min-height: 38px; padding: 0 8px; }
   .editor-public-link { display: none; }
   .editor-alert { margin: 6px 12px 0; }

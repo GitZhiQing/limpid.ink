@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Icon } from "../icon";
 
 export type ViewerImage = { src: string; alt: string; caption?: string };
 export type ImageViewerHandle = { open: (images: ViewerImage[], index: number, trigger: HTMLElement | null) => void };
@@ -148,7 +149,7 @@ export const ImageViewer = forwardRef<ImageViewerHandle>(function ImageViewer(_,
         <button type="button" className="image-viewer-zoom" aria-label={zoomed ? `当前 ${percent}%，恢复适合窗口` : "适合窗口"} title="适合窗口（0）" disabled={!zoomed} onClick={() => setView(FIT)}>{zoomed ? `${percent}%` : "适合"}</button>
         <button type="button" className="image-viewer-button" aria-label="放大" title="放大（+）" disabled={view.scale >= MAX || failed || !image} onClick={() => zoomTo(view.scale * STEP)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" /></svg></button>
         <span className="image-viewer-divider" aria-hidden="true" />
-        {image && <a className="image-viewer-button" href={image.src} target="_blank" rel="noopener" aria-label="在新标签页打开原图" title="打开原图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5" /></svg></a>}
+        {image && <a className="image-viewer-button" href={image.src} target="_blank" rel="noopener" aria-label="在新标签页打开原图" title="打开原图"><Icon name="external" /></a>}
         <button type="button" className="image-viewer-button" aria-label="关闭" title="关闭（Esc）" autoFocus onClick={() => dialog.current?.close()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
       </span>
     </div>
@@ -160,10 +161,10 @@ export const ImageViewer = forwardRef<ImageViewerHandle>(function ImageViewer(_,
           onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
         {!loaded && <span className="image-viewer-status" role="status">正在加载原图…</span>}
       </>}
-      {failed && <span className="image-viewer-status" role="alert">原图加载失败。<a href={image?.src} target="_blank" rel="noopener">在新标签页打开</a></span>}
+      {failed && <span className="image-viewer-status" role="alert">原图加载失败。<a href={image?.src} target="_blank" rel="noopener">在新标签页打开<Icon name="external" className="external" /></a></span>}
       {many && <>
-        <button type="button" className="image-viewer-nav previous" aria-label="上一张" title="上一张（←）" onClick={() => go(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
-        <button type="button" className="image-viewer-nav next" aria-label="下一张" title="下一张（→）" onClick={() => go(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+        <button type="button" className="image-viewer-nav previous" aria-label="上一张" title="上一张（←）" onClick={() => go(-1)}><Icon name="previous" /></button>
+        <button type="button" className="image-viewer-nav next" aria-label="下一张" title="下一张（→）" onClick={() => go(1)}><Icon name="next" /></button>
       </>}
     </div>
     {image?.caption && image.alt && image.caption !== image.alt && <p className="image-viewer-caption">{image.alt}</p>}

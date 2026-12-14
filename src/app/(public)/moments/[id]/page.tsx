@@ -4,6 +4,7 @@ import { z } from "zod";
 import { momentService } from "@/server/moments";
 import { AppError } from "@/server/errors";
 import { MomentEntry } from "@/components/public/moment-entry";
+import { Icon } from "@/components/icon";
 async function read(id: string) {
   if (!z.uuid().safeParse(id).success) notFound();
   try { return momentService().getPublic(id); } catch (error) { if (error instanceof AppError && error.status === 404) notFound(); throw error; }
@@ -14,6 +15,6 @@ export default async function MomentPage({ params }: { params: Promise<{ id: str
   const item = await read((await params).id);
   return <section><h1 className="page-heading">小记</h1>
     <div className="moment-feed"><MomentEntry item={item} /></div>
-    <footer className="article-end"><Link href="/moments" prefetch className="reading-return arrow-link"><span className="arrow-link-label"><span aria-hidden="true">←</span>{" "}返回小记</span></Link></footer>
+    <footer className="article-end"><Link href="/moments" prefetch className="reading-return arrow-link"><Icon name="back" /><span className="arrow-link-label">返回小记</span></Link></footer>
   </section>;
 }

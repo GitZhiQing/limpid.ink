@@ -125,7 +125,7 @@ export function MaintenanceWorkspace({ initial, retention: initialRetention, ove
           <td className="cell-fill">{item.status === "complete" ? `${item.articles} 篇文章 · ${item.revisions} 个版本 · ${item.media} 张图片` : <span className="muted">{item.warnings.join(" ")}</span>}</td>
           <td className="cell-number">{item.status === "complete" ? bytesLabel(item.bytes) : "—"}</td>
           <td className="cell-nowrap">{badge(item)}</td>
-          <td className="cell-actions"><OpenButton selection={drawer} item={`backup:${item.id}`} label={`备份操作 ${item.id}`}>恢复…<span aria-hidden="true"> ›</span></OpenButton></td>
+          <td className="cell-actions"><OpenButton selection={drawer} item={`backup:${item.id}`} label={`备份操作 ${item.id}`}>恢复…</OpenButton></td>
         </tr>)}</tbody>
       </table>}
       {!query.isFetching && !items.length && <p className="data-table-empty">还没有备份。点“立即备份”创建第一份。</p>}

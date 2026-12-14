@@ -26,6 +26,7 @@ import { useScrollSync } from "./editor/scroll-sync";
 import { SPLIT_KEY, Splitter, clampSplit } from "./editor/splitter";
 import { EditorOutline } from "./editor/outline";
 import type { EditorHandle } from "./markdown-editor";
+import { Icon } from "../icon";
 
 const MarkdownEditor = dynamic(() => import("./markdown-editor"), { ssr: false, loading: () => <p className="editor-loading">正在加载编辑器…</p> });
 type Mode = "edit" | "split" | "preview";
@@ -442,7 +443,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
   return <section className="article-workspace" data-composing={composing || undefined} data-focus={focused} data-history={history || undefined} onCompositionStartCapture={() => composition(true)} onCompositionEndCapture={() => queueMicrotask(() => composition(false))}>
     <div className="editor-command-bar">
       <div className="editor-bar">
-        <nav className="editor-breadcrumb" aria-label="写作位置"><Link href="/admin/posts" className="editor-back" title="返回文章列表"><span aria-hidden="true">←</span><span className="editor-back-label">文章</span></Link></nav>
+        <nav className="editor-breadcrumb" aria-label="写作位置"><Link href="/admin/posts" className="lk-nav editor-back" aria-label="返回文章列表"><Icon name="back" /><span>文章</span></Link></nav>
         <span className="editor-crumb"><Link href="/admin/posts">文章</Link><span aria-hidden="true"> / </span><Link href={`/admin/posts?status=${article.status}`}>{statusLabels[article.status]}</Link></span>
         <div className="editor-modes" role="group" aria-label="编辑器视图">{modes.map((value, index) => <button key={value} className="editor-mode" data-mode-choice={value} aria-pressed={!history && mode === value} title={`${value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"} · Ctrl Alt ${index + 1}`} onClick={() => { setHistory(false); setMode(value); }}>{value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"}</button>)}</div>
         <div className="editor-actions">
@@ -450,7 +451,7 @@ export function ArticleEditor({ initial, initialTaxonomy }: { initial: ArticleDa
           {focused && <button type="button" className="text-button quiet editor-focus-exit" aria-pressed="true" onClick={() => setFocused(false)}>退出专注</button>}
           <button className={`btn ${primary.quiet ? "btn-secondary editor-published" : "btn-primary"}`} data-changed={article.status === "changed" || undefined} title={article.status === "changed" ? "有未发布的修改" : primary.quiet ? "公开版就是当前草稿" : undefined}
             disabled={primary.disabled || busy || composing || saveState === "conflict"} onClick={() => void run("publish")}>{primary.label}</button>
-          {primary.quiet && <a className="editor-public-link" href={`/posts/${article.slug}`} target="_blank" rel="noopener">查看公开版<span aria-hidden="true"> ↗</span></a>}
+          {primary.quiet && <a className="lk-nav editor-public-link" href={`/posts/${article.slug}`} target="_blank" rel="noopener">查看公开版<Icon name="external" className="external" /></a>}
           <Menu label="文章操作" items={more} trigger={<button type="button" className="lk-icon-button editor-more-button" aria-label="更多操作">⋯</button>} />
         </div>
       </div>

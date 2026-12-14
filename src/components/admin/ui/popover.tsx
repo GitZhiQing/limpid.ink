@@ -2,6 +2,7 @@
 
 import * as RadixPopover from "@radix-ui/react-popover";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
+import { Icon } from "../../icon";
 
 /** A floating panel attached to its trigger: nothing behind dims or locks; Esc and a click outside
  *  close it, and focus returns to the trigger. */
@@ -59,7 +60,7 @@ export function Menu({ trigger, items, align = "end", label, onCloseAutoFocus }:
           if (item.kind === "separator") return <RadixMenu.Separator key={index} className="lk-menu-separator" />;
           if (item.kind === "label") return <RadixMenu.Label key={index} className="lk-menu-label">{item.label}</RadixMenu.Label>;
           if (item.kind === "link") return <RadixMenu.Item key={index} asChild className="lk-menu-item">
-            <a href={item.href} {...(item.external && { target: "_blank", rel: "noopener" })}>{item.label}{item.external && <span aria-hidden="true"> ↗</span>}{item.hint && <span className="lk-menu-hint">{item.hint}</span>}</a>
+            <a href={item.href} {...(item.external && { target: "_blank", rel: "noopener" })}>{item.label}{item.external && <Icon name="external" className="external" />}{item.hint && <span className="lk-menu-hint">{item.hint}</span>}</a>
           </RadixMenu.Item>;
           return <RadixMenu.Item key={index} className="lk-menu-item" disabled={item.disabled} data-tone={item.tone} onSelect={item.onSelect}>
             {item.label}{item.hint && <span className="lk-menu-hint">{item.hint}</span>}

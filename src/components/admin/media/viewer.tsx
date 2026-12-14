@@ -8,6 +8,7 @@ import { bytesLabel, mediaUrl, type MediaInfo, type MediaReference } from "@/lib
 import type { UndoToken } from "@/lib/undo";
 import { MediaRepairTools } from "../media-repair-tools";
 import { useToast } from "../ui/toast";
+import { Icon } from "../../icon";
 
 /* The media viewer: the picture fills the window on a dark ground, an information column on
    the right — the default description used for new insertions, where the image is used, recycling,
@@ -77,8 +78,8 @@ export function MediaViewer({ id, listed, position, step, close, updated }: {
         ? /* eslint-disable-next-line @next/next/no-img-element */ <img key={item.id} src={mediaUrl(item.id)} alt={item.alt || item.originalName} />
         : <p className="lk-viewer-state">{item ? stateLabels[item.state] : "正在读取…"}</p>}
       {step && <>
-        <button type="button" className="lk-viewer-nav previous" aria-label="上一张" title="上一张（←）" onClick={() => void leave(() => step(-1))}>‹</button>
-        <button type="button" className="lk-viewer-nav next" aria-label="下一张" title="下一张（→）" onClick={() => void leave(() => step(1))}>›</button>
+        <button type="button" className="lk-viewer-nav previous" aria-label="上一张" title="上一张（←）" onClick={() => void leave(() => step(-1))}><Icon name="previous" /></button>
+        <button type="button" className="lk-viewer-nav next" aria-label="下一张" title="下一张（→）" onClick={() => void leave(() => step(1))}><Icon name="next" /></button>
       </>}
     </div>
     <aside className="lk-viewer-info" aria-label="图片信息">
@@ -108,7 +109,7 @@ export function MediaViewer({ id, listed, position, step, close, updated }: {
           : <p className="lk-viewer-note">没有地方在用。</p>)}
       </section>
       <section className="lk-viewer-section lk-viewer-actions" aria-label="操作">
-        {ready && <a className="lk-quiet-button" href={mediaUrl(id)} target="_blank" rel="noopener">打开原图<span aria-hidden="true"> ↗</span></a>}
+        {ready && <a className="lk-quiet-button" href={mediaUrl(id)} target="_blank" rel="noopener">打开原图<Icon name="external" className="external" /></a>}
         {item && item.state !== "recycled" && <button type="button" className="lk-quiet-button lk-danger" disabled={used || recycle.isPending} title={used ? "还有地方在用（包括草稿、历史版本和回收站里的内容），先在那里换掉它" : undefined} onClick={() => void recycleNow()}>{used ? "回收（在用）" : "移到回收站"}</button>}
       </section>
       {item && <section className="lk-viewer-section"><MediaRepairTools item={item} updated={() => { updated(); void detail.refetch(); }} /></section>}

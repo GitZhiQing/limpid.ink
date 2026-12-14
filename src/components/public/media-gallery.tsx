@@ -19,7 +19,7 @@ export function MediaGallery({ images }: { images: PublicMoment["images"] }) {
         <button className="image-trigger" type="button" aria-label={`查看完整图片：${item.alt || "图片"}`} onClick={event => viewer.current?.open(all, index, event.currentTarget)}>
           <img src={mediaUrl(item.mediaId, group ? "thumb" : item.widths.length ? `w${Math.max(...item.widths)}` : undefined)} srcSet={group ? undefined : item.widths.map(width => `${mediaUrl(item.mediaId, `w${width}`)} ${width}w`).join(", ")} sizes="(max-width: 640px) calc(100vw - 64px), 480px" width={group ? 320 : item.width} height={group ? 320 : item.height} alt={item.alt} loading="lazy" decoding="async" onError={() => setFailed(value => new Set([...value, item.mediaId]))} />
         </button>
-        {(item.caption || item.source) && <figcaption>{item.caption}{item.source && <> · <a href={item.source}>来源</a></>}</figcaption>}
+        {(item.caption || item.source) && <figcaption>{item.caption}{item.source && <>{item.caption && " · "}<a href={item.source}>来源</a></>}</figcaption>}
       </figure>)}
     </div>
     <ImageViewer ref={viewer} />

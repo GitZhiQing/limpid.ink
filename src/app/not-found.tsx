@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Navigation } from "@/components/public/navigation";
+import { Icon } from "@/components/icon";
 
 // Unmatched URLs render here, outside the public layout. The frame mirrors that layout with static
 // text so a 404 never depends on reading site settings from the database.
@@ -10,6 +11,6 @@ export default function NotFound() {
   </div></header><main className="reader-main not-found" id="main-content">
     <h1 className="page-heading">没有找到这页</h1>
     <p>页面不存在，或文章尚未公开。</p>
-    <p className="home-more"><Link href="/archive">返回归档</Link></p>
+    <p className="home-more"><Link href="/archive" className="arrow-link"><Icon name="back" /><span className="arrow-link-label">返回归档</span></Link></p>
   </main></div>;
 }

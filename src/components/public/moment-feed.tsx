@@ -59,8 +59,8 @@ export function MomentFeed({ initial }: { initial: MomentPage }) {
     <div className="moment-feed" aria-busy={busy}>{items.map(item => <MomentEntry key={item.id} item={item} linked />)}</div>
     {!items.length && <p className="empty-state">暂无小记。</p>}
     <div className="feed-bottom">
-      {hydrated && hasMore && <button className="text-button" ref={button} disabled={busy} onClick={() => void load(true)}>{busy ? "正在加载…" : error ? "重试加载" : "加载更早的小记"}</button>}
-      {!hydrated && hasMore && <Link href={`/moments?cursor=${encodeURIComponent(cursor!)}`}>更早的小记</Link>}
+      {hydrated && hasMore && <button className="text-button quiet" ref={button} disabled={busy} onClick={() => void load(true)}>{busy ? "正在加载…" : error ? "重试加载" : "加载更早的小记"}</button>}
+      {!hydrated && hasMore && <Link href={`/moments?cursor=${encodeURIComponent(cursor!)}`} className="text-button quiet">更早的小记</Link>}
       <p ref={end} tabIndex={-1} role="status" aria-live="polite">{error || (items.length ? hasMore ? `已加载 ${items.length} 条` : "没有更早的小记了。" : "")}</p>
     </div>
     <div className="feed-sentinel" ref={sentinel} aria-hidden="true" />

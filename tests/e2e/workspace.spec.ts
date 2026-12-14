@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { createArticle, publishArticle, sameOrigin, session } from "./support";
 import { artifact } from "../support/scratch";
+import { auditArrows } from "./control-audit";
 
 // The admin shell: sidebar counts and filters, the article list beside the editor,
 // switching articles in place, row actions that take effect at once with undo, and the recycle bin.
@@ -94,7 +95,12 @@ test("三栏：侧栏筛选、同屏切换文章、行操作即时生效可撤�
   await expect(page.getByText("选一篇，或")).toBeHidden();
   await page.getByRole("navigation", { name: "文章列表" }).getByRole("link", { name: new RegExp(`三栏 ${suffix} 公开`) }).click();
   await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
-  await page.getByRole("link", { name: "文章", exact: true }).click();
+  // The way back is a button with a direction: a line icon and "文章", a background on hover, no underline.
+  const back = page.getByRole("navigation", { name: "写作位置" }).getByRole("link", { name: "返回文章列表", exact: true });
+  await expect(back).toHaveText("文章");
+  await expect(back.locator("svg.icon")).toHaveCount(1);
+  await auditArrows(page, "编辑器 390px");
+  await back.click();
   await expect(page).toHaveURL(/\/admin\/posts$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await page.getByRole("button", { name: "打开后台菜单" }).click();

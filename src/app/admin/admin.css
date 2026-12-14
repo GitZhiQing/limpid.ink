@@ -41,8 +41,6 @@
 :is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button.quiet:hover:not(:disabled) { color: var(--admin-text); }
 :is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button.danger:hover:not(:disabled) { background: #fdecea; color: var(--color-danger); }
 :is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .text-button:disabled { color: #b9b7ae; }
-/* Admin buttons show hover as a tinted background, so arrow buttons (the pager) get no underline. */
-:is(.lk-app, .confirm-dialog, .merge-dialog, .lk-dialog) .arrow-link .arrow-link-label { text-decoration: none; }
 /* Row-level actions get a visible outline so they are recognisable as buttons at a glance. */
 .btn-row { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 1px solid var(--admin-border); border-radius: var(--radius); background: var(--admin-card); color: var(--admin-text); font: var(--fs-xs)/1.4 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer; }
 .btn-row:visited { color: var(--admin-text); }
@@ -111,7 +109,9 @@
 .admin-toolbar-note { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); }
 .card-body { padding: 4px 0 0; }
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--lk-line); color: var(--lk-muted); font-size: 12px; }
-.card-footer .pager { margin: 0; gap: 16px; }
+.card-footer .pager { margin: 0; gap: 8px; }
+/* Admin pagers are buttons with padding of their own, so they sit closer together. */
+:is(.lk-app, .lk-dialog) .pager { gap: 12px; }
 .admin-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px 40px; }
 
 /* Data tables: 36px header, 44px rows. A row that opens a detail pane highlights on hover and, while

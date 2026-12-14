@@ -109,6 +109,9 @@ test("生产构建维护页：完整备份、失败路径、隔离恢复及窄�
   await page.keyboard.press("Escape"); await expect(page.locator(".lk-pane")).toHaveCount(0);
   await page.getByRole("button", { name: "关于备份", exact: true }).click();
   await expect(page.getByRole("region", { name: "关于备份" })).toContainText("建议保留范围内");
+  // On this narrow window the pane takes the page and has "返回" at its top: an icon, no arrow character.
+  const back = page.getByRole("region", { name: "关于备份" }).getByRole("button", { name: "返回", exact: true });
+  await expect(back.locator("svg.icon")).toHaveCount(1);
   await page.keyboard.press("Escape");
   // The activity log, further down the same page, names what each entry is about and leaves sign-ins
   // out unless asked; it has caught up with what was just done.

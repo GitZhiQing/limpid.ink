@@ -14,6 +14,7 @@ import { LogoutButton } from "../logout-button";
 import { useToast } from "../ui/toast";
 import { SidebarCategories } from "./sidebar-categories";
 import { PLACE_COOKIE } from "@/lib/admin-place";
+import { Icon } from "../../icon";
 
 /* The admin sidebar: where things are, and how many of each. Writing starts on the page it belongs to
    (the article list's ＋, the moments page's box), not here.
@@ -88,7 +89,7 @@ function SidebarBody() {
     <div className="lk-side-foot">
       <Link href="/admin/trash" className="lk-side-link" aria-current={current(path.startsWith("/admin/trash"))}>回收站<Count value={data?.trash || undefined} /></Link>
       <Link href="/admin/settings/site" className="lk-side-link" aria-current={current(path.startsWith("/admin/settings"))}>设置</Link>
-      <a href="/" className="lk-side-link" target="_blank" rel="noopener">查看博客<span className="lk-side-external" aria-hidden="true">↗</span></a>
+      <a href="/" className="lk-side-link" target="_blank" rel="noopener">查看博客<Icon name="external" className="external" /></a>
       <LogoutButton />
     </div>
   </>;

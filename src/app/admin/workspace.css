@@ -134,7 +134,7 @@
 .lk-side-quiet, .lk-side-quiet:visited { color: var(--lk-muted); }
 .lk-side-hash { margin-right: 1px; color: var(--lk-faint); }
 .lk-side-count { margin-left: auto; padding-left: 8px; color: var(--lk-faint); font: 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
-.lk-side-external { margin-left: 4px; color: var(--lk-faint); font-size: 12px; }
+.lk-side-link > .icon.external { margin-left: 4px; color: var(--lk-faint); opacity: 1; }
 .lk-side-empty { margin: 0; padding: 2px 20px; color: var(--lk-faint); font-size: 13px; }
 .lk-side-foot { display: grid; gap: 1px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--lk-line); }
 .lk-side-nav { margin-bottom: 18px; }
@@ -163,6 +163,17 @@
 .lk-segments > button[aria-pressed="true"] { background: var(--lk-paper); color: var(--lk-ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .lk-segments > button:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
 
+/* ---------- Buttons with a direction ----------
+   Back, previous / next, details, open in a new tab: in the admin they are buttons like the sidebar's
+   rows. Grey, a light background on hover, never underlined (links underline on hover by default, so
+   the rule says so for every state). The icon sits beside the words (components/icon.tsx). */
+.lk-nav, .lk-nav:visited { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 0 8px; border-radius: var(--lk-radius); color: var(--lk-ink-2); font: inherit; font-size: 13px; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.lk-nav:is(:hover, :focus-visible, :active) { text-decoration: none; }
+.lk-nav:hover:not(:disabled) { background: var(--lk-hover); color: var(--lk-ink); }
+.lk-nav:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+.lk-nav:disabled { color: var(--lk-faint); cursor: default; }
+.lk-nav > .icon { font-size: 1.05em; }
+
 /* ---------- Detail pane ----------
    A list and, beside it, the item it shows: side by side in the page (ui/detail-pane.tsx). */
 .lk-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -170,10 +181,10 @@
 .lk-split-list { min-width: 0; }
 .lk-pane { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100dvh - 32px); min-width: 0; border-left: 1px solid var(--lk-line); }
 .lk-pane-bar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 0 0 16px; }
-.lk-pane-back { display: none; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border-radius: var(--lk-radius); color: var(--lk-ink-2); font-size: 14px; }
+.lk-pane-back { display: none; min-height: 32px; font-size: 14px; }
 .lk-pane-close { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--lk-radius); color: var(--lk-muted); font-size: 18px; }
-.lk-pane-back:hover, .lk-pane-close:hover { background: var(--lk-hover); color: var(--lk-ink); }
-.lk-pane-back:focus-visible, .lk-pane-close:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
+.lk-pane-close:hover { background: var(--lk-hover); color: var(--lk-ink); }
+.lk-pane-close:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
 .lk-pane-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .lk-pane-head { padding: 4px 20px 14px; border-bottom: 1px solid var(--lk-line); }
 .lk-pane-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; color: var(--lk-faint); font-size: 12px; }
@@ -189,9 +200,9 @@
 .lk-pane-section code { font-family: var(--font-mono); font-size: 12px; }
 .lk-pane-feedback > * + * { margin-top: 10px; }
 .lk-pane-feedback :is(.management-error, .maintenance-result, .admin-notice) { margin: 0; }
-.lk-row-open { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: var(--lk-radius); color: var(--lk-muted); font-size: 12px; white-space: nowrap; }
-.lk-row-open:hover, [aria-current="true"] .lk-row-open { background: var(--lk-hover); color: var(--lk-ink); }
-.lk-row-open:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+/* A row's "详情" / "恢复…": quieter and smaller than other buttons with a direction, lit while its row is open. */
+.lk-nav.lk-row-open { gap: 2px; color: var(--lk-muted); font-size: 12px; }
+[aria-current="true"] .lk-nav.lk-row-open { background: var(--lk-hover); color: var(--lk-ink); }
 .data-table tr[aria-current="true"] td { background: var(--lk-selected); }
 @media (max-width: 1100px) {
   .lk-split[data-open] { grid-template-columns: minmax(0, 1fr); }
@@ -213,6 +224,8 @@
 .lk-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 10px 12px 0 20px; }
 .lk-list-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; font: 600 16px/1.4 var(--font-sans); }
 .lk-list-count { color: var(--lk-faint); font: 400 12px/1 var(--font-sans); }
+.lk-list-tools { display: inline-flex; flex: none; gap: 2px; }
+.lk-list-tools .lk-icon-button:disabled { color: var(--lk-faint); cursor: progress; }
 .lk-list-search { padding: 6px 12px 8px; }
 .lk-list-search input { width: 100%; background: var(--lk-field); }
 .lk-list-items { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 8px 24px; list-style: none; scrollbar-width: thin; }
@@ -224,8 +237,6 @@
 .lk-list-item[aria-current="page"] > .lk-list-link { background: var(--lk-selected); box-shadow: inset 2px 0 0 var(--lk-ink-2); }
 .lk-list-name { overflow: hidden; font: 500 14px/1.5 var(--font-sans); text-overflow: ellipsis; white-space: nowrap; }
 .lk-list-name[data-untitled] { color: var(--lk-muted); font-weight: 400; }
-.lk-list-tools { display: inline-flex; flex: none; gap: 2px; }
-.lk-list-tools .lk-icon-button:disabled { color: var(--lk-faint); cursor: progress; }
 .lk-list-excerpt { display: -webkit-box; overflow: hidden; color: var(--lk-muted); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .lk-list-meta { color: var(--lk-faint); font: 12px/1.6 var(--font-sans); }
 .lk-list-meta time { font-family: var(--font-mono); font-size: 11px; }
@@ -370,9 +381,11 @@
 .lk-moment-body > p { margin: 4px 0 0; font: 16px/1.85 var(--font-sans); white-space: pre-line; overflow-wrap: anywhere; }
 .lk-moment[data-editing] .lk-composer { margin-top: 8px; }
 
-/* The composer: a quiet box that grows with the text; the image strip under it; one line of controls. */
-.lk-composer { position: relative; padding: 12px 14px 10px; border: 1px solid var(--lk-line-2); border-radius: var(--lk-radius-lg); background: var(--lk-paper); transition: border-color var(--lk-ease), box-shadow var(--lk-ease); }
-.lk-composer:focus-within { border-color: var(--lk-link); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lk-link) 12%, transparent); }
+/* The composer: one field made of the text, the image strip under it and a line of controls. It looks
+   and focuses like every other field: a light fill and a reserved 2px border that turns blue while the
+   text has focus (the buttons in it show their own outline), with no glow. */
+.lk-composer { position: relative; padding: 11px 13px 9px; border: 2px solid transparent; border-radius: var(--radius); background: var(--lk-field); }
+.lk-composer:has(.lk-composer-text:focus) { border-color: var(--lk-link); }
 .lk-composer-text { width: 100%; min-height: 58px; max-height: 60vh; padding: 0 !important; overflow-y: auto; border: 0 !important; background: transparent !important; color: var(--lk-ink); font: 16px/1.85 var(--font-sans) !important; resize: none; box-shadow: none !important; }
 .lk-composer-text:focus { outline: none; }
 .lk-composer-text::placeholder { color: var(--color-placeholder); }
@@ -439,7 +452,8 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 .lk-viewer-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 32px 72px; }
 .lk-viewer-stage img { display: block; max-width: 100%; max-height: calc(100dvh - 64px); object-fit: contain; box-shadow: 0 8px 40px rgba(0, 0, 0, .35); }
 .lk-viewer-state { color: #c9c7bf; font-size: 14px; }
-.lk-viewer-nav { position: absolute; top: 50%; width: 44px; height: 64px; border-radius: var(--lk-radius); background: rgba(0, 0, 0, .25); color: #f2f1ec; font-size: 28px; line-height: 1; transform: translateY(-50%); }
+.lk-viewer-nav { position: absolute; top: 50%; display: grid; place-items: center; width: 44px; height: 64px; border-radius: var(--lk-radius); background: rgba(0, 0, 0, .25); color: #f2f1ec; font-size: 26px; line-height: 1; transform: translateY(-50%); }
+.lk-viewer-nav > .icon { vertical-align: 0; stroke-width: 1.6; }
 .lk-viewer-nav:hover { background: rgba(255, 255, 255, .12); }
 .lk-viewer-nav:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 1px; }
 .lk-viewer-nav.previous { left: 14px; }
@@ -463,6 +477,7 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 .lk-viewer-uses span { color: var(--lk-faint); font-size: 12px; }
 .lk-viewer-actions { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 10px; }
 .lk-viewer-actions a.lk-quiet-button { display: inline-flex; align-items: center; text-decoration: none; }
+.lk-viewer-actions a.lk-quiet-button:is(:hover, :focus-visible) { text-decoration: none; }
 .lk-viewer .media-repair-tools { font-size: 13px; }
 @media (max-width: 900px) {
   .lk-viewer[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(40dvh, 1fr) auto; overflow-y: auto; }
@@ -477,7 +492,6 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
   .lk-media-tools input[type="search"] { order: 3; flex: 1 1 100%; width: auto; min-width: 0; }
   .lk-media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .lk-viewer-stage { padding: 12px 48px; }
-.lk-viewer-actions a.lk-quiet-button:is(:hover, :focus-visible) { text-decoration: none; }
 }
 
 /* ---------- Settings ----------

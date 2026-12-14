@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { auditControls } from "./control-audit";
+import { auditArrows, auditControls } from "./control-audit";
 import { origin, owner } from "./support";
 import { artifact } from "../support/scratch";
 
@@ -40,16 +40,18 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
     // Article body 16px at every width (spec §2).
     expect(await page.locator(".prose").evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
     await page.screenshot({ path: artifact(`reading-${width}.png`), fullPage: true });
-    // Like a tag, "← 返回归档" is one unit: on hover a single underline, drawn by one element, runs under
-    // the arrow, the space and the words. No other element in the link draws a line of its own.
+    // "返回归档": a line icon, then the words; on hover one underline, drawn by one element, runs under the
+    // words and not under the icon or the gap. No arrow characters anywhere on the page.
     if (width > 640) {
       const back = page.locator(".reading-return");
+      await expect(back.locator("svg.icon")).toHaveCount(1);
       await back.hover();
       const drawn = await back.evaluate(element => [element, ...element.querySelectorAll("*")]
         .filter(node => getComputedStyle(node).textDecorationLine.includes("underline") && getComputedStyle(node).textDecorationColor !== "rgba(0, 0, 0, 0)")
         .map(node => node.textContent));
-      expect(drawn).toEqual(["← 返回归档"]);
+      expect(drawn).toEqual(["返回归档"]);
       await page.mouse.move(0, 0);
+      await auditArrows(page, `/posts/${slug} ${width}px`);
     }
   }
   const withoutJS = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 900 } });
@@ -64,7 +66,7 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   } finally { await withoutJS.close(); }
   expect((await context.request.get("/a-page-that-does-not-exist")).status()).toBe(404);
   // Reuses this session: an extra login per spec would exhaust the shared per-minute login limit.
-  await auditControls(page, ["/archive", `/posts/${slug}`, "/admin/posts", `/admin/posts/${article.id}`, "/admin/moments", "/admin/media", "/admin/tags", "/admin/trash", "/admin/settings/site", "/admin/settings/account", "/admin/settings/maintenance"]);
+  await auditControls(page, ["/archive", `/posts/${slug}`, "/moments", "/about", "/a-page-that-does-not-exist", "/admin/posts", `/admin/posts/${article.id}`, "/admin/moments", "/admin/media", "/admin/tags", "/admin/trash", "/admin/settings/site", "/admin/settings/account", "/admin/settings/maintenance"]);
 
   // The signed-in owner gets a row of admin shortcuts above the paper; readers get no trace of it.
   const reader = await browser.newContext();

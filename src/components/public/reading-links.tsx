@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { archiveHref, parseArchive } from "@/lib/archive";
 import { LinkLabel, PageLink } from "./links";
+import { Icon } from "../icon";
 
 const key = "limpid:reading-return";
 function validSource(value: string) {
@@ -39,7 +40,7 @@ export function ReadingReturn() {
     event.preventDefault();
     try { sessionStorage.setItem("limpid:restore-scroll", JSON.stringify(source)); } catch { /* optional */ }
     router.push(source.href, { scroll: false });
-  }}><span className="arrow-link-label"><span aria-hidden="true">←</span>{" "}{source.href === "/" ? "返回首页" : "返回归档"}</span></Link>;
+  }}><Icon name="back" /><span className="arrow-link-label">{source.href === "/" ? "返回首页" : "返回归档"}</span></Link>;
 }
 export function RestoreReadingScroll({ ready = true }: { ready?: boolean }) {
   useEffect(() => {
