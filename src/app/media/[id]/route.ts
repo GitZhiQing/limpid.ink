@@ -13,10 +13,13 @@ async function serve(request: Request, context: { params: Promise<{ id: string }
     if (!parsed.success) throw missing();
     const id = parsed.data;
     const isPublic = isMediaPublic(getDatabase(), id);
+    let actor: string | undefined;
     if (!isPublic) {
-      try { await requireAdmin(request.headers); } catch (error) { if (error instanceof AppError && [401,403].includes(error.status)) throw missing(); throw error; }
+      try { actor = (await requireAdmin(request.headers)).user.id; }
+      catch (error) { if (error instanceof AppError && [401, 403].includes(error.status)) throw missing(); throw error; }
     }
-    const file = await mediaService().file(id, new URL(request.url).searchParams.get("variant") ?? "original");
+    const variant = new URL(request.url).searchParams.get("variant") ?? "original";
+    const file = await mediaService().file(id, variant, actor);
     // The bytes behind an id and size never change, so a reader's browser keeps a published image instead
     // of downloading it on every visit. Only that browser: "private" keeps shared caches from serving it
     // after it is withdrawn. Unpublished images are never stored.

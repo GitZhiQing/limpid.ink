@@ -129,7 +129,7 @@ export const articles = sqliteTable("articles", {
   publicUpdatedAt: integer("public_updated_at", { mode: "timestamp_ms" }),
   publicContentHash: text("public_content_hash"),
   pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
-  // Set when moved to the recycle bin. Only unpublished articles can be recycled; nothing is erased.
+  // Set on soft deletion. Revisions remain available until a separate, confirmed purge.
   deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
   // 'auto': the draft's address follows its title until it is first published; 'manual': typed by hand.
   slugMode: text("slug_mode", { enum: ["auto", "manual"] }).notNull().default("manual"),
@@ -201,7 +201,8 @@ export const media = sqliteTable("media", {
   height: integer("height").notNull(),
   hash: text("hash").notNull(),
   variants: text("variants").notNull().default("[]"),
-  state: text("state", { enum: ["processing", "ready", "failed", "recycled"] }).notNull(),
+  // A committed purge keeps its quota reservation until all owned files are gone.
+  state: text("state", { enum: ["processing", "ready", "failed", "recycled", "purging"] }).notNull(),
   alt: text("alt").notNull().default(""),
   caption: text("caption").notNull().default(""),
   source: text("source").notNull().default(""),

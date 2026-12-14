@@ -19,7 +19,7 @@ export type ImageLayout = ImageValues["layout"];
 export type MediaVariant = { key: string; width: number; height: number; bytes: number; mime: string; path: string };
 export type MediaInfo = {
   id: string; originalName: string; mime: string; bytes: number; storedBytes: number; width: number; height: number;
-  state: "processing" | "ready" | "failed" | "recycled"; version: number; alt: string; caption: string; source: string; createdAt: string;
+  state: "processing" | "ready" | "failed" | "recycled" | "purging"; version: number; alt: string; caption: string; source: string; createdAt: string;
   references: number; publishedReferences: number;
 };
 export type MediaView = "all" | "unused" | "recycled";

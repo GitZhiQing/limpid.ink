@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireAdmin } from "@/server/auth";
-import { adminRead } from "@/server/admin-route";
+import { adminRead, adminWrite } from "@/server/admin-route";
 import { getDatabase } from "@/server/db";
 import { checkWriteOrigin, errorResponse, json } from "@/server/http";
 import { mediaService } from "@/server/media";
@@ -19,6 +19,9 @@ export async function GET(request: Request) {
     const view = z.enum(["all", "unused", "recycled"]).catch("all").parse(parameters.get("view") ?? (parameters.get("recycled") === "1" ? "recycled" : "all"));
     return mediaService().list(page, view, parameters.get("q") ?? "");
   });
+}
+export async function DELETE(request: Request) {
+  return adminWrite(request, (body, actor) => mediaService().recycleMany(body, actor));
 }
 export async function POST(request: Request) {
   let transferring = false;

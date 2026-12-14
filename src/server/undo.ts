@@ -146,9 +146,34 @@ const handlers: Record<string, Handler> = {
     },
     paths: () => []
   },
+  // A selection is one undo. If even one image was restored, changed or purged,
+  // refuse the entire undo instead of overwriting newer edits on other devices.
+  "media.recycle-many": {
+    read(context, _id, after) {
+      const versions = after?.extra?.versions as Record<string, number>;
+      const states: Record<string, string> = {};
+      for (const [id, version] of Object.entries(versions)) {
+        const row = context.db.select({ state: media.state, version: media.version }).from(media).where(eq(media.id, id)).get();
+        if (!row || (row.state === "recycled" && row.version !== version)) return null;
+        states[id] = row.state;
+      }
+      return { states };
+    },
+    write(context, _id, before, after) {
+      const versions = after.extra?.versions as Record<string, number>;
+      for (const [id, state] of Object.entries(before.fields.states as Record<string, typeof media.$inferSelect.state>)) {
+        context.db.update(media).set({ state, version: versions[id] + 1 }).where(eq(media.id, id)).run();
+      }
+    },
+    paths: () => []
+  },
   // An image back from the bin keeps its files and description; nothing referred to it when recycled.
   "media.recycle": {
-    read: (context, id) => { const row = context.db.select({ state: media.state }).from(media).where(eq(media.id, id)).get(); return row ? { state: row.state } : null; },
+    read(context, id, after) {
+      const row = context.db.select({ state: media.state, version: media.version }).from(media).where(eq(media.id, id)).get();
+      if (!row || (row.state === "recycled" && after?.extra?.version !== undefined && row.version !== after.extra.version)) return null;
+      return { state: row.state };
+    },
     write(context, id, before) {
       const row = context.db.select({ version: media.version }).from(media).where(eq(media.id, id)).get()!;
       context.db.update(media).set({ state: before.fields.state as typeof media.$inferSelect.state, version: row.version + 1 }).where(eq(media.id, id)).run();

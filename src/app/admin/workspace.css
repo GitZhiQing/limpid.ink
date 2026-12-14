@@ -317,7 +317,24 @@
   .lk-list-link { padding-top: 11px; padding-bottom: 11px; }
 }
 
-/* ---------- Recycle bin ---------- */
+/* ---------- Selection and recycle bin ---------- */
+.lk-collection-title, .lk-trash-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lk-collection-title h1 { white-space: nowrap; }
+.lk-collection-title .lk-quiet-button { color: var(--lk-ink-2); }
+.lk-collection-title .lk-quiet-button[aria-pressed="true"] { color: var(--lk-link); background: var(--admin-selected); }
+.lk-bulk-bar { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 8px 12px; margin: 0 0 16px; border-radius: var(--lk-radius); background: var(--lk-wash); font-size: 13px; }
+.lk-bulk-bar label, .lk-purge-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.lk-bulk-bar [role="status"] { color: var(--lk-ink-2); font-size: 12px; }
+.lk-bulk-bar .btn { margin-left: auto; }
+.lk-bulk-note { margin: -6px 0 14px; color: var(--lk-ink-2); font-size: 12px; }
+.lk-trash .lk-page-head, .lk-media .lk-page-head { flex-wrap: wrap; }
+.lk-trash-tools .lk-segments { flex-wrap: wrap; }
+.lk-trash .lk-trash-tools .lk-quiet-button:hover:not(:disabled), .lk-trash-item .lk-danger:hover:not(:disabled) { background: #fdecea; }
+.lk-purge-list { max-height: min(26dvh, 210px); overflow-y: auto; padding: 0 12px; margin: 0 0 14px; list-style: none; border-radius: var(--lk-radius); background: var(--lk-wash); }
+.lk-purge-list li { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+.lk-purge-list li + li { border-top: 1px solid var(--lk-line-2); }
+.lk-purge-list li > span, .lk-purge-list small { flex: none; display: block; color: var(--lk-ink-2); font-size: 12px; }
+.lk-purge-check { font-size: 13px; }
 .lk-trash-list { margin: 0; padding: 0; list-style: none; }
 .lk-trash-item { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--lk-line); }
 .lk-trash-thumb, .lk-trash-kind { flex: none; width: 40px; height: 40px; border-radius: var(--lk-radius); object-fit: cover; }
@@ -329,7 +346,22 @@
 .lk-trash-when { flex: none; color: var(--lk-faint); font: 11px var(--font-mono); }
 .lk-trash-empty { margin: 64px 0; color: var(--lk-muted); font-size: 15px; line-height: 2; text-align: center; }
 .lk-trash-empty span { color: var(--lk-faint); font-size: 13px; }
-@media (max-width: 640px) { .lk-trash-when { display: none; } }
+.lk-trash-item[data-selected] { background: var(--admin-selected); }
+.lk-trash-select { display: flex; align-items: center; flex: 1; min-width: 0; gap: 14px; cursor: pointer; }
+.lk-trash-item .lk-quiet-button + .lk-quiet-button { margin-left: -10px; }
+.lk-trash-pending { font-size: 12px; color: var(--lk-warn); }
+@media (max-width: 640px) {
+  .lk-trash-when { display: none; }
+  .lk-trash-item, .lk-trash-select { gap: 8px; }
+  .lk-trash .lk-page-head { gap: 10px; }
+  .lk-trash-tools { width: 100%; justify-content: space-between; gap: 6px; }
+  .lk-trash-tools .lk-segments > button { padding-inline: 6px; gap: 3px; }
+  .lk-trash-item .lk-quiet-button { min-height: 44px; padding: 0 6px; }
+  .lk-trash-item .lk-quiet-button + .lk-quiet-button { margin-left: 0; }
+  .lk-bulk-bar { gap: 6px 10px; padding: 6px 8px; }
+  .lk-bulk-bar .btn { padding-inline: 8px; }
+  .lk-bulk-bar label, .lk-trash-tools .lk-quiet-button, .lk-collection-title .lk-quiet-button { min-height: 44px; }
+}
 
 /* ---------- Dialog (import and export) ---------- */
 .lk-dialog { position: fixed; top: 50%; left: 50%; z-index: 61; display: flex; flex-direction: column; width: calc(100% - 32px); max-width: 640px; max-height: calc(100dvh - 48px); transform: translate(-50%, -50%); border: 1px solid var(--lk-line-2); border-radius: 8px; background: var(--lk-paper); color: var(--lk-ink); font: 14px/1.7 var(--font-sans); box-shadow: 0 24px 60px rgba(26, 26, 22, .2); }
@@ -462,7 +494,20 @@
 .lk-media-tile[aria-current="true"], .lk-media-tile:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 2px; }
 .lk-media-state { color: var(--lk-muted); font-size: 12px; }
 .lk-media-unused { position: absolute; left: 6px; bottom: 6px; padding: 0 6px; border-radius: 3px; background: rgba(255, 255, 255, .92); color: var(--lk-warn, #8a5a10); font-size: 12px; line-height: 20px; }
-.lk-media-name { margin: 6px 0 0; overflow: hidden; color: var(--lk-ink-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.lk-media-caption { display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 2px; }
+.lk-media-name { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--lk-ink-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.lk-media-remove.lk-icon-button { color: var(--lk-muted); font-size: 15px; }
+.lk-media-remove.lk-icon-button:hover:not(:disabled) { color: var(--lk-danger); background: #fdecea; }
+.lk-media-remove:disabled { cursor: not-allowed; }
+.lk-media-tile[role="checkbox"] { cursor: pointer; }
+.lk-media-tile[role="checkbox"]:disabled { cursor: not-allowed; opacity: .65; }
+.lk-media-tile[aria-checked="true"] { outline: 2px solid var(--lk-link); outline-offset: 2px; }
+.lk-media-mark { display: grid; place-items: center; position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; border: 1px solid var(--lk-line-2); border-radius: var(--lk-radius); background: var(--lk-paper); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+.lk-media-tile[aria-checked="true"] .lk-media-mark { background: var(--lk-link); border-color: var(--lk-link); }
+.lk-media-tile[aria-checked="true"] .lk-media-mark::before { content: ""; width: 5px; height: 10px; transform: translateY(-1px) rotate(45deg); border: solid var(--lk-paper); border-width: 0 2px 2px 0; }
+@media (max-width: 640px), (pointer: coarse) {
+  .lk-media-remove.lk-icon-button { min-width: 40px; height: 40px; font-size: 18px; }
+}
 .lk-media-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
 .lk-media-foot .pager { margin: 0; }
 .lk-media-quota { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--lk-faint); font-size: 12px; }

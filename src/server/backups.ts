@@ -191,6 +191,7 @@ export function databaseInventory(context: DatabaseContext): DatabaseInventory {
 async function inspectDataset(context: DatabaseContext, storage = uploadsRoot(context)): Promise<IntegrityReport> {
   const inventory = databaseInventory(context);
   const rows = context.db.select().from(media).all();
+  if (rows.some(row => row.state === "purging")) throw fail("STORAGE_BUSY", "有图片尚未清理完毕，请先在回收站重试清理。", 503);
   if (rows.some(row => !["processing", "ready", "failed", "recycled"].includes(row.state) || !["image/jpeg", "image/png", "image/webp"].includes(row.mime))) throw fail("MEDIA_RECORD_INVALID", "媒体格式或状态异常，不能认定完整备份成功。");
   if (context.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='media_repairs'").get() && (context.sqlite.prepare("SELECT count(*) AS n FROM media_repairs WHERE state='processing'").get() as { n: number }).n) throw fail("STORAGE_BUSY", "存在中断的媒体修复，请完成恢复后再生成完整备份。", 503);
   if (rows.some(row => row.state === "processing")) throw fail("STORAGE_BUSY", "存在未完成上传，不能生成一致的完整备份；请先检查媒体状态。", 503);

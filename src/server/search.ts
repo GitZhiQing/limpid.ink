@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, not, or, sql } from "drizzle-orm";
+import { mediaInTrash } from "./media";
 import { getDatabase } from "./db";
 import { adminOwner, articles, articleRevisions, categories, media, moments, tags } from "./db/schema";
 import { AppError } from "./errors";
@@ -45,7 +46,7 @@ export function searchAdmin(input: string, actorId: string, context = getDatabas
     .map(row => ({ id: row.id, title: kind === "tag" ? `#${row.name}` : row.name, detail: row.slug, href: kind === "category" ? `/admin/posts?category=${encodeURIComponent(row.slug)}` : `/admin/tags?item=tag:${row.id}` }));
 
   const mediaHits: SearchHit[] = db.select({ id: media.id, name: media.originalName, alt: media.alt, caption: media.caption }).from(media)
-    .where(and(ne(media.state, "recycled"), or(like(media.originalName), like(media.alt), like(media.caption))))
+    .where(and(not(mediaInTrash), or(like(media.originalName), like(media.alt), like(media.caption))))
     .orderBy(desc(media.createdAt), asc(media.id)).limit(SEARCH_LIMIT).all()
     .map(row => ({ id: row.id, title: row.name, detail: row.alt || row.caption, href: `/admin/media?item=${row.id}` }));
 

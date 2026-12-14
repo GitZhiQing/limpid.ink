@@ -104,6 +104,8 @@ export function momentService(context: DatabaseContext = getDatabase()) {
         if (existing.text !== text || !sameImages(readMomentImages(context, id), images)) throw conflict("这条小记已经发出过，请重新加载。");
         return undefined;
       }
+      // An old create request must not resurrect a permanently deleted moment.
+      if (db.select({ id: auditLog.id }).from(auditLog).where(and(eq(auditLog.resourceId, id), eq(auditLog.action, "moment.purge"))).get()) throw conflict("这条小记已彻底删除，请新建小记。");
       const now = new Date();
       db.insert(moments).values({ id, text, visibility, postedAt: now, version: 1, createdAt: now, updatedAt: now }).run();
       writeMomentImages(context, id, images);

@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, open, readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp, { type WebpOptions } from "sharp";
-import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, not, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { MAX_UPLOAD_BYTES, DEFAULT_MEDIA_QUOTA_BYTES, mediaDescriptionSchema, mediaIdSchema, type MediaInfo, type MediaView, type MediaVariant, type MediaReference } from "@/lib/media";
 import { getDatabase, type DatabaseContext } from "./db";
@@ -11,6 +11,11 @@ import { adminOwner, articles, articleRevisions, auditLog, media, mediaRepairs, 
 import { AppError, conflict, missing } from "./errors";
 import { recordUndo } from "./undo";
 
+export const mediaInTrash = inArray(media.state, ["recycled", "purging"]);
+const recycleBatch = z.strictObject({
+  items: z.array(z.strictObject({ id: mediaIdSchema, expectedVersion: z.number().int().positive() })).min(1).max(24)
+    .refine(items => new Set(items.map(item => item.id)).size === items.length)
+});
 export function uploadsRoot(context: Pick<DatabaseContext, "filename">) { return path.join(path.dirname(context.filename), "uploads"); }
 // Keep the gate shared across Next.js route bundles and hot reloads. This is not a queue:
 // backups reject unfinished uploads, and new uploads fail visibly while files are copied.
@@ -21,7 +26,7 @@ const storageOperations = globalStorage.limpidStorageOperations ??= { uploads: n
 const activeUploads = storageOperations.uploads;
 export async function withMediaSnapshot<T>(context: DatabaseContext, action: () => Promise<T>): Promise<T> {
   if (storageOperations.snapshots.has(context.filename) || [...activeUploads.values()].includes(context.filename)) {
-    throw new AppError(503, "STORAGE_BUSY", "媒体正在上传或备份，请等待当前操作完成后重试。");
+    throw new AppError(503, "STORAGE_BUSY", "媒体正在上传、备份或清理，请等待当前操作完成后重试。");
   }
   storageOperations.snapshots.add(context.filename);
   try { return await action(); } finally { storageOperations.snapshots.delete(context.filename); }
@@ -57,7 +62,7 @@ function owner(context: DatabaseContext, actor: string) {
 function record(context: DatabaseContext, id: string) {
   mediaIdSchema.parse(id);
   const found = context.db.select().from(media).where(eq(media.id, id)).get();
-  if (!found) throw missing("图片不存在。");
+  if (!found || found.state === "purging") throw missing("图片不存在。");
   return found;
 }
 export function assertMediaReady(context: DatabaseContext, ids: string[], checkFiles = true) {
@@ -197,6 +202,8 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
       if (before.state === "ready") { assertMediaReady(context, [id]); return mediaInfo(context, before); }
       throw conflict("此上传尚未完成或失败，请从媒体库检查状态，再重新上传。");
     }
+    // A public URL may remain in a browser cache. Never reuse it after a purge.
+    if (db.select({ id: auditLog.id }).from(auditLog).where(and(eq(auditLog.resourceId, id), eq(auditLog.action, "media.purge"))).get()) throw conflict("该上传 ID 已彻底删除，请重新选择图片上传。");
     if (activeUploads.size >= 2) throw new AppError(429, "IMAGE_PROCESSING_BUSY", "同时最多处理两张图片，请稍后上传。");
     activeUploads.set(id, context.filename);
     let reserved = false;
@@ -233,7 +240,7 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
     const term = `%${keyword.trim().slice(0, 100).replace(/[\\%_]/g, "\\$&")}%`;
     // Unused: no article revision, moment or the about page refers to it — the same rule recycling checks.
     const unreferenced = sql`NOT EXISTS (SELECT 1 FROM revision_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM moment_media WHERE media_id = ${media.id}) AND NOT EXISTS (SELECT 1 FROM settings_media WHERE media_id = ${media.id}) AND ${media.id} NOT IN (${aboutDraftMedia})`;
-    const scopes = { all: ne(media.state, "recycled"), unused: and(ne(media.state, "recycled"), unreferenced), recycled: eq(media.state, "recycled") };
+    const scopes = { all: not(mediaInTrash), unused: and(not(mediaInTrash), unreferenced), recycled: mediaInTrash };
     const filter = and(scopes[chosen], sql`${media.originalName} LIKE ${term} ESCAPE '\\'`);
     const total = db.select({ count: sql<number>`count(*)` }).from(media).where(filter).get()?.count ?? 0;
     const pages = Math.max(1, Math.ceil(total / size)); const current = Math.min(pages, Math.max(1, page));
@@ -246,16 +253,30 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
     db.transaction(tx => { owner(context, actor); const before = record(context, id); if (before.version !== expectedVersion) throw conflict("媒体信息已变化，请重新加载。"); if (before.state !== "ready") throw conflict("仅能编辑已就绪图片。"); tx.update(media).set({ ...values, version: before.version + 1 }).where(eq(media.id, id)).run(); log(actor, "media.update", id); }, { behavior: "immediate" });
     return { item: mediaInfo(context, record(context, id)), references: mediaReferences(context, id) };
   }
-  function recycle(id: string, expectedVersion: number, actor: string) {
-    const undo = db.transaction(tx => {
-      owner(context, actor); const before = record(context, id);
-      if (before.version !== expectedVersion) throw conflict("媒体信息已变化，请重新加载。");
-      if (activeUploads.has(id)) throw conflict("图片仍在上传，暂不能回收。");
-      if (mediaReferences(context, id).length) throw conflict("图片仍被文章、历史版本、小记或关于页引用，不能回收。");
-      tx.update(media).set({ state: "recycled", version: before.version + 1 }).where(eq(media.id, id)).run(); log(actor, "media.recycle", id);
-      // Soft recycling preserves original and derivative files. There is no silent disk deletion.
-      return recordUndo(context, { actorId: actor, kind: "media.recycle", resourceId: id, before: { fields: { state: before.state } }, after: { fields: { state: "recycled" } } });
+  function recycleMany(input: unknown, actor: string) {
+    const { items } = recycleBatch.parse(input);
+    return db.transaction(tx => {
+      owner(context, actor);
+      const states: Record<string, string> = {}, versions: Record<string, number> = {};
+      for (const { id, expectedVersion } of items) {
+        const before = record(context, id);
+        if (before.version !== expectedVersion || before.state === "recycled") throw conflict("媒体信息已变化，请重新选择。");
+        if (activeUploads.has(id)) throw conflict("图片仍在上传或修复，暂不能回收。");
+        if (mediaReferences(context, id).length) throw conflict(`图片“${before.originalName}”仍被文章、历史版本、小记或关于页引用，不能回收。`);
+        states[id] = before.state;
+        versions[id] = before.version + 1;
+        tx.update(media).set({ state: "recycled", version: versions[id] }).where(eq(media.id, id)).run();
+        log(actor, "media.recycle", id);
+      }
+      const first = items[0].id;
+      const undo = items.length === 1
+        ? recordUndo(context, { actorId: actor, kind: "media.recycle", resourceId: first, before: { fields: { state: states[first] } }, after: { fields: { state: "recycled" }, extra: { version: versions[first] } } })
+        : recordUndo(context, { actorId: actor, kind: "media.recycle-many", resourceId: randomUUID(), before: { fields: { states } }, after: { fields: { states: Object.fromEntries(items.map(item => [item.id, "recycled"])) }, extra: { versions } } });
+      return { count: items.length, undo };
     }, { behavior: "immediate" });
+  }
+  function recycle(id: string, expectedVersion: number, actor: string) {
+    const { undo } = recycleMany({ items: [{ id, expectedVersion }] }, actor);
     return { recycled: true, undo };
   }
   function restore(id: string, expectedVersion: number, actor: string) {
@@ -267,9 +288,13 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
     }, { behavior: "immediate" });
     return mediaInfo(context, record(context, id));
   }
-  async function file(id: string, variant = "original") {
+  async function file(id: string, variant = "original", actor?: string) {
     const row = record(context, id);
-    if (row.state !== "ready") throw missing("图片不存在或未就绪。");
+    // Only the owner may preview the square thumbnail while an image is in the trash.
+    if (row.state !== "ready") {
+      if (row.state !== "recycled" || variant !== "thumb" || !actor) throw missing("图片不存在或未就绪。");
+      owner(context, actor);
+    }
     const info = variant === "original" ? { path: row.originalPath, bytes: row.bytes, mime: row.mime } : variantsOf(row).find(file => file.key === variant);
     if (!info) throw missing("图片尺寸不存在。");
     const target = safeMediaPath(context, info.path);
@@ -345,5 +370,5 @@ export function mediaService(context = getDatabase(), quota = Number(process.env
       throw new AppError(503, "REPAIR_FAILED", "媒体修复失败，原图、旧派生文件和部分新文件均保留；没有报告成功或执行清理。");
     } finally { activeUploads.delete(id); }
   }
-  return { upload, list, update, recycle, restore, file, repair, inspect, quarantine, get: (id: string) => ({ item: mediaInfo(context, record(context, id)), references: mediaReferences(context, id) }) };
+  return { upload, list, update, recycle, recycleMany, restore, file, repair, inspect, quarantine, get: (id: string) => ({ item: mediaInfo(context, record(context, id)), references: mediaReferences(context, id) }) };
 }

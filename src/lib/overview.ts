@@ -24,4 +24,10 @@ export type TrashItem = {
   detail: string;
   /** When it went into the bin; null when that was not recorded. */
   deletedAt: string | null;
+  /** A file purge already committed. Only retrying cleanup is possible. */
+  purging?: boolean;
 };
+
+// The client sends the exact confirmed snapshot, never a wildcard or a live filter.
+export const PURGE_BATCH_SIZE = 100;
+export type PurgeResult = { deleted: number; pending: number };

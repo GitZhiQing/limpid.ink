@@ -314,8 +314,27 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await page.getByRole("button", { name: `查看 未引用-${suffix}.png`, exact: true }).click();
     await page.getByRole("dialog", { name: `图片 未引用-${suffix}.png` }).getByRole("button", { name: "移到回收站", exact: true }).click();
     await expect(page.locator(".lk-toast")).toContainText("已移到回收站");
+    const thumbUrl = `${origin}/media/${unused.id}?variant=thumb`;
+    expect((await anonymous.request.get(thumbUrl)).status()).toBe(404);
+    expect((await anonymous.request.head(thumbUrl)).status()).toBe(404);
+    expect((await context.request.get(`/media/${unused.id}?variant=w480`)).status()).toBe(404);
+    const preview = await context.request.head(thumbUrl);
+    expect(preview.status()).toBe(200);
+    expect(preview.headers()["cache-control"]).toBe("private, no-store");
     await page.goto("/admin/trash");
-    await page.getByRole("button", { name: `恢复《未引用-${suffix}.png》` }).click();
+    const trashRow = page.locator(".lk-trash-item").filter({ hasText: `未引用-${suffix}.png` });
+    const thumbnail = trashRow.locator("img.lk-trash-thumb");
+    await trashRow.scrollIntoViewIfNeeded();
+    await expect(thumbnail).toHaveJSProperty("naturalWidth", 320);
+    await expect(thumbnail).toHaveCSS("width", "40px");
+    await expect(thumbnail).toHaveCSS("height", "40px");
+    // Simulate a missing thumbnail without touching stored files, then restore from that row.
+    await page.route(url => url.href === thumbUrl, route => route.fulfill({ status: 404 }), { times: 1 });
+    await page.reload();
+    await trashRow.scrollIntoViewIfNeeded();
+    await expect(trashRow.getByRole("img", { name: "缩略图不可用" })).toHaveText("图");
+    await expect(thumbnail).toHaveCount(0);
+    await trashRow.getByRole("button", { name: `恢复《未引用-${suffix}.png》` }).click();
     await expect(page.locator(".lk-toast")).toContainText("已恢复");
     const recovered = await context.request.get(`/media/${unused.id}`);
     expect(recovered.status()).toBe(200);

@@ -16,7 +16,7 @@ import { Icon } from "../../icon";
    is asked before acting: recycling happens at once and the toast offers undo. */
 
 const uploaded = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
-const stateLabels = { processing: "上传未完成", failed: "上传失败", recycled: "已回收", ready: "" } as const;
+const stateLabels = { processing: "上传未完成", failed: "上传失败", recycled: "已回收", purging: "等待清理", ready: "" } as const;
 const referenceHref = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/posts/about";
 type Values = { alt: string; caption: string; source: string };
 
@@ -110,7 +110,7 @@ export function MediaViewer({ id, listed, position, step, close, updated }: {
       </section>
       <section className="lk-viewer-section lk-viewer-actions" aria-label="操作">
         {ready && <a className="lk-quiet-button" href={mediaUrl(id)} target="_blank" rel="noopener">打开原图<Icon name="external" className="external" /></a>}
-        {item && item.state !== "recycled" && <button type="button" className="lk-quiet-button lk-danger" disabled={used || recycle.isPending} title={used ? "还有地方在用（包括草稿、历史版本和回收站里的内容），先在那里换掉它" : undefined} onClick={() => void recycleNow()}>{used ? "回收（在用）" : "移到回收站"}</button>}
+        {item && item.state !== "recycled" && item.state !== "purging" && <button type="button" className="lk-quiet-button lk-danger" disabled={used || recycle.isPending} title={used ? "还有地方在用（包括草稿、历史版本和回收站里的内容），先在那里换掉它" : undefined} onClick={() => void recycleNow()}>{used ? "回收（在用）" : "移到回收站"}</button>}
       </section>
       {item && <section className="lk-viewer-section"><MediaRepairTools item={item} updated={() => { updated(); void detail.refetch(); }} /></section>}
     </aside>
