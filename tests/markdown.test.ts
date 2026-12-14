@@ -1,5 +1,8 @@
 /// <reference types="vitest/globals" />
-import { renderMarkdown, searchText } from "../src/server/markdown";
+import { parser } from "@lezer/markdown";
+import { visit } from "unist-util-visit";
+import { cjkEmphasis } from "../src/components/admin/editor/styled-source";
+import { renderMarkdown, searchText, validateMarkdown } from "../src/server/markdown";
 
 describe("安全 Markdown 与真实渲染", () => {
   it("支持中文、GFM 表格、Shiki 代码与 KaTeX 公式", async () => {
@@ -10,6 +13,80 @@ describe("安全 Markdown 与真实渲染", () => {
     expect(html).toContain("katex"); expect(html).toContain("<math");
     expect(html).toContain("<mfrac>"); expect(html).toContain("const");
     expect(searchText(source)).toContain("中文");
+  });
+  it.each(["人类如何自处？", "继续！", "一句话。", "方法：", "“你好”", "《小王子》", "（括注）", "C++", "问题?"])("中文紧邻标点时正确加粗：%s", async text => {
+    const source = `前文**${text}**在 AI 时代`;
+    const rendered = await renderMarkdown(source);
+    expect(rendered.html).toBe(`<p>前文<strong>${text}</strong>在 AI 时代</p>`);
+    expect(searchText(source)).toBe(`前文${text}在 AI 时代`);
+  });
+  it("同段多个加粗片段不串联，预览和公开版保留原文边界、链接与行号", async () => {
+    const source = "## 提问\n\n这种情况下，**人类如何自处？**在 AI 那里寻找**“答案”**时，读**[《小王子》](/about)**吧。";
+    const expected = '这种情况下，<strong>人类如何自处？</strong>在 AI 那里寻找<strong>“答案”</strong>时，读<strong><a href="/about">《小王子》</a></strong>吧。';
+    const page = await renderMarkdown(source, undefined, { lineBreaks: "strict" });
+    const preview = await renderMarkdown(source, undefined, { lines: true });
+    expect(page.html).toContain(`<p>${expected}</p>`);
+    expect(preview.html).toContain(`<p data-line="3">${expected}</p>`);
+    expect(preview.sourceHash).toBe(page.sourceHash);
+    expect(searchText(source)).toContain("这种情况下，人类如何自处？在 AI 那里寻找“答案”时，读《小王子》吧。");
+  });
+  it("转义、行内代码、代码块和不配对的星号仍按字面显示，英文强调边界不变", async () => {
+    const literal = "**人类如何自处？**在";
+    const source = ["`" + literal + "`", "\\*\\*人类如何自处？\\*\\*在", "```txt\n" + literal + "\n```", "前**未闭合？在", "中文** 留空？**在", "中文**留空？ **在", "foo**bar!**baz"].join("\n\n");
+    const { html } = await renderMarkdown(source);
+    expect(html).not.toContain("<strong>");
+    expect(html).toContain(`<code>${literal}</code>`);
+    expect(html).toContain(`<p>${literal}</p>`);
+    expect(html).toContain("<p>foo**bar!**baz</p>");
+    expect((await renderMarkdown("前***注意！***后")).html).toBe("<p>前<em><strong>注意！</strong></em>后</p>");
+  });
+  it("标点仍能区分内外层强调，保留单词中的下划线和英文引号边界", async () => {
+    // CommonMark 0.31.2 examples 380, 392, 395 and CJK counterparts.
+    const cases = [
+      ['a**"foo"**', 'a**"foo"**'],
+      ["**(**foo)", "**(**foo)"],
+      ['**foo "*bar*" foo**', '<strong>foo "<em>bar</em>" foo</strong>'],
+      ["**外层（*内层*）**后", "<strong>外层（<em>内层</em>）</strong>后"],
+      ["**甲（__乙__）**", "<strong>甲（<strong>乙</strong>）</strong>"],
+      ["**“问题”**AI", "**“问题”**AI"],
+      ["中__文__字与foo_bar_baz", "中__文__字与foo_bar_baz"],
+      ["**推荐：**React", "<strong>推荐：</strong>React"],
+      ["**问题？**\n下一行", "<strong>问题？</strong>\n下一行"]
+    ];
+    for (const [source, expected] of cases) {
+      expect((await renderMarkdown(source, undefined, { lineBreaks: "strict" })).html, source).toBe(`<p>${expected}</p>`);
+    }
+  });
+  it("加粗后紧接半角冒号属于正文，仍支持链接，图片指令只在块中生效", async () => {
+    const source = "**提示**:请读[说明](/about)，再看**《示例》**。";
+    expect((await renderMarkdown(source)).html).toBe('<p><strong>提示</strong>:请读<a href="/about">说明</a>，再看<strong>《示例》</strong>。</p>');
+    expect(searchText(source)).toBe("提示:请读说明，再看《示例》。");
+    expect((await renderMarkdown("・**㋐**:選択肢１つ目")).html).toBe("<p>・<strong>㋐</strong>:選択肢１つ目</p>");
+    // CommonMark 0.31.2 example 609: a one-letter scheme is ordinary text.
+    expect(searchText("<m:abc>")).toBe("<m:abc>");
+    expect((await renderMarkdown("<m:abc>")).html).not.toContain("<a ");
+    expect((await renderMarkdown('正文:image{src="/media/abc"}')).html).not.toContain("<img");
+    expect(() => validateMarkdown('::unknown{src="/media/abc"}')).toThrow("图片指令");
+  });
+  it("编辑器与服务端的强调层级和源码偏移一致，含扩展汉字、变体选择符和非基本平面符号", () => {
+    const editor = parser.configure(cjkEmphasis);
+    type Span = [string, number | undefined, number | undefined];
+    const inputs = [
+      "情况下，**人类如何自处？**在 AI 时代", "读**《书》**和**“文章”**时", "中文**C++**编程",
+      "前***注意！***后", "**外层（*内层*）**后", "中__文__字", "a**\"foo\"**", "读**[《书》](/about)**时",
+      "𠮷**(姓氏)**在", "大塚\uFE00**(注)**后", "禰\u{E0100}**(注)**后", "例**字”**\u{1F600}a",
+      "aa**\u{1F600}字**。", "a\u{1F600}__a字__。", "`**原样？**在`", "前\\*\\*不加粗？\\*\\*后"
+    ];
+    for (const source of inputs) {
+      const expected: Span[] = [], actual: Span[] = [];
+      visit(validateMarkdown(source), node => {
+        if (node.type === "strong" || node.type === "emphasis") expected.push([node.type, node.position?.start.offset, node.position?.end.offset]);
+      });
+      editor.parse(source).iterate({ enter(node) {
+        if (node.name === "StrongEmphasis" || node.name === "Emphasis") actual.push([node.name === "StrongEmphasis" ? "strong" : "emphasis", node.from, node.to]);
+      } });
+      expect(actual, source).toEqual(expected);
+    }
   });
   it("不执行原始 HTML、JSX、事件属性与危险链接", async () => {
     const { html } = await renderMarkdown("<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n<Component />\n\n[危险链接](javascript:alert%281%29)\n\n![图片](data:image/svg+xml,test)\n\n$\\href{javascript:alert(1)}{x}$");

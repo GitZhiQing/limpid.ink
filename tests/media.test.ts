@@ -154,6 +154,30 @@ describe("Markdown图像排版与公开权限", () => {
     expect(result.html).toContain("每次使用的图注");
     expect(result.html).not.toContain("图片中文描述 layout");
   });
+  it("同一图片可分别设置对齐与宽度，预览和公开页保留原图尺寸、来源与图注", async () => {
+    const source = [
+      `::image{src="/media/${first.id}" align="right" width="63%" caption="图注" source="https://example.test/author"}`,
+      `::image{src="/media/${first.id}" align="left" width="100%"}`,
+      `::image{src="/media/${first.id}" width="1%"}`,
+      '::image{src="https://example.test/remote.png" width="45%" alt="远程"}'
+    ].join("\n\n");
+    const { html } = await renderMarkdown(source, context);
+    expect(html).toContain('class="figure align-right" style="width:63%"');
+    expect(html).toContain('class="figure align-left" style="width:100%"');
+    expect(html).toContain('class="figure align-center" style="width:1%"');
+    expect(html).toContain('class="figure align-center" style="width:45%"');
+    expect(html).toContain('width="1200" height="800"');
+    expect(html).toContain(`data-full-src="/media/${first.id}"`);
+    expect(html).toContain('<figcaption>图注 · <a href="https://example.test/author">来源</a></figcaption>');
+    const preview = await renderMarkdown(source, context, { lines: true });
+    expect(preview.html.replace(/ data-line="\d+"/g, "")).toBe(html);
+  });
+  it("只接受整数百分比和三种对齐，不接受自定义样式、冲突的旧版排版或图组内单图尺寸", () => {
+    for (const attr of ['width="0%"', 'width="-1"', 'width="101%"', 'width="22.5%"', 'width="48px"', 'width="50%;color:red"', 'align="top"', 'layout="wide" width="40%"']) {
+      expect(() => validateMarkdown(`::image{src="/media/${first.id}" ${attr}}`), attr).toThrow("图片指令");
+    }
+    expect(() => validateMarkdown(`:::gallery\n::image{src="/media/${first.id}" width="75%"}\n\n${imageDirective(use(second))}\n:::`)).toThrow("图组使用统一列宽");
+  });
   it("标准Markdown引用式图片也进入尺寸派生和发布引用索引", async () => {
     const source = `![引用式图片][photo]\n\n[photo]: /media/${first.id} "引用图注"`;
     const html = (await renderMarkdown(source, context)).html;

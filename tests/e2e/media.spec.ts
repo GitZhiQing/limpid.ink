@@ -1,9 +1,59 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { randomUUID, createHash } from "node:crypto";
 import sharp from "sharp";
-import { origin, session } from "./support";
+import { createArticle, origin, session, uploadImage } from "./support";
 import { artifact } from "../support/scratch";
 import { auditFocus } from "./control-audit";
+
+// Check actual layout, not just the presence of the Markdown attributes.
+async function expectPlacement(figure: Locator, percent: number, align: "left" | "center" | "right") {
+  await expect(figure).toBeVisible();
+  await expect.poll(() => figure.evaluate((element, { percent, align }) => {
+    const parent = element.parentElement!.getBoundingClientRect(), box = element.getBoundingClientRect();
+    const target = parent.width * percent / 100;
+    const offset = (parent.width - target) * (align === "left" ? 0 : align === "right" ? 1 : 0.5);
+    return Math.max(Math.abs(box.width - target), Math.abs(box.left - parent.left - offset),
+      Math.abs(element.querySelector("img")!.getBoundingClientRect().width - target));
+  }, { percent, align })).toBeLessThan(1);
+}
+
+test("旧图保留原排版，窄屏可改百分比、恢复默认和重新编辑", async ({ page, context }) => {
+  await session(context);
+  const id = randomUUID().slice(0, 8);
+  const media = await uploadImage(context.request, `旧图-${id}.png`, await sharp({ create: { width: 600, height: 900, channels: 3, background: "#6a8879" } }).png().toBuffer());
+  const src = `/media/${media.id}`;
+  const markdown = `::image{src="${src}" layout="portrait" alt="旧照片" caption="旧图注"}`;
+  const article = await createArticle(context.request, { title: "旧文排版", slug: `legacy-image-${id}`, markdown });
+  const saved = async () => (await (await context.request.get(`/api/admin/posts/${article.id}`)).json()).draft.markdown;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/admin/posts/${article.id}`);
+  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await expect(page.locator(".preview-shell .figure.portrait")).toHaveCSS("width", "420px");
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const thumb = page.locator(".cm-image-thumb"), pop = page.getByRole("dialog", { name: "图片的排版和说明" });
+  await thumb.click();
+  await expect(pop).toContainText("沿用旧版竖图");
+  expect(await pop.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await pop.getByRole("textbox", { name: "图注" }).fill("新图注");
+  await page.keyboard.press("Enter");
+  await expect.poll(saved).toContain('layout="portrait" alt="旧照片" caption="新图注"');
+  await thumb.click();
+  await pop.getByRole("button", { name: "50%", exact: true }).click();
+  await pop.getByRole("button", { name: "居左", exact: true }).click();
+  const field = pop.getByRole("spinbutton", { name: "图片宽度百分比" });
+  await field.fill("101");
+  await expect(pop.getByRole("alert")).toContainText("1 到 100");
+  await page.keyboard.press("Escape");
+  await expect.poll(saved).toContain('align="left" width="50%"');
+  await page.reload();
+  await thumb.click();
+  await expect(field).toHaveValue("50");
+  await expect(pop.getByRole("button", { name: "居左" })).toHaveAttribute("aria-pressed", "true");
+  await pop.getByRole("button", { name: "恢复默认" }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(saved).toBe(`![旧照片](${src} "新图注")`);
+});
 
 test("真实媒体上传、文章图组、小记排序、公开权限与安全回收", async ({ page, context, browser }) => {
   test.setTimeout(120000);
@@ -56,17 +106,27 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await thumbs.nth(1).click();
     const imagePop = page.getByRole("dialog", { name: "图片的排版和说明" });
     await auditFocus(page, "图片的排版和说明", imagePop);
-    await imagePop.getByRole("button", { name: "竖图", exact: true }).click();
+    const widthField = imagePop.getByRole("spinbutton", { name: "图片宽度百分比" });
+    await expect(widthField).toHaveValue("100");
+    await expect(imagePop.getByRole("button", { name: "居中" })).toHaveAttribute("aria-pressed", "true");
+    await imagePop.getByRole("button", { name: "50%", exact: true }).click();
+    await expectPlacement(page.locator(".preview-shell .figure.align-center"), 50, "center");
+    await imagePop.getByRole("button", { name: "居左" }).click();
+    await expectPlacement(page.locator(".preview-shell .figure.align-left"), 50, "left");
+    await imagePop.getByRole("button", { name: "居右" }).click();
+    await widthField.fill("63");
+    await widthField.press("Enter");
+    await expectPlacement(page.locator(".preview-shell .figure.align-right"), 63, "right");
     await imagePop.getByRole("textbox", { name: "描述" }).fill("竖图的完整比例");
     await imagePop.getByRole("textbox", { name: "图注" }).fill("只属于当前文章的图注");
     await page.keyboard.press("Enter");
     await expect(imagePop).toHaveCount(0);
     // Inserting and changing an image are edits like any other; autosave stores them.
     await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 })
-      .toContain(`::image{src="/media/${tall.id}" layout="portrait" alt="竖图的完整比例" caption="只属于当前文章的图注" source=""}`);
+      .toContain(`::image{src="/media/${tall.id}" align="right" width="63%" alt="竖图的完整比例" caption="只属于当前文章的图注" source=""}`);
     await expect(page.getByTestId("save-status")).toContainText("已保存到 SQLite");
     const saved = await (await context.request.get(`/api/admin/posts/${post.id}`)).json();
-    await expect(page.locator(".preview-shell .figure.portrait img")).toHaveAttribute("height", "1000");
+    await expect(page.locator(".preview-shell .figure.align-right img")).toHaveAttribute("height", "1000");
     // Undo takes the popover's change back as one step.
     await editor.click(); await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).not.toContain("只属于当前文章的图注");
@@ -89,6 +149,8 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain('columns="2"');
     // In a gallery the popover sets the columns instead of a layout.
     await thumbs.last().click();
+    await expect(imagePop.getByRole("group", { name: "图片对齐" })).toHaveCount(0);
+    await expect(widthField).toHaveCount(0);
     await imagePop.getByRole("button", { name: "三列", exact: true }).click();
     await page.keyboard.press("Escape");
     await expect.poll(async () => (await (await context.request.get(`/api/admin/posts/${post.id}`)).json()).draft.markdown, { timeout: 10000 }).toContain('columns="3"');
@@ -103,14 +165,16 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     const reader = await anonymous.newPage();
     for (const width of [1280, 390, 320]) {
       await reader.setViewportSize({ width, height: 900 }); await reader.goto(`${origin}/posts/${post.draft.slug}`);
-      await expect(reader.locator(".figure.portrait img")).toBeVisible();
-      await expect.poll(() => reader.locator(".figure.portrait img").evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+      await expect(reader.locator(".figure.align-right img")).toBeVisible();
+      await expect.poll(() => reader.locator(".figure.align-right img").evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
       expect(await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-      expect((await reader.locator(".figure.portrait").boundingBox())!.width).toBeLessThanOrEqual(420);
+      await expectPlacement(reader.locator(".figure.align-right"), 63, "right");
+      const picture = (await reader.locator(".figure.align-right img").boundingBox())!;
+      expect((picture.width - 2) / (picture.height - 2)).toBeCloseTo(600 / 1000, 2);
       await reader.screenshot({ path: artifact(`media-reading-${width}.png`), fullPage: true });
     }
     // The viewer fills the window and centres the original image, at desktop and phone widths.
-    const view = reader.locator(".figure.portrait .image-trigger");
+    const view = reader.locator(".figure.align-right .image-trigger");
     const viewerImage = reader.locator(".image-viewer[open] .image-viewer-stage img");
     for (const width of [1280, 390]) {
       await reader.setViewportSize({ width, height: 900 });
@@ -153,7 +217,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await expect(reader.locator(".image-grid .image-trigger").first()).toBeFocused();
     // Changes to default media metadata cannot silently change the public revision's caption.
     const update = await context.request.patch(`/api/admin/media/${tall.id}`, { headers: { Origin: origin }, data: { expectedVersion: tall.version, values: { alt: "新默认描述", caption: "新默认图注", source: "" } } }); expect(update.status()).toBe(200);
-    await reader.reload(); await expect(reader.locator(".figure.portrait figcaption")).toHaveText("只属于当前文章的图注");
+    await reader.reload(); await expect(reader.locator(".figure.align-right figcaption")).toHaveText("只属于当前文章的图注");
     const withdrawn = await context.request.post(`/api/admin/posts/${post.id}/unpublish`, { headers: { Origin: origin }, data: { expectedVersion: published.version } }); expect(withdrawn.status()).toBe(200);
     expect((await anonymous.request.get(`${origin}/media/${wide.id}`)).status()).toBe(404);
     const blockedRecycle = await context.request.delete(`/api/admin/media/${wide.id}`, { headers: { Origin: origin }, data: { expectedVersion: wide.version } }); expect(blockedRecycle.status()).toBe(409);

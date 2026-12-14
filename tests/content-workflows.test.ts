@@ -54,6 +54,10 @@ it("只改图片目的地，代码、描述、图注里的相同地址保持原�
   const source = '![caption /media/id](/media/id "图注 /media/id")\n\n```md\n![代码](/media/id)\n```\n\n[ref]: /media/id\n![引用][ref]';
   const changed = rewriteImageDestinations(source, () => "../media/new.png"); expect(changed).toContain('![caption /media/id](../media/new.png "图注 /media/id")'); expect(changed).toContain('![代码](/media/id)'); expect(changed).toContain('[ref]: ../media/new.png');
 });
+it("重写单图路径时保留百分比、对齐和图片说明", () => {
+  const line = '::image{src="/media/id" align="right" width="63%" alt="图" caption="图注" source="https://example.test/"}';
+  expect(rewriteImageDestinations(line, () => "../media/new.png")).toBe(line.replace("/media/id", "../media/new.png"));
+});
 it("受控 tar.gz 包校验、重复路径、链接和穿越均被拒绝", () => {
   const archive = packArchive(new Map([["posts/first.md", Buffer.from("first")]])); expect(unpackArchive(archive).get("posts/first.md")!.toString()).toBe("first");
   expect(() => packArchive(new Map([["../outside", Buffer.from("bad")]]))).toThrow();

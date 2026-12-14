@@ -23,7 +23,7 @@ class Thumb extends WidgetType {
     button.type = "button";
     button.className = "cm-image-thumb";
     button.setAttribute("aria-label", `调整图片${this.alt ? `“${this.alt}”` : ""}的排版和说明`);
-    button.title = "排版、描述和图注";
+    button.title = "调整图片对齐、宽度和说明";
     const image = document.createElement("img");
     image.src = this.src; image.alt = ""; image.loading = "lazy"; image.decoding = "async";
     image.addEventListener("error", () => { button.dataset.failed = ""; });

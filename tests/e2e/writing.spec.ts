@@ -9,7 +9,7 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
   const original = await (await request.get("/api/admin/settings")).json();
   const suffix = randomUUID().slice(0, 8);
   const first = `测试文本${suffix}`;
-  const markdown = `${first}\n第二行\n\n下一段`;
+  const markdown = `${first}\n第二行\n\n读**《小王子》**时`;
   const article = await publishArticle(request, await createArticle(request, { title: `换行 ${suffix}`, slug: `breaks-${suffix}`, markdown }));
   const saved = async () => (await (await request.get(`/api/admin/posts/${article.id}`)).json()).draft;
   const api = async () => (await (await request.get(`/api/posts/${article.slug}`)).json()).html as string;
@@ -21,10 +21,14 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     await page.getByRole("button", { name: "分栏", exact: true }).click();
     await expect(preview.locator("p")).toHaveCount(2);
     await expect(preview.locator("br")).toHaveCount(1);
-    expect(await api()).toContain(first + "<br>");
-    expect(await (await request.get("/rss.xml")).text()).toContain(first + "&lt;br&gt;");
+    const html = await api(), rss = await (await request.get("/rss.xml")).text();
+    expect(html).toContain(first + "<br>");
+    expect(html).toContain("读<strong>《小王子》</strong>时");
+    expect(rss).toContain(first + "&lt;br&gt;");
+    expect(rss).toContain("读&lt;strong&gt;《小王子》&lt;/strong&gt;时");
     await reader.goto(`/posts/${article.slug}`);
     await expect(reader.locator(".prose p br")).toHaveCount(1);
+    await expect(reader.locator(".prose strong")).toHaveText("《小王子》");
     const toggle = page.getByRole("switch", { name: "严格换行", exact: true });
     const chooseStrict = async () => {
       await page.getByRole("button", { name: "更多操作" }).click();
@@ -107,7 +111,7 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
   const posts = async () => (await (await request.get("/api/admin/posts?status=all")).json()).items.map((item: { id: string }) => item.id);
   const ids = await posts();
   const tag = `我的介绍${randomUUID().slice(0, 8)}`;
-  const markdown = `**${tag}**\n\n## 写作缘起\n\n这里是正文。`;
+  const markdown = `**${tag}**:关于我\n\n## 写作缘起\n\n这种情况下，**人类如何自处？**在 AI 那里寻找答案。`;
   const body = page.locator(".cm-content");
   const update = page.getByRole("button", { name: "更新公开版", exact: true });
   try {
@@ -131,7 +135,8 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
     expect(await (await reader.get("/about")).text()).not.toContain(tag);
     expect(await (await request.get("/api/admin/settings")).text()).not.toContain(tag);
     await page.getByRole("button", { name: "分栏", exact: true }).click();
-    await expect(page.locator(".preview-shell strong")).toHaveText(tag);
+    await expect(page.locator(".preview-shell strong")).toHaveText([tag, "人类如何自处？"]);
+    await expect(body.getByText("人类如何自处？", { exact: true })).toHaveCSS("font-weight", "600");
     await expect(page.locator(".preview-shell .article-meta")).toHaveCount(0);
     await page.getByRole("button", { name: "编辑", exact: true }).click();
     await page.goto("/admin/settings/site#about");
@@ -144,7 +149,9 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
     await expect(page.locator(".preview-shell .page-heading")).toHaveText("关于");
     await update.click();
     await expect(page.getByRole("button", { name: "已发布", exact: true })).toBeDisabled();
-    expect(await (await reader.get("/about")).text()).toContain(`<strong>${tag}</strong>`);
+    const published = await (await reader.get("/about")).text();
+    expect(published).toContain(`<strong>${tag}</strong>:关于我`);
+    expect(published).toContain("这种情况下，<strong>人类如何自处？</strong>在 AI 那里寻找答案。");
     for (const path of ["/", "/archive", "/rss.xml"]) expect(await (await reader.get(path)).text()).not.toContain(tag);
     expect(await posts()).toEqual(ids);
     await page.getByRole("button", { name: "编辑", exact: true }).click();

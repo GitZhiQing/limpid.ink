@@ -1,10 +1,6 @@
 import { createHash } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
-import remarkDirective from "remark-directive";
 import remarkRehype from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -20,14 +16,14 @@ import { markdownParser, validateImageSyntax, documentMediaIds, directiveAttribu
 import { imageRecordMap, assertMediaReady } from "./media";
 import { getDatabase, type DatabaseContext } from "./db";
 import { mediaUrl } from "@/lib/media";
+import { defaultPlacement } from "@/lib/image-line";
 
 const MARKDOWN_BYTE_LIMIT = 256 * 1024;
-const parser = markdownParser;
 
 export function validateMarkdown(source: string) {
   if (Buffer.byteLength(source, "utf8") > MARKDOWN_BYTE_LIMIT) throw new AppError(413, "MARKDOWN_TOO_LARGE", "Markdown 正文最多 256KiB。");
   if (source.split("\n").some(line => line.length > 20000)) throw new AppError(413, "MARKDOWN_LINE_TOO_LONG", "单行内容过长，请拆分后再试。");
-  const tree = parser.parse(source);
+  const tree = markdownParser.parse(source);
   validateImageSyntax(tree);
   let nodes = 0;
   let math = 0;
@@ -141,6 +137,7 @@ const sanitizeSchema: typeof defaultSchema = {
     code: ["className"],
     button: [["type", "button"], "className", "dataCodeCopy", "dataImageView", "dataFullSrc", "ariaLabel"],
     img: ["src", "srcSet", "sizes", "alt", "width", "height", "loading", "decoding", "dataFullSrc"],
+    figure: [["style", /^width:(?:[1-9]\d?|100)%$/]],
     math: ["xmlns", "display"],
     annotation: ["encoding"],
     svg: ["width", "height", "viewBox", "xmlns", "preserveAspectRatio"],
@@ -187,13 +184,12 @@ function mediaPlugin(records: ReturnType<typeof imageRecordMap>) {
     return {
       src: mediaUrl(id, square ? "thumb" : widths.at(-1)?.key),
       srcSet: square ? undefined : widths.map(item => `${mediaUrl(id, item.key)} ${item.width}w`).join(", "),
-      sizes: "(max-width: 640px) calc(100vw - 64px), 740px",
+      sizes: square ? undefined : "auto, (max-width: 640px) calc(100vw - 64px), 740px",
       width: square ? 320 : info.width, height: square ? 320 : info.height,
       loading: "lazy", decoding: "async", dataFullSrc: mediaUrl(id)
     };
   }
   return () => (tree: MarkdownRoot) => {
-    validateImageSyntax(tree);
     visit(tree, (node, _index, parent) => {
       if (node.type === "image") {
         node.data ??= {}; node.data.hProperties = properties(node.url);
@@ -211,7 +207,14 @@ function mediaPlugin(records: ReturnType<typeof imageRecordMap>) {
           { type: "text", value: attrs.caption },
           ...(attrs.source ? [{ type: "text" as const, value: attrs.caption ? " · " : "" }, { type: "element" as const, tagName: "a", properties: { href: attrs.source }, children: [{ type: "text" as const, value: "来源" }] }] : [])
         ] });
-        node.data ??= {}; node.data.hName = "figure"; node.data.hProperties = { className: ["figure", attrs.layout] }; node.data.hChildren = children;
+        // Keep intrinsic pixel dimensions on the image. Size and align the whole figure instead.
+        const placed = !square && (attrs.align !== undefined || attrs.width !== undefined);
+        node.data ??= {};
+        node.data.hName = "figure";
+        node.data.hProperties = placed
+          ? { className: ["figure", `align-${attrs.align ?? defaultPlacement.align}`], style: `width:${attrs.width ?? defaultPlacement.width}%` }
+          : { className: ["figure", attrs.layout] };
+        node.data.hChildren = children;
       }
     });
   };
@@ -257,11 +260,15 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
   wait?: boolean; lines?: boolean; lineBreaks?: LineBreaks;
 } = {}) {
   const hash = sourceHash(source);
-  const publicKey = `${hash}:${lineBreaks}`;
+  // Version the grammar separately from the source hash: development reloads retain this cache.
+  const publicKey = `md2:${hash}:${lineBreaks}`;
   const cacheKey = lines ? `${publicKey}:lines` : publicKey;
-  // A source rendered before already passed validation; only its image records need checking again.
+  // Share one validated tree between media discovery and rendering. Never cache the
+  // mutable tree across requests; a cache hit only needs to recheck image records.
+  let tree: MarkdownRoot | undefined;
+  const parsed = () => tree ??= validateMarkdown(source);
   const known = renders.cache.get(cacheKey) ?? renders.cache.get(publicKey);
-  const ids = known?.ids ?? documentMediaIds(validateMarkdown(source));
+  const ids = known?.ids ?? documentMediaIds(parsed());
   const database = ids.length ? context ?? getDatabase() : null;
   if (database) assertMediaReady(database, ids, false);
   const records = database ? imageRecordMap(database, ids) : new Map();
@@ -277,7 +284,7 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
     const slot = takeSlot(wait);
     const task = (async () => {
       await slot;
-      try { return await renderHtml(source, records, lines, lineBreaks); } finally { releaseSlot(); }
+      try { return await renderHtml(parsed(), source, records, lines, lineBreaks); } finally { releaseSlot(); }
     })();
     renders.running.set(key, task);
     void task.then(html => remember(cacheKey, { ids, records: recordKey, html }), () => undefined).finally(() => renders.running.delete(key));
@@ -286,11 +293,10 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
   return { html: await running, sourceHash: hash };
 }
 
-async function renderHtml(source: string, records: ReturnType<typeof imageRecordMap>, lines: boolean, lineBreaks: LineBreaks) {
+async function renderHtml(tree: MarkdownRoot, source: string, records: ReturnType<typeof imageRecordMap>, lines: boolean, lineBreaks: LineBreaks) {
   const start = performance.now();
   // Raw HTML/JSX is never parsed into elements. Only the renderer creates styles and math nodes.
-  const result = await unified()
-    .use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
+  const renderer = unified()
     .use(mediaPlugin(records))
     .use(lineBreaks === "preserve" ? preserveLineBreaks : () => undefined)
     .use(remarkRehype, { allowDangerousHtml: false })
@@ -299,8 +305,8 @@ async function renderHtml(source: string, records: ReturnType<typeof imageRecord
     .use(rehypeKatex, { trust: false, strict: "ignore", maxExpand: 1000, maxSize: 10, output: "htmlAndMathml" })
     .use(figurePlugin)
     .use(rehypeSanitize, lines ? previewSchema : sanitizeSchema)
-    .use(rehypeStringify)
-    .process(source);
+    .use(rehypeStringify);
+  const html = renderer.stringify(await renderer.run(tree, source));
   if (performance.now() - start > 5000) throw new AppError(413, "RENDER_BUDGET_EXCEEDED", "正文渲染耗时超限，请简化内容后重试。");
-  return String(result);
+  return html;
 }

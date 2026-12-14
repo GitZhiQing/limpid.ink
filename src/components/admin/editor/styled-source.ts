@@ -4,10 +4,50 @@ import { RangeSetBuilder, type EditorState, type Text } from "@codemirror/state"
 import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewUpdate } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
+import { InlineContext, type MarkdownConfig } from "@lezer/markdown";
+import {
+  classifyCharacter, classifyPrecedingCharacter, isCjk, isCjkOrIvs, isCodeHighSurrogate, isCodeLowSurrogate,
+  isNonCjkPunctuation, isSpaceOrPunctuation, isUnicodeWhitespace
+} from "micromark-extension-cjk-friendly-util";
 
 /* Styled source (the iA Writer way): every character stays; the marks (`#` `**` `>` `-`,
    link brackets, fences) are faint, headings are larger by level, bold and italic show as such, link
    text is blue and its address faint. Code, formulas and image directives are set in the mono face. */
+
+// Lezer positions count UTF-16 units; both sides of a delimiter need whole code points.
+function codePointBefore(text: string, offset: number) {
+  if (offset <= 0) return null;
+  const last = text.charCodeAt(offset - 1);
+  if (offset > 1 && isCodeLowSurrogate(last) && isCodeHighSurrogate(text.charCodeAt(offset - 2))) {
+    return text.codePointAt(offset - 2) ?? null;
+  }
+  return last;
+}
+
+// CommonMark §6.2 with the same CJK character classes as remark-cjk-friendly (#650).
+// Replace only flanking detection. Lezer still pairs runs, splits *** and handles nesting.
+export const cjkEmphasis: MarkdownConfig = {
+  parseInline: [{
+    name: "Emphasis",
+    parse(cx, marker, start) {
+      const star = marker === 42; // '*'
+      if (!star && marker !== 95) return -1; // '_'
+      let end = start + 1;
+      while (cx.char(end) === marker) end++;
+      const offset = start - cx.offset;
+      const previous = codePointBefore(cx.text, offset);
+      // The extra lookbehind is only used for a general-use variation selector.
+      const before = classifyPrecedingCharacter(classifyCharacter(previous), () => codePointBefore(cx.text, offset - 1), previous);
+      const after = classifyCharacter(cx.text.codePointAt(end - cx.offset) ?? null);
+      const cjk = isCjkOrIvs(before) || isCjk(after);
+      const left = !isUnicodeWhitespace(after) && (cjk || !isNonCjkPunctuation(after) || isSpaceOrPunctuation(before));
+      const right = !isUnicodeWhitespace(before) && (cjk || !isNonCjkPunctuation(before) || isSpaceOrPunctuation(after));
+      return cx.addDelimiter(star ? InlineContext.emphasisAsterisk : InlineContext.emphasisUnderscore, start, end,
+        left && (star || !right || isSpaceOrPunctuation(before)),
+        right && (star || !left || isSpaceOrPunctuation(after)));
+    }
+  }]
+};
 
 const marks = "var(--editor-marker)";
 const sourceHighlight = HighlightStyle.define([

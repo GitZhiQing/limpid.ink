@@ -124,14 +124,37 @@
 .markdown-editor .cm-slash-menu .cm-completionMatchedText { text-decoration: none; }
 
 /* The image popover (from a thumbnail) and the insert popover (from /图片). */
-.lk-image-pop { width: 320px; }
-.lk-image-form { display: grid; gap: 8px; padding: 6px; }
+.lk-image-pop { width: 344px; }
+.lk-image-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 8px; }
 .lk-image-layouts { justify-self: start; margin-bottom: 2px; }
+.lk-image-placement { display: grid; gap: 9px; min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--lk-line); margin-bottom: 3px; }
+.lk-image-placement .lk-segments { display: flex; min-width: 0; }
+.lk-image-placement .lk-segments > button { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 2px; gap: 4px; white-space: nowrap; }
+.lk-image-placement .lk-segments > button:hover:not([aria-pressed="true"]) { background: var(--lk-hover); }
+.lk-image-placement .icon { font-size: 16px; }
+.lk-image-width { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) 60px; gap: 8px; }
+.lk-image-width .lk-segments button { font-size: 12px; font-variant-numeric: tabular-nums; }
+.lk-image-percent { position: relative; }
+.lk-image-percent input[type="number"] { height: 34px; padding: 0 20px 0 2px; text-align: right; appearance: textfield; font-variant-numeric: tabular-nums; }
+.lk-image-percent input::-webkit-inner-spin-button, .lk-image-percent input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.lk-image-percent span { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.lk-image-hint { margin: 0; color: var(--lk-muted); font-size: var(--fs-xs); }
+.lk-image-placement footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.lk-image-reset { flex: none; color: var(--lk-link); font-size: var(--fs-xs); padding: 2px 0 2px 6px; }
+.lk-image-reset:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 2px; }
+.lk-image-reset:disabled { color: var(--lk-muted); }
 .lk-image-field { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--lk-muted); font-size: 12px; }
 .lk-image-field input { width: 100%; height: 30px; font-size: 13px; }
 /* An invalid field turns its reserved 2px border red, focused or not, like the focus ring it replaces. */
 .lk-image-field input[aria-invalid] { border-color: var(--lk-danger); }
 .lk-image-error { margin: 0; color: var(--lk-danger); font-size: 12px; }
+@media (max-width: 640px), (pointer: coarse) {
+  .lk-image-form { padding: 6px; }
+  .lk-image-field { grid-template-columns: 28px minmax(0, 1fr); gap: 6px; }
+  .lk-image-form .lk-segments > button, .lk-image-reset { min-height: 38px; }
+  .lk-image-field input, .lk-image-percent input[type="number"] { height: 44px; font-size: 16px; }
+  .lk-image-width { gap: 4px; }
+}
 .lk-pop-note { margin: 6px; color: var(--lk-muted); font-size: 13px; }
 .lk-insert-pop { width: 372px; }
 .lk-insert { display: grid; gap: 8px; padding: 6px; }

@@ -1,15 +1,26 @@
-import { directiveAttribute, type ImageLayout } from "./media";
+import { z } from "zod";
 
-/** One image on a line of its own, as the editor shows it: a thumbnail at the end of the line, and a
- *  popover that rewrites the line. Two spellings: plain Markdown `![描述](地址 "图注")` for an ordinary
- *  image, the `::image{…}` directive when it has a layout or a source. */
-export type ImageLine = { syntax: "markdown" | "directive"; src: string; alt: string; caption: string; source: string; layout: ImageLayout };
-export type ImageValues = Omit<ImageLine, "syntax">;
+// Both the editor and the renderer read the same per-occurrence attributes. Keep old
+// layouts intact until the author explicitly chooses an alignment or a width.
+export const imageWidth = z.string().regex(/^(?:[1-9]\d?|100)%?$/).transform(value => Number.parseInt(value, 10));
+export const imageAttributes = z.object({
+  src: z.string().min(1),
+  layout: z.enum(["normal", "portrait", "screenshot", "wide"]).default("normal"),
+  align: z.enum(["left", "center", "right"]).optional(),
+  width: imageWidth.optional(),
+  alt: z.string().max(300).default(""),
+  caption: z.string().max(500).default(""),
+  source: z.string().max(500).default("")
+}).strict().refine(image => image.layout === "normal" || (image.align === undefined && image.width === undefined));
+export type ImageValues = z.infer<typeof imageAttributes>;
+export type ImageLine = ImageValues & { syntax: "markdown" | "directive" };
+export type ImageAlign = NonNullable<ImageValues["align"]>;
+export const defaultPlacement = { align: "center", width: 100 } as const;
 
 const MARKDOWN = /^!\[((?:\\.|[^\\\]])*)\]\(([^\s()]+)(?:\s+"((?:\\.|[^\\"])*)")?\)$/;
 const DIRECTIVE = /^::image\{(.*)\}$/;
 const ATTRIBUTE = /([A-Za-z][\w-]*)=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`}]+))/g;
-const layouts: readonly ImageLayout[] = ["normal", "portrait", "screenshot", "wide"];
+const directiveAttribute = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replace(/[\r\n]+/g, " ");
 const entities: Record<string, string> = { quot: "\"", amp: "&", lt: "<", gt: ">", apos: "'", "#39": "'" };
 const decode = (value: string) => value.replace(/&(quot|amp|lt|gt|apos|#39);/g, (_, name: string) => entities[name]);
 const unescape = (value: string) => value.replace(/\\(.)/g, "$1");
@@ -22,19 +33,30 @@ export function parseImageLine(text: string): ImageLine | null {
   if (!directive) return null;
   const values: Record<string, string> = {};
   for (const match of directive[1].matchAll(ATTRIBUTE)) values[match[1]] = decode(match[2] ?? match[3] ?? match[4] ?? "");
-  if (!values.src) return null;
-  return { syntax: "directive", src: values.src, alt: values.alt ?? "", caption: values.caption ?? "", source: values.source ?? "", layout: layouts.find(value => value === values.layout) ?? "normal" };
+  const result = imageAttributes.safeParse(values);
+  return result.success ? { syntax: "directive", ...result.data } : null;
+}
+
+function customPlacement(image: ImageValues) {
+  return (image.align ?? defaultPlacement.align) !== defaultPlacement.align || (image.width ?? defaultPlacement.width) !== defaultPlacement.width;
+}
+
+export function formatImageDirective(image: ImageValues) {
+  const placement = customPlacement(image)
+    ? `align="${image.align ?? defaultPlacement.align}" width="${image.width ?? defaultPlacement.width}%"`
+    : `layout="${image.layout}"`;
+  return `::image{src="${directiveAttribute(image.src)}" ${placement} alt="${directiveAttribute(image.alt)}" caption="${directiveAttribute(image.caption)}" source="${directiveAttribute(image.source)}"}`;
 }
 
 /** The line for an image. Inside a gallery it is always the directive (a gallery only holds those);
  *  elsewhere an ordinary image without a source is plain Markdown, as when it was inserted. */
 export function formatImageLine(image: ImageValues, inGallery = false) {
-  if (!inGallery && image.layout === "normal" && !image.source && !/[\s()]/.test(image.src)) {
+  if (!inGallery && image.layout === "normal" && !customPlacement(image) && !image.source && !/[\s()]/.test(image.src)) {
     const alt = image.alt.replace(/[\\[\]]/g, "\\$&").replace(/[\r\n]+/g, " ");
     const caption = image.caption.replaceAll("\\", "\\\\").replaceAll("\"", "\\\"").replace(/[\r\n]+/g, " ");
     return `![${alt}](${image.src}${caption ? ` "${caption}"` : ""})`;
   }
-  return `::image{src="${directiveAttribute(image.src)}" layout="${image.layout}" alt="${directiveAttribute(image.alt)}" caption="${directiveAttribute(image.caption)}" source="${directiveAttribute(image.source)}"}`;
+  return formatImageDirective(image);
 }
 
 export type Gallery = { line: number; columns: 2 | 3 };

@@ -26,6 +26,21 @@ describe("图片行：读出和写回", () => {
     // In a gallery it stays a directive.
     expect(formatImageLine({ ...image, layout: "normal", source: "" }, true)).toMatch(/^::image\{/);
   });
+  it("单图对齐、宽度和说明能在编辑器与服务端间往返，默认值恢复为普通 Markdown", () => {
+    const plain = { src: id, layout: "normal" as const, alt: "窗边 [光]", caption: '光线 "明暗" & 颜色', source: "" };
+    for (const align of ["left", "center", "right"] as const) {
+      const image = { ...plain, align, width: 63, source: "https://example.test/?a=1&b=2" };
+      const line = formatImageLine(image);
+      expect(line).toContain(`align="${align}" width="63%"`);
+      expect(parseImageLine(line)).toEqual({ syntax: "directive", ...image });
+      expect(directiveAttributes(markdownParser.parse(line).children[0])).toEqual(image);
+    }
+    expect(formatImageLine({ ...plain, width: 100, align: "center" })).toBe(formatImageLine(plain));
+    expect(formatImageLine({ ...plain, width: 100, align: "right" })).toContain('align="right" width="100%"');
+    expect(parseImageLine(`::image{src="${id}" width=37 align=left}`)).toMatchObject({ align: "left", width: 37 });
+    expect(parseImageLine(`::image{src="${id}" width="101%"}`)).toBeNull();
+    expect(parseImageLine(`::image{src="${id}" align="other"}`)).toBeNull();
+  });
   it("不是单独一行的图片就不算", () => {
     expect(parseImageLine(`文字 ![图](${id})`)).toBeNull();
     expect(parseImageLine("::image{alt=\"没有地址\"}")).toBeNull();

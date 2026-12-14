@@ -1,17 +1,23 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
+import remarkCjkFriendly from "remark-cjk-friendly/parseOnly";
 import remarkMath from "remark-math";
-import remarkDirective from "remark-directive";
+import { directive } from "micromark-extension-directive";
+import { directiveFromMarkdown } from "mdast-util-directive";
 import { visit } from "unist-util-visit";
-import { z } from "zod";
+import { imageAttributes, type ImageValues } from "@/lib/image-line";
 import type { Root, RootContent } from "mdast";
 import { AppError } from "./errors";
 import { mediaIdSchema } from "@/lib/media";
 
-export const markdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective);
-export type ImageDirectiveAttributes = { src: string; layout: "normal" | "portrait" | "screenshot" | "wide"; alt: string; caption: string; source: string };
-const attributes = z.object({ src: z.string().min(1), layout: z.enum(["normal", "portrait", "screenshot", "wide"]).default("normal"), alt: z.string().max(300).default(""), caption: z.string().max(500).default(""), source: z.string().max(500).default("") }).strict();
+// Extend delimiter recognition, never rewrite the source: media and preview offsets must stay exact.
+export const markdownParser = unified()
+  .use(remarkParse).use(remarkGfm).use(remarkCjkFriendly).use(remarkMath)
+  // Only ::image and :::gallery are directives. An inline colon (e.g. **label**:text) is prose.
+  .data("micromarkExtensions", [{ flow: directive().flow }])
+  .data("fromMarkdownExtensions", [directiveFromMarkdown()]);
+
 export function localMediaId(src: string) {
   if (!src.startsWith("/media/")) return null;
   const value = mediaIdSchema.safeParse(src.slice(7));
@@ -25,17 +31,17 @@ export function validateImageSource(src: string, strict = false) {
   if (strict) throw new AppError(400, "INVALID_IMAGE_SOURCE", "图片须来自媒体库或完整 HTTP(S) 地址。");
   return null;
 }
-export function directiveAttributes(node: RootContent): ImageDirectiveAttributes {
+export function directiveAttributes(node: RootContent): ImageValues {
   try {
     if (node.type !== "leafDirective" || node.name !== "image" || node.children.length) throw new Error();
-    const value = attributes.parse(node.attributes ?? {});
+    const value = imageAttributes.parse(node.attributes ?? {});
     validateImageSource(value.src, true);
     if (value.source && !/^https?:\/\//i.test(value.source)) throw new Error();
     if (value.source) validateImageSource(value.source, true);
     return value;
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError(400, "INVALID_IMAGE_DIRECTIVE", "图片指令只支持 src、layout、alt、caption、source；不允许脚本、样式或其他属性。");
+    throw new AppError(400, "INVALID_IMAGE_DIRECTIVE", "请检查图片指令：对齐方式为 left、center 或 right，宽度为 1%–100% 的整数，不与旧版排版混用。只支持 src、align、width、alt、caption、source 和旧版 layout。");
   }
 }
 export function validateImageSyntax(tree: Root) {
@@ -48,9 +54,15 @@ export function validateImageSyntax(tree: Root) {
     }
   });
   let images = 0;
-  visit(tree, node => {
+  visit(tree, (node, _index, parent) => {
     if (node.type === "image") { images++; validateImageSource(node.url); }
-    if (node.type === "leafDirective") { directiveAttributes(node); images++; }
+    if (node.type === "leafDirective") {
+      const attrs = directiveAttributes(node);
+      if (parent?.type === "containerDirective" && (attrs.align !== undefined || attrs.width !== undefined)) {
+        throw new AppError(400, "INVALID_GALLERY", "图组使用统一列宽，请移除单张图片的 align 和 width。");
+      }
+      images++;
+    }
     if (node.type === "textDirective") throw new AppError(400, "INVALID_IMAGE_DIRECTIVE", "不支持行内指令，请使用后台插入的图片块。");
     if (node.type === "containerDirective") {
       const keys = Object.keys(node.attributes ?? {});

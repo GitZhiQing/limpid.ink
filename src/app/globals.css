@@ -352,6 +352,11 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 .image-trigger { display: block; width: 100%; padding: 0; }
 .image-trigger:focus-visible { outline: 2px solid var(--color-link); outline-offset: 4px; }
 .prose figcaption { margin-top: 9px; color: var(--color-muted); font: 12px/1.7 var(--font-sans); }
+/* Width is relative to the text column. Keep the caption and the full-size trigger together. */
+.prose .figure.align-left { margin-right: auto; }
+.prose .figure.align-center { margin-inline: auto; text-align: center; }
+.prose .figure.align-right { margin-left: auto; text-align: right; }
+/* Previous posts keep their original layout until the author changes it. */
 .prose .figure.portrait { max-width: 420px; margin-left: auto; margin-right: auto; }
 .prose .figure.screenshot { padding: 12px; border: 1px solid var(--color-line); background: var(--color-wash); }
 .prose .figure.screenshot img { border: 0; object-fit: contain; }

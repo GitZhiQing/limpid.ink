@@ -7,7 +7,7 @@ import { defaultKeymap, history, historyKeymap, redo } from "@codemirror/command
 import { openSearchPanel, search, searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { markdown } from "@codemirror/lang-markdown";
 import { imageUploads } from "./editor/image-uploads";
-import { styledSource } from "./editor/styled-source";
+import { cjkEmphasis, styledSource } from "./editor/styled-source";
 import { imageThumbs } from "./editor/image-thumbs";
 import { selectionToolbar } from "./editor/selection-toolbar";
 import { slashMenu } from "./editor/slash-menu";
@@ -49,7 +49,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
     const created = new EditorView({
       parent: container.current,
       state: EditorState.create({ doc: value, extensions: [
-        history(), markdown(), styledSource, drawSelection(), highlightActiveLine(), highlightSpecialChars(),
+        history(), markdown({ extensions: cjkEmphasis }), styledSource, drawSelection(), highlightActiveLine(), highlightSpecialChars(),
         EditorView.lineWrapping, highlightSelectionMatches(), search({ top: true }),
         imageUploads(pending => { setUploading(pending); callbacks.current.onUploads?.(pending); }),
         imageThumbs((number, anchor) => setImage({ line: number, anchor })),
