@@ -8,6 +8,7 @@ import { AppError, conflict } from "./errors";
 import { validateMarkdown } from "./markdown";
 import { documentMediaIds } from "./image-syntax";
 import { assertMediaReady, setSettingsMedia } from "./media";
+import { setViewRecording } from "./visit-stats";
 
 // Only the published text belongs to SettingsData. The optional private snapshot lives
 // alongside it in the same SQLite row, never in the settings form or public layout.
@@ -20,8 +21,8 @@ function readSite(context: DatabaseContext): Site {
   const row = context.db.select().from(siteSettings).where(eq(siteSettings.singleton, 1)).get();
   if (!row) return { settings: { values: { ...defaultSettings }, version: 0, updatedAt: null }, editor: { version: 1 } };
   const { homePinnedCount: _, aboutEditor, ...saved } = JSON.parse(row.value);
-  const { homeOrder, homePinnedOrder, homePinnedIds, lineBreaks } = defaultSettings;
-  const values = settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, ...saved });
+  const { homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews } = defaultSettings;
+  const values = settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, ...saved });
   return {
     settings: { values, version: row.version, updatedAt: row.version ? row.updatedAt.toISOString() : null },
     editor: editorSchema.parse(aboutEditor ?? { version: 1 })
@@ -74,6 +75,7 @@ export function saveSettings(input: unknown, expectedVersion: number, actorId: s
       setSettingsMedia(context, documentMediaIds(validateMarkdown(values.aboutMarkdown)));
       editor.version++;
     }
+    if (values.pageViews !== settings.values.pageViews) setViewRecording(context, values.pageViews);
     settings.values = values;
     return true;
   }).settings;

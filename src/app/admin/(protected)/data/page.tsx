@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAdminPage } from "@/server/auth-page";
 import { writingStats } from "@/server/writing-stats";
 import { WritingCalendar } from "@/components/admin/writing-calendar";
+import { visitStats } from "@/server/visit-stats";
+import { WebsiteVisits } from "@/components/admin/visit-stats";
 import { Icon } from "@/components/icon";
 
 export const metadata = { title: "数据" };
@@ -17,6 +19,6 @@ export default async function DataPage() {
       <Link href="/admin/media">素材<Icon name="next" /><strong>{media}</strong><small>不含回收站中的图片</small></Link>
     </div>
     <WritingCalendar days={days} />
-    <section className="lk-data-section"><h2>网站访问</h2><p>未接入访问统计。当前站点不记录读者访问，暂无浏览量和热门文章数据。</p></section>
+    <WebsiteVisits stats={visitStats()} />
   </section>;
 }

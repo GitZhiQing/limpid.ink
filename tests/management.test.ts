@@ -38,7 +38,7 @@ describe("站点设置与分类标签", () => {
     expect(() => saveSettings({ ...result.values, homePinnedCount: 2 }, result.version, actor, context)).toThrow();
     const stored = context.sqlite.prepare("SELECT value FROM site_settings WHERE singleton = 1").get() as { value: string };
     // Settings from before the home orders existed: the count is ignored, the orders take their defaults.
-    const { homeOrder: _order, homePinnedOrder: _pinnedOrder, homePinnedIds: _ids, lineBreaks: _breaks, ...older } = JSON.parse(stored.value);
+    const { homeOrder: _order, homePinnedOrder: _pinnedOrder, homePinnedIds: _ids, lineBreaks: _breaks, pageViews: _pageViews, ...older } = JSON.parse(stored.value);
     context.sqlite.prepare("UPDATE site_settings SET value = ? WHERE singleton = 1").run(JSON.stringify({ ...older, homePinnedCount: 1 }));
     expect(readSettings(context).values).toEqual({ ...result.values, homeOrder: "updated", homePinnedOrder: "updated", homePinnedIds: [] });
     expect(() => saveSettings({ ...result.values, homePinnedOrder: "random" }, result.version, actor, context)).toThrow();

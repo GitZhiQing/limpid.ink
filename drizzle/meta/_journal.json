@@ -78,6 +78,13 @@
       "when": 1797200000000,
       "tag": "0010_moments-visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797272779512,
+      "tag": "0011_page-views",
+      "breakpoints": true
     }
   ]
 }

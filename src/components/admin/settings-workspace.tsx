@@ -86,6 +86,11 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
           <textarea rows={3} {...field("description")} maxLength={200} />
         </FormField>
         <div id="writing"><LineBreakOptions value={lineBreaks} onChange={value => choose("lineBreaks", value)} disabled={save.isPending} /></div>
+        <label id="views" className="lk-break-options">
+          <span>网站访问统计<small id="views-help">只统计公开页面的浏览次数，不识别读者，不计入已登录的博主。关闭后保留历史数据。</small></span>
+          <input type="checkbox" role="switch" className="lk-switch" aria-label="网站访问统计" aria-describedby="views-help"
+            {...form.register("pageViews")} disabled={save.isPending} />
+        </label>
       </div>
     </Card>
     <Card title="首页" id="home">

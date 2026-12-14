@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Navigation } from "@/components/public/navigation";
 import { OwnerBar } from "@/components/public/owner-bar";
+import { PageViewTracker } from "@/components/public/page-view-tracker";
 import { readSettings } from "@/server/settings";
 import { readConfig } from "@/server/config";
 import { publicRobots } from "@/server/public-robots";
@@ -19,5 +20,7 @@ export default async function PublicLayout({ children }: { children: React.React
   return <div className="sheet">{owner && <OwnerBar />}<header className="site-header"><div className="header-inner">
     <div className="brand"><Link href="/" prefetch className="brand-name">{values.title}</Link><span className="brand-description">{values.subtitle}</span></div>
     <Navigation />
-  </div></header><main className="reader-main" id="main-content">{children}</main></div>;
+  </div></header><main className="reader-main" id="main-content">{children}</main>
+    {values.pageViews && !owner && <PageViewTracker />}
+  </div>;
 }

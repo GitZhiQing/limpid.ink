@@ -138,7 +138,7 @@
    follow one another with space between them and no rules; text controls share one width, a number
    stays narrow, and the about page's Markdown takes a wider column. */
 .settings-fields { display: grid; gap: 22px; max-width: 480px; padding-top: 18px; }
-#writing { min-width: 0; scroll-margin-top: 72px; }
+#writing, #views { min-width: 0; scroll-margin-top: 72px; }
 .lk-break-options { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: var(--control-md); font: 500 var(--fs-sm)/1.5 var(--font-sans); cursor: pointer; }
 .lk-break-options small { display: block; margin-top: 2px; color: var(--lk-muted); font: 400 var(--fs-xs)/1.5 var(--font-sans); }
 .lk-break-dialog.lk-dialog { max-width: 320px; }

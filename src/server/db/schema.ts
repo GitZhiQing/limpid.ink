@@ -234,6 +234,20 @@ export const settingsMedia = sqliteTable("settings_media", {
   mediaId: text("media_id").primaryKey().references(() => media.id, { onDelete: "restrict" })
 });
 
+export const pageViewPeriods = sqliteTable("page_view_periods", {
+  startDay: text("start_day").primaryKey(),
+  endDay: text("end_day")
+});
+
+export const pageViewsDaily = sqliteTable("page_views_daily", {
+  day: text("day").notNull(), pageType: text("page_type").notNull(), pageId: text("page_id").notNull(),
+  views: integer("views").notNull()
+}, table => [
+  primaryKey({ columns: [table.day, table.pageType, table.pageId] }),
+  check("page_type_valid", sql`${table.pageType} IN ('home', 'archive', 'about', 'moments', 'moment', 'article')`),
+  check("views_positive", sql`${table.views} > 0`)
+]);
+
 export const siteSettings = sqliteTable("site_settings", {
   singleton: integer("singleton").primaryKey().default(1),
   value: text("value").notNull(),
