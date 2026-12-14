@@ -8,6 +8,7 @@ import { bytesLabel } from "@/lib/media";
 import { Pager } from "./pager";
 import { Card, PageHeading } from "./admin-page";
 import { OpenButton, PaneHead, PaneSection, SplitView, useSelection } from "./ui/detail-pane";
+import { IntegrityDetails, SettingsAudit, SettingsChecks } from "./maintenance-records";
 import type { BackupList, BackupSummary, IntegrityReport, RecoveryResult, RetentionPlan, VerificationResult } from "@/lib/backup";
 import type { MaintenanceOverview, SessionList } from "@/lib/maintenance";
 
@@ -29,12 +30,8 @@ type Created = { item: BackupSummary; verified: true; auditRecorded: boolean; ro
 type Result = { title: string; report?: IntegrityReport; recovery?: RecoveryResult; root?: string; warning?: string };
 const ABOUT = "about-backups";
 
-export function IntegrityDetails({ report }: { report: IntegrityReport }) {
-  return <><p>数据库结构、文章与图片的对应关系、公开内容都正常；{report.originals} 张原图和 {report.mediaFiles} 个图片文件都已逐一核对。</p><p className="muted">公开文章 {report.inventory.publicPosts} 篇 · 公开小记 {report.inventory.publicMoments} 条 · 公开图片 {report.inventory.publicMedia.length} 张</p>{report.warnings.map(text => <p key={text} className="muted">{text}</p>)}</>;
-}
-
-/* Backups, in /admin/settings/backups.
-   The list of backups; one opens in the pane beside it with the three steps of a recovery. */
+/* The 维护 page of /admin/settings: backups, then the data check (#checks) and the activity log
+   (#audit). A backup opens in the pane beside the page with the three steps of a recovery. */
 type Props = { initial: BackupList; retention: RetentionPlan; overview: MaintenanceOverview; initialItem: string | null };
 export function MaintenanceWorkspace({ initial, retention: initialRetention, overview: initialOverview, initialItem }: Props) {
   const client = useQueryClient();
@@ -111,7 +108,7 @@ export function MaintenanceWorkspace({ initial, retention: initialRetention, ove
     </section>}
   </>;
   const content = <>
-    <PageHeading title="备份" summary={<span className="maintenance-status">{latest?.createdAt ? `最近一次 ${relative(latest.createdAt)} · 共 ${total} 份` : "还没有备份"}</span>}>
+    <PageHeading title="维护" summary={<span className="maintenance-status">{latest?.createdAt ? `最近一次备份 ${relative(latest.createdAt)} · 共 ${total} 份` : "还没有备份"}</span>}>
       <button className="btn btn-secondary" aria-expanded={drawer.open === ABOUT} onClick={() => drawer.open === ABOUT ? drawer.close() : drawer.show(ABOUT)}>关于备份</button>
       <button className="btn btn-primary" disabled={busy} onClick={event => { returnFocus.current = event.currentTarget; setPending({ action: "create" }); }}>立即备份</button>
     </PageHeading>
@@ -120,24 +117,23 @@ export function MaintenanceWorkspace({ initial, retention: initialRetention, ove
         the pane covers the page), otherwise here under the heading. */}
     {!openBackup && feedback}
 
-    <div className="maintenance-panel">
-      <Card className="table-card" label="备份列表">
-        {!!items.length && <table className="data-table backup-table">
-          <thead><tr><th scope="col">时间</th><th scope="col">内容</th><th scope="col" className="cell-number">大小</th><th scope="col">核对</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
-          <tbody>{items.map(item => <tr key={item.id} data-backup-id={item.id} {...row(`backup:${item.id}`)}>
-            <td className="cell-nowrap"><strong className="backup-when">{item.createdAt ? day(item.createdAt) : "未完成的备份"}</strong>{item.createdAt && <span className="backup-ago">{relative(item.createdAt)}</span>}</td>
-            <td className="cell-fill">{item.status === "complete" ? `${item.articles} 篇文章 · ${item.revisions} 个版本 · ${item.media} 张图片` : <span className="muted">{item.warnings.join(" ")}</span>}</td>
-            <td className="cell-number">{item.status === "complete" ? bytesLabel(item.bytes) : "—"}</td>
-            <td className="cell-nowrap">{badge(item)}</td>
-            <td className="cell-actions"><OpenButton selection={drawer} item={`backup:${item.id}`} label={`备份操作 ${item.id}`}>恢复…<span aria-hidden="true"> ›</span></OpenButton></td>
-          </tr>)}</tbody>
-        </table>}
-        {!query.isFetching && !items.length && <p className="data-table-empty">还没有备份。点“立即备份”创建第一份。</p>}
-        {query.data && query.data.pages > 1 && <div className="card-footer"><span>共 {total} 份</span><Pager page={query.data.page} pages={query.data.pages} go={setPage} disabled={busy} label="备份分页" /></div>}
-        {busy && <p className="muted maintenance-busy" role="status">正在逐一核对文件，请等它完成…</p>}
-      </Card>
-    </div>
-
+    <Card title="备份" className="maintenance-panel">
+      {!!items.length && <table className="data-table backup-table">
+        <thead><tr><th scope="col">时间</th><th scope="col">内容</th><th scope="col" className="cell-number">大小</th><th scope="col">核对</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
+        <tbody>{items.map(item => <tr key={item.id} data-backup-id={item.id} {...row(`backup:${item.id}`)}>
+          <td className="cell-nowrap"><strong className="backup-when">{item.createdAt ? day(item.createdAt) : "未完成的备份"}</strong>{item.createdAt && <span className="backup-ago">{relative(item.createdAt)}</span>}</td>
+          <td className="cell-fill">{item.status === "complete" ? `${item.articles} 篇文章 · ${item.revisions} 个版本 · ${item.media} 张图片` : <span className="muted">{item.warnings.join(" ")}</span>}</td>
+          <td className="cell-number">{item.status === "complete" ? bytesLabel(item.bytes) : "—"}</td>
+          <td className="cell-nowrap">{badge(item)}</td>
+          <td className="cell-actions"><OpenButton selection={drawer} item={`backup:${item.id}`} label={`备份操作 ${item.id}`}>恢复…<span aria-hidden="true"> ›</span></OpenButton></td>
+        </tr>)}</tbody>
+      </table>}
+      {!query.isFetching && !items.length && <p className="data-table-empty">还没有备份。点“立即备份”创建第一份。</p>}
+      {query.data && query.data.pages > 1 && <div className="card-footer"><span>共 {total} 份</span><Pager page={query.data.page} pages={query.data.pages} go={setPage} disabled={busy} label="备份分页" /></div>}
+      {busy && <p className="muted maintenance-busy" role="status">正在逐一核对文件，请等它完成…</p>}
+    </Card>
+    <SettingsChecks lastCheck={status.lastCheck} />
+    <SettingsAudit />
   </>;
   return <section className="management-workspace maintenance-workspace">
     <SplitView selection={drawer} list={content} label={drawer.open === ABOUT ? "关于备份" : openBackup ? `${openBackup.createdAt ? day(openBackup.createdAt) : "未完成"} 的备份` : undefined}>

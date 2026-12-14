@@ -1,7 +1,6 @@
 import { SettingsNav } from "@/components/admin/settings-nav";
 
-// One page for the site, the account and maintenance: the sections at the left, the
-// section's content at the right.
+// The settings: the three pages (site, account, maintenance) at the left, the page at the right.
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return <div className="lk-page lk-settings">
     <SettingsNav />

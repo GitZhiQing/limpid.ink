@@ -23,13 +23,13 @@ const pages: Page[] = [
   { label: "素材", href: "/admin/media", keywords: ["sucai", "meiti", "tupian", "media", "images"] },
   { label: "标签", href: "/admin/tags", keywords: ["biaoqian", "fenlei", "categories", "tags"] },
   { label: "站点设置", href: "/admin/settings/site", keywords: ["shezhi", "zhandian", "zhanming", "settings", "site"] },
-  { label: "首页设置", href: "/admin/settings/home", keywords: ["shouye", "zhiding", "home", "pinned"] },
-  { label: "关于页面", href: "/admin/settings/about", keywords: ["guanyu", "about"] },
+  { label: "首页设置", href: "/admin/settings/site#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
+  { label: "关于页面", href: "/admin/settings/site#about", keywords: ["guanyu", "about"] },
   { label: "账号", href: "/admin/settings/account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
-  { label: "登录设备", href: "/admin/settings/sessions", keywords: ["denglu", "shebei", "sessions", "devices"] },
-  { label: "备份", href: "/admin/settings/backups", keywords: ["beifen", "huifu", "weihu", "backup", "restore", "maintenance"] },
-  { label: "数据检查", href: "/admin/settings/checks", keywords: ["jiancha", "shuju", "check", "integrity"] },
-  { label: "操作记录", href: "/admin/settings/audit", keywords: ["caozuo", "jilu", "rizhi", "audit", "log"] }
+  { label: "登录设备", href: "/admin/settings/account#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] },
+  { label: "备份", href: "/admin/settings/maintenance", keywords: ["beifen", "huifu", "weihu", "backup", "restore", "maintenance"] },
+  { label: "数据检查", href: "/admin/settings/maintenance#checks", keywords: ["jiancha", "shuju", "check", "integrity"] },
+  { label: "操作记录", href: "/admin/settings/maintenance#audit", keywords: ["caozuo", "jilu", "rizhi", "audit", "log"] }
 ];
 const groups: { key: keyof Omit<SearchResults, "query">; label: string }[] = [
   { key: "articles", label: "文章" }, { key: "moments", label: "小记" }, { key: "categories", label: "分类" }, { key: "tags", label: "标签" }, { key: "media", label: "图片" }

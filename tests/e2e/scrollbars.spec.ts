@@ -42,7 +42,7 @@ test("页面切换、打开详情栏和确认框时，内容不因滚动条出�
 
     // A detail pane opens beside the list in the page; a confirmation over it locks scrolling without
     // pushing anything aside.
-    await page.goto("/admin/settings/backups");
+    await page.goto("/admin/settings/maintenance");
     const before = await edges(page, [".lk-side", ".lk-settings-head"]);
     await page.getByRole("button", { name: "关于备份", exact: true }).click();
     await expect(page.locator(".lk-pane")).toBeVisible();

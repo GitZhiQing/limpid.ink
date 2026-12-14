@@ -194,35 +194,7 @@ tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .bt
 .account-fields-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .account-fields .form-field { align-content: start; }
 .account-fields .btn { justify-self: start; }
-.account-password-form { margin-top: 16px; }
-/* The home result: the computed sentence beside a drawing of the home page. */
-.home-result { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; max-width: 880px; }
-.home-sentence { margin: 0; padding: 10px 12px; border: 1px solid #efeee9; border-radius: var(--radius); background: var(--admin-row-hover); color: var(--admin-text); font-size: var(--fs-sm); line-height: 1.8; }
-.mini-home { border: 1px solid var(--admin-border); background: var(--color-paper); color: var(--color-ink); font-family: var(--font-serif); }
-.mini-home-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 9px 14px; border-bottom: 1px solid var(--color-line); }
-.mini-home-brand { font-size: var(--fs-md); line-height: 1.3; }
-.mini-home-subtitle { color: var(--color-muted); font: var(--fs-xs) var(--font-sans); }
-.mini-home-nav { margin-left: auto; color: var(--color-muted); font: var(--fs-xs) var(--font-sans); word-spacing: 6px; }
-.mini-home-list { margin: 0; padding: 8px 14px 10px; list-style: none; }
-.mini-home-list li { display: flex; align-items: baseline; gap: 10px; padding: 1px 0; font-size: var(--fs-sm); line-height: 1.6; }
-.mini-home-list time { flex: none; color: var(--color-muted); font: 11px var(--font-mono); }
-.mini-home-pin { color: var(--color-muted); font: var(--fs-xs) var(--font-sans); }
-.mini-home-empty { color: var(--color-muted); }
-/* Where a focused field appears in the preview. */
-[data-highlight] { border-radius: 2px; background: #fff4c2; box-shadow: 0 0 0 2px #e8b931; }
-.preview-window { overflow: hidden; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--color-surround); }
-.preview-tab { width: fit-content; max-width: calc(100% - 20px); margin: 8px 10px 0; padding: 4px 10px; overflow: hidden; border-radius: 4px 4px 0 0; background: var(--admin-canvas); color: var(--admin-text-2); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
-.preview-window .mini-home { margin: 0 10px 10px; }
-.preview-label { margin: 0 0 6px !important; }
-.preview-label + .serp + .preview-label { margin-top: 16px !important; }
-.serp { padding: 12px 14px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--color-paper); font-family: Arial, var(--font-sans); }
-.serp p { margin: 0; }
-.serp-url { color: #4d5156; font-size: var(--fs-xs); }
-.serp-title { color: #1a0dab; font-size: var(--fs-md); line-height: 1.5; }
-.serp-title.rss { color: var(--admin-text); font-size: var(--fs-base); }
-.serp-text { color: #4d5156; font-size: var(--fs-xs); line-height: 1.6; }
-.settings-about-preview { padding: 4px 0; }
-@media (max-width: 1100px) { .home-result { grid-template-columns: minmax(0, 1fr); } }
+.account-password-form, .account-workspace > .maintenance-sessions { margin-top: 32px; }
 @media (max-width: 640px) { .account-fields-pair { grid-template-columns: minmax(0, 1fr); } }
 
 
@@ -292,16 +264,19 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .merge-field > p { flex-basis: 100%; margin: 0; }
 
 /* ---------- Maintenance ----------
-   Four tabs: backups, data check, signed-in devices, activity log. The heading carries a one-line status;
-   everything else lives in the tab it belongs to. */
+   One page: backups, data check, activity log, one section under another (signed-in devices are on the
+   account page). The heading carries the backups' one-line status; each section shows its own. */
 .maintenance-status .warn { color: var(--admin-warn); }
 /* Each fact wraps as a whole, never mid-phrase. */
 .maintenance-status > span:not([aria-hidden]) { white-space: nowrap; }
 .maintenance-panel { min-width: 0; }
-/* Results and errors of the last action sit between the tabs and the panel. */
-.maintenance-workspace > .maintenance-result, .maintenance-workspace > .management-error, .maintenance-workspace > .admin-notice { margin: 0 0 16px; }
+/* Results and errors of a backup sit between the heading and the backups. */
+.maintenance-workspace .lk-split-list > :is(.maintenance-result, .management-error, .admin-notice) { margin: 0 0 16px; }
 .maintenance-result { padding: 12px 16px; border-left: 3px solid #3d7a52; border-radius: var(--lk-radius); background: var(--lk-wash); font-size: var(--fs-sm); }
-.maintenance-result h2 { margin-bottom: 8px; }
+.maintenance-result :is(h2, h3) { margin: 0 0 8px; font: 500 15px/1.5 var(--font-sans); }
+.maintenance-checks .maintenance-result, .maintenance-checks .management-error { margin-bottom: 4px; }
+.maintenance-subhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 0; color: var(--lk-ink-2); font: 600 12px/1.5 var(--font-sans); letter-spacing: .04em; }
+.maintenance-subhead > span { color: var(--lk-faint); font-weight: 400; letter-spacing: 0; }
 .maintenance-result p { margin: 6px 0; }
 .maintenance-next-steps { display: grid; gap: 6px; margin: 10px 0; padding-left: 20px; }
 .maintenance-next-steps code { display: block; margin-top: 2px; padding: 4px 8px; border-radius: var(--radius); background: var(--admin-canvas); font-size: 11px; overflow-wrap: anywhere; }
@@ -316,6 +291,11 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 /* Data check: what it does and the button, beside the history. Devices and the activity log: a toolbar
    above one table, like every list in the admin. */
 .maintenance-copy { margin: 0; color: var(--admin-text); font-size: var(--fs-sm); line-height: 1.8; }
+.maintenance-checks .card-body { display: grid; justify-items: start; gap: 12px; padding-top: 12px; }
+.maintenance-checks .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 16px; margin: 0; color: var(--admin-text); font-size: var(--fs-sm); line-height: 1.8; }
+.maintenance-checks .facts dt { color: var(--admin-text-2); }
+.maintenance-checks .facts dd { margin: 0; }
+.maintenance-check-history { padding-top: 12px; }
 .maintenance-check-state { display: flex; align-items: center; }
 .session-device strong { margin-right: 8px; font-weight: 500; }
 .session-device .status-badge { margin-right: 8px; vertical-align: 1px; }

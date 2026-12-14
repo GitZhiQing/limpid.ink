@@ -7,6 +7,9 @@ import { z } from "zod";
 import { accountEmailSchema, accountPasswordSchema, type AccountData } from "@/lib/account";
 import { apiRequest } from "@/lib/api-client";
 import { Card, Checklist, FormRow, PageHeading } from "./admin-page";
+import { SettingsSessions } from "./maintenance-records";
+
+/* The 账号 page of /admin/settings: the sign-in email, the password, and the devices signed in (#sessions). */
 
 const currentPassword = z.string().min(1, "请输入当前密码。");
 const emailSchema = z.object({ email: accountEmailSchema, currentPassword });
@@ -53,7 +56,7 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
   const emailBusy = emailForm.formState.isSubmitting, passwordBusy = passwordForm.formState.isSubmitting;
   const characters = [...(password ?? "")].length;
   return <section className="management-workspace account-workspace">
-    <PageHeading title="账号" summary="登录后台用的邮箱和密码" />
+    <PageHeading title="账号" summary="登录后台用的邮箱、密码和登录中的设备" />
     {notice && <p className="admin-notice" role="status">{notice}</p>}
     {error && <div className="management-error" role="alert"><p>{error}</p></div>}
     <form onSubmit={changeEmail} noValidate aria-labelledby="account-email-title">
@@ -85,5 +88,6 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
         </FormRow>
       </Card>
     </form>
+    <SettingsSessions />
   </section>;
 }

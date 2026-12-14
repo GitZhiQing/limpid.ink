@@ -1,15 +1,13 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { requireAdminPage } from "@/server/auth-page";
 import { readSettings } from "@/server/settings";
-import { articleService } from "@/server/articles";
 import { accountService } from "@/server/account";
 import { backupService } from "@/server/backups";
 import { maintenanceService } from "@/server/maintenance";
-import { isSettingsSection, sectionLabel } from "@/lib/settings-sections";
+import { isSettingsSection, movedSection, sectionLabel, settingsHref } from "@/lib/settings-sections";
 import { SettingsWorkspace } from "@/components/admin/settings-workspace";
 import { AccountWorkspace } from "@/components/admin/account-workspace";
 import { MaintenanceWorkspace } from "@/components/admin/maintenance-workspace";
-import { SettingsRecords } from "@/components/admin/maintenance-records";
 
 export const runtime = "nodejs";
 type Props = { params: Promise<{ section: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -22,17 +20,17 @@ export async function generateMetadata({ params }: Props) {
 export default async function SettingsSectionPage({ params, searchParams }: Props) {
   const admin = await requireAdminPage();
   const { section } = await params;
-  if (!isSettingsSection(section)) notFound();
-  if (section === "site" || section === "home" || section === "about") {
-    // The public articles let the home section show what the home page becomes for any pair of counts.
-    return <SettingsWorkspace key={section} section={section} initial={readSettings()} candidates={articleService().homeCandidates()} />;
+  const { item } = await searchParams;
+  const opened = typeof item === "string" && item.length <= 160 ? item : null;
+  if (!isSettingsSection(section)) {
+    // A section that used to be a page of its own: its part of the page that holds it now.
+    const place = movedSection(section);
+    if (!place) notFound();
+    permanentRedirect(settingsHref(place, opened && place.section === "maintenance" ? `item=${encodeURIComponent(opened)}` : ""));
   }
+  if (section === "site") return <SettingsWorkspace initial={readSettings()} />;
   if (section === "account") return <AccountWorkspace initial={accountService().read(admin.user.id)} />;
-  const overview = maintenanceService().overview(admin.user.id, admin.session.id);
-  if (section === "backups") {
-    const backups = backupService();
-    const [list, retention, { item }] = await Promise.all([backups.list(), backups.retention(), searchParams]);
-    return <MaintenanceWorkspace initial={list} retention={retention} overview={overview} initialItem={typeof item === "string" && item.length <= 160 ? item : null} />;
-  }
-  return <SettingsRecords section={section} overview={overview} />;
+  const backups = backupService();
+  const [list, retention] = await Promise.all([backups.list(), backups.retention()]);
+  return <MaintenanceWorkspace initial={list} retention={retention} overview={maintenanceService().overview(admin.user.id, admin.session.id)} initialItem={opened} />;
 }

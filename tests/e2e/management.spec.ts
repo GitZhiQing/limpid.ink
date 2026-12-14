@@ -188,33 +188,31 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     } finally { await noJS.close(); }
 
     const originalSettings = await (await context.request.get("/api/admin/settings")).json();
-    // Settings: one page, sections at the left. The old addresses lead to their section.
+    // Settings: three pages, listed at the left. The old addresses lead to their part of a page.
     await page.goto("/admin/settings");
     await expect(page).toHaveURL(/\/admin\/settings\/site$/);
     const sections = page.getByRole("navigation", { name: "设置" });
-    await expect(sections.getByRole("link")).toHaveText(["站点", "首页", "关于", "账号", "登录设备", "备份", "数据检查", "操作记录"]);
+    await expect(sections.getByRole("link")).toHaveText(["站点", "账号", "维护"]);
     await expect(sections.getByRole("link", { name: "站点" })).toHaveAttribute("aria-current", "page");
-    // Nothing to save yet. Beside the fields, where they appear: focusing one marks it there.
+    // One form for the site, the home page and the about page, with no drawings or previews beside it.
+    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "首页", "关于页"]);
+    await expect(page.locator(".mini-home, .home-sentence, .settings-about-preview")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
-    const preview = page.getByRole("region", { name: "前台预览" });
-    await page.getByRole("textbox", { name: "站点描述", exact: true }).focus();
-    await expect(preview.locator(".serp-text[data-highlight]").first()).toBeVisible();
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");
-    await expect(preview.locator(".mini-home-brand[data-highlight]")).toHaveText("Limpid.Ink 测试");
     await expect(page.locator(".save-bar[data-dirty] .management-save-status")).toHaveText("有未保存的修改");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page.locator(".management-save-status")).toContainText("已保存");
-    // The home counts are explained by what they produce, live; undo the change before saving.
-    await sections.getByRole("link", { name: "首页" }).click();
-    await expect(page).toHaveURL(/\/admin\/settings\/home$/);
+    // Undo puts every field back.
     await page.getByRole("spinbutton", { name: "最近更新数量", exact: true }).fill("2");
-    await expect(page.locator(".home-sentence")).toContainText("最近更新的 2 篇");
     await page.getByRole("button", { name: "撤销修改", exact: true }).click();
     await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
-    // The about page: Markdown beside its rendering.
-    await sections.getByRole("link", { name: "关于" }).click();
-    await page.getByRole("textbox", { name: "关于 Markdown", exact: true }).fill("关于的真实保存内容\n\n**不是示例替代存储**");
-    await expect(page.locator(".settings-about-preview strong")).toHaveText("不是示例替代存储");
+    // The old addresses of the home and about pages lead to their sections.
+    await page.goto("/admin/settings/home");
+    await expect(page).toHaveURL(/\/admin\/settings\/site#home$/);
+    await page.goto("/admin/settings/about");
+    await expect(page).toHaveURL(/\/admin\/settings\/site#about$/);
+    await expect(page.locator("#about")).toBeInViewport();
+    await page.getByRole("textbox", { name: "正文", exact: true }).fill("关于的真实保存内容\n\n**不是示例替代存储**");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page.locator(".management-save-status")).toContainText("已保存");
     const updatedSettings = await (await context.request.get("/api/admin/settings")).json();
@@ -233,6 +231,9 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await page.goto("/admin/account");
     await expect(page).toHaveURL(/\/admin\/settings\/account$/);
     await expect(page.locator(".account-current")).toContainText(ownerEmail);
+    // The signed-in devices are part of the account page.
+    await expect(page.locator("#sessions").getByRole("heading", { name: "登录设备", level: 2 })).toBeVisible();
+    await expect(page.locator(".session-table")).toContainText("当前设备");
     const emailSection = page.locator("form", { has: page.getByRole("heading", { name: "登录邮箱" }) });
     await emailSection.getByRole("textbox", { name: "新邮箱", exact: true }).fill(`renamed-${suffix}@example.test`);
     await emailSection.getByLabel("当前密码", { exact: true }).fill("not-the-current-password");
@@ -261,7 +262,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 850 });
-      for (const route of ["/admin/moments", "/admin/tags", "/admin/media", "/admin/settings/site", "/admin/settings/home", "/admin/settings/about", "/admin/settings/account"]) {
+      for (const route of ["/admin/moments", "/admin/tags", "/admin/media", "/admin/settings/site", "/admin/settings/account"]) {
         await page.goto(route);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       }
