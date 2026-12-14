@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { origin, owner } from "./support";
 import { artifact } from "../support/scratch";
+import { auditFocus } from "./control-audit";
 
 test("真实内容管理：设置、分类标签、小记与归档历史恢复", async ({ page, context, browser }) => {
   const faults: string[] = [];
@@ -18,6 +19,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     const sidebar = page.getByRole("complementary", { name: "侧栏" });
     await sidebar.getByRole("group", { name: "分类" }).hover();
     await sidebar.getByRole("button", { name: "新建分类" }).click();
+    await auditFocus(page, "侧栏新建分类", sidebar.locator(".lk-side-new-category"));
     await sidebar.getByRole("textbox", { name: "新分类名称" }).fill("随笔管理测试");
     await sidebar.getByRole("textbox", { name: "新分类网址名" }).fill(`essay-${suffix}`);
     await sidebar.getByRole("textbox", { name: "新分类网址名" }).press("Enter");

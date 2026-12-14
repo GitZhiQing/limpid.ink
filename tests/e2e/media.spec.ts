@@ -3,6 +3,7 @@ import { randomUUID, createHash } from "node:crypto";
 import sharp from "sharp";
 import { origin, session } from "./support";
 import { artifact } from "../support/scratch";
+import { auditFocus } from "./control-audit";
 
 test("真实媒体上传、文章图组、小记排序、公开权限与安全回收", async ({ page, context, browser }) => {
   test.setTimeout(120000);
@@ -53,6 +54,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await expect(thumbs).toHaveCount(2);
     await thumbs.nth(1).click();
     const imagePop = page.getByRole("dialog", { name: "图片的排版和说明" });
+    await auditFocus(page, "图片的排版和说明", imagePop);
     await imagePop.getByRole("button", { name: "竖图", exact: true }).click();
     await imagePop.getByRole("textbox", { name: "描述" }).fill("竖图的完整比例");
     await imagePop.getByRole("textbox", { name: "图注" }).fill("只属于当前文章的图注");
@@ -162,6 +164,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await page.goto("/admin/moments");
     await page.getByRole("button", { name: "图片", exact: true }).first().click();
     const chooser = page.getByRole("dialog", { name: "添加图片" });
+    await auditFocus(page, "添加图片", chooser);
     await chooser.getByRole("searchbox", { name: "搜索图片" }).fill(suffix);
     await chooser.getByRole("button", { name: `插入 横图-${suffix}.png` }).click({ modifiers: ["ControlOrMeta"] });
     await chooser.getByRole("button", { name: `插入 竖图-${suffix}.jpg（新默认描述）` }).click({ modifiers: ["ControlOrMeta"] });
@@ -177,8 +180,9 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     // The drag library swallows the click that ends a drag; the next one opens the popover.
     const caption = page.getByRole("textbox", { name: "第1张图注", exact: true });
     await expect(async () => { if (!await caption.isVisible()) await strip.nth(0).click(); await expect(caption).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 10000 });
+    await auditFocus(page, "小记图片说明", page.locator(".lk-strip-pop"));
     await caption.fill("小记独立图注");
-    await page.keyboard.press("Enter");
+    await caption.press("Enter");
     await page.getByRole("textbox", { name: "小记文字", exact: true }).first().fill(`两张图的小记 ${suffix}`);
     await page.getByRole("button", { name: "发出", exact: true }).click();
     await expect(page.locator(".lk-toast")).toContainText("已发出");
@@ -201,6 +205,7 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await expect(viewer.getByRole("region", { name: "引用位置" })).toContainText("两张图的小记");
     await expect(viewer.getByRole("button", { name: "回收（在用）" })).toBeDisabled();
     // The default description saves on Enter (or when leaving the field).
+    await auditFocus(page, "看图器", viewer);
     await viewer.getByRole("textbox", { name: "描述" }).fill("竖图的新默认描述");
     await viewer.getByRole("textbox", { name: "描述" }).press("Enter");
     await expect(viewer.locator(".lk-viewer-note").first()).toContainText("已保存");

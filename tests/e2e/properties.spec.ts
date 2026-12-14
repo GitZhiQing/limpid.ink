@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { createArticle, publishArticle, sameOrigin, session } from "./support";
 import { artifact } from "../support/scratch";
+import { auditFocus } from "./control-audit";
 
 // The property line under the title and the tag table's merge (6.3, 6.4).
 test("属性行：分类数字键、标签行内输入与防重复、网址自动生成与手改", async ({ page, context }) => {
@@ -28,6 +29,16 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   await expect(page.getByRole("button", { name: "分类：未分类" })).toBeFocused();
   await page.keyboard.press("Enter");
   const list = page.getByRole("listbox", { name: "分类" });
+  // The picker's "新建分类…" fields focus like every other field. Esc closes the picker; Enter on the
+  // category opens it again, for the digits.
+  await list.getByRole("button", { name: "新建分类…" }).click();
+  await auditFocus(page, "分类选择里新建分类", page.locator(".lk-category-create"));
+  await page.getByRole("textbox", { name: "新分类名称" }).press("Escape");
+  await expect(list).toHaveCount(0);
+  // "未分类" shows while the pointer or focus is in the heading.
+  await page.locator(".lk-heading").hover();
+  await page.getByRole("button", { name: "分类：未分类" }).press("Enter");
+  await expect(list).toBeVisible();
   const index = await list.getByRole("option").evaluateAll((options, name) => options.findIndex(option => option.textContent?.includes(name)), `属性乙${suffix}`);
   await page.keyboard.press(String(index + 1));
   await expect(page.getByRole("button", { name: `分类：属性乙${suffix}` })).toBeVisible();

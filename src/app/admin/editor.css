@@ -130,7 +130,8 @@
 .lk-image-layouts { justify-self: start; margin-bottom: 2px; }
 .lk-image-field { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--lk-muted); font-size: 12px; }
 .lk-image-field input { width: 100%; height: 30px; font-size: 13px; }
-.lk-image-field input[aria-invalid] { box-shadow: inset 0 0 0 1px var(--lk-danger); }
+/* An invalid field turns its reserved 2px border red, focused or not, like the focus ring it replaces. */
+.lk-image-field input[aria-invalid] { border-color: var(--lk-danger); }
 .lk-image-error { margin: 0; color: var(--lk-danger); font-size: 12px; }
 .lk-pop-note { margin: 6px; color: var(--lk-muted); font-size: 13px; }
 .lk-insert-pop { width: 372px; }

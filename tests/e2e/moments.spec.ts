@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { artifact } from "../support/scratch";
 import { origin, sameOrigin, session } from "./support";
+import { auditFocus } from "./control-audit";
 
 // The moments page: a box on top of the timeline. Writing posts at once, every change takes
 // effect at once and can be undone; what is typed and not posted stays in the browser.
@@ -19,7 +20,10 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   const toast = page.locator(".lk-toast");
   const box = page.getByRole("textbox", { name: "小记文字", exact: true }).first();
 
-  // Posting a moment is typing and Ctrl/⌘ Enter. No dialog, no draft state.
+  // Posting a moment is typing and Ctrl/⌘ Enter. No dialog, no draft state. The box focuses like any
+  // field: its 2px border turns blue, with no glow around it.
+  await expect(box).toBeFocused();
+  await auditFocus(page, "小记输入框", page.locator(".lk-composer").first());
   await expect(box).toBeFocused();
   await expect(page.getByRole("button", { name: "发出", exact: true })).toBeDisabled();
   await page.keyboard.type(`第一条 ${suffix}`);
@@ -101,6 +105,7 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   await item.getByRole("button", { name: /的小记的操作$/ }).click();
   await page.getByRole("menuitem", { name: /^修改时间/ }).click();
   const when = page.getByRole("dialog", { name: "修改时间" });
+  await auditFocus(page, "修改时间", when);
   await when.locator("input[type=datetime-local]").fill("2026-01-02T08:30");
   await when.getByRole("button", { name: "改为这个时间" }).click();
   await expect(toast).toContainText("已修改时间");
