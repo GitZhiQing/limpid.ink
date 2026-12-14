@@ -5,9 +5,19 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { apiRequest } from "@/lib/api-client";
 import type { AdminSession, SessionList } from "@/lib/maintenance";
-import { Card, FilterChips, Toolbar } from "./admin-page";
+import { Icon } from "@/components/icon";
+import { fullDay } from "@/lib/admin-format";
+import { Card, FilterChips } from "./admin-page";
 
-const date = (value: string) => new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+const clock = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+// Narrow tables lose their header row, so each time carries its own label there.
+function SessionTime({ label, value }: { label: string; value: string }) {
+  return <td className="cell-date">
+    <span className="session-time-label">{label}</span>
+    <time dateTime={value}>{fullDay(value)} <span>{clock.format(new Date(value))}</span></time>
+  </td>;
+}
 
 /** "Edge · Windows" from a user-agent string; enough to recognise one's own devices. */
 function deviceName(agent: string | null) {
@@ -33,23 +43,38 @@ export function SettingsSessions() {
   const others = active.filter(item => !item.current).length;
   const visible = view === "all" ? items : active;
   const shown = showAll ? visible : visible.slice(0, 10);
-  return <Card id="sessions" title="登录设备" className="account-sessions">
-    <Toolbar>
-      <FilterChips<SessionView> label="登录设备" value={view} onChange={next => { setView(next); setShowAll(false); }} options={[{ value: "active", label: "登录中", count: active.length }, { value: "all", label: "包括已过期", count: items.length, hidden: !expired.length }]} />
-      <p className="admin-toolbar-note sessions-status" role="status">{sessions.data ? others ? `除了这台，还有 ${others} 个设备保持登录。不认识的请让它退出。` : "只有你现在用的这个设备在登录。" : ""}</p>
-      <button className="btn btn-secondary btn-sm danger-outline" disabled={revoke.isPending || !others} onClick={event => { trigger.current = event.currentTarget; setPending("others"); }}>让其他设备全部退出</button>
-    </Toolbar>
+  const summary = <>
+    <span className="sessions-status" role="status">{sessions.data && (others ? `还有 ${others} 个设备保持登录。` : "只有你现在用的这个设备在登录。")}</span>
+    {others > 0 && <button type="button" className="btn btn-secondary btn-sm danger-outline" disabled={revoke.isPending} onClick={event => { trigger.current = event.currentTarget; setPending("others"); }}>让其他设备全部退出</button>}
+  </>;
+  return <Card id="sessions" title="登录设备" className="account-sessions" aside={summary}>
+    {expired.length > 0 && <FilterChips<SessionView> label="登录设备" value={view} onChange={next => { setView(next); setShowAll(false); }} options={[{ value: "active", label: "登录中", count: active.length }, { value: "all", label: "包括已过期", count: items.length }]} />}
+    {sessions.isError && <p className="error" role="alert">未能读取登录设备。<button type="button" className="text-button" disabled={sessions.isFetching} onClick={() => void sessions.refetch()}>重试</button></p>}
     {error && <p className="error" role="alert">{error}</p>}
     {shown.length > 0 && <table className="data-table session-table">
       <thead><tr><th scope="col">设备</th><th scope="col">最近使用</th><th scope="col">登录到期</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
       <tbody>{shown.map(item => <tr key={item.id} data-current={item.current || undefined}>
-        <td className="cell-fill session-device"><strong>{deviceName(item.userAgent)}</strong>{item.current && <span className="status-badge" data-status="published">当前设备</span>}{item.expired && <span className="status-badge" data-status="withdrawn">已过期</span>}{item.ipAddress && <span className="session-ip mono">{item.ipAddress}</span>}</td>
-        <td className="cell-date">{date(item.updatedAt)}</td>
-        <td className="cell-date">{date(item.expiresAt)}</td>
+        <td className="cell-fill session-device">
+          <div className="session-name">
+            <strong>{deviceName(item.userAgent)}</strong>
+            {item.current && <span className="status-badge" data-status="published">当前设备</span>}
+            {item.expired && <span className="status-badge" data-status="withdrawn">已过期</span>}
+          </div>
+          {item.ipAddress && <div className="session-network">
+            {item.ipRegion && <span className="session-region"><span className="sr-only">IP 属地：</span>{item.ipRegion.label}</span>}
+            <span className="session-ip mono">{item.ipAddress}</span>
+          </div>}
+        </td>
+        <SessionTime label="最近使用" value={item.updatedAt} />
+        <SessionTime label="登录到期" value={item.expiresAt} />
         <td className="cell-actions">{!item.current && <button className="btn-row danger" disabled={revoke.isPending} onClick={event => { trigger.current = event.currentTarget; setPending(item); }} aria-label={`让设备退出 ${item.id}`}>退出</button>}</td>
       </tr>)}</tbody>
     </table>}
     {sessions.isPending && <p className="data-table-empty" role="status">正在读取登录设备…</p>}
+    {shown.some(item => item.ipRegion?.source === "dbip") && <p className="session-region-note">
+      IP 属地仅供参考。数据来自
+      <a className="lk-nav" href="https://db-ip.com/" target="_blank" rel="noopener noreferrer">DB-IP<Icon name="external" className="external" /></a>
+    </p>}
     {visible.length > 10 && <div className="card-footer"><span>共 {visible.length} 个</span><button className="text-button" onClick={() => setShowAll(value => !value)}>{showAll ? "只显示最近 10 个" : `显示其余 ${visible.length - 10} 个`}</button></div>}
     <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !revoke.isPending) setPending(null); }}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
       <Dialog.Title>{pending === "others" ? "让其他设备全部退出" : "让这个设备退出"}</Dialog.Title>

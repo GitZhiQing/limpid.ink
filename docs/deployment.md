@@ -102,10 +102,25 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 应用只在代理密钥对上时才采用 `X-Limpid-Client-IP`，所以访客伪造这个头没有用。
 
-**确认配置生效**：登录后台，打开「设置 → 账号」，看下面的“登录设备”。当前设备显示你的公网 IP，就说明配好了。
+**确认配置生效**：登录后台，打开「账号」，看下面的“登录设备”。当前设备显示你的公网 IP，就说明配好了。
 
 - **IP 为空**：密钥没对上，或 Caddy 没带这两个头。此时应用把所有请求当作来源不明：登录限流全站共用一个计数，会话不记录 IP。核对 Caddy 环境变量里的值和 proxy-secret 文件内容是否一致（注意不要多出换行）。
 - **显示的是 CDN 的地址**：前面还有 CDN（例如 Cloudflare 代理）时，Caddy 直接看到的是 CDN。在 Caddy 全局配置的 `servers` 里用 `trusted_proxies` 列出 CDN 的地址段（Cloudflare 再加 `client_ip_headers CF-Connecting-IP`），`{client_ip}` 就会变成访客的地址。写法见 `deploy/Caddyfile.example` 开头的注释。应用这边不用改。
+
+### 登录设备的 IP 属地（可选）
+
+登录设备只根据会话已有的 IP 显示网络出口属地，不是设备实时位置。没有公网 IP、使用代理或移动网络时，可能无法识别或与实际所在城市不同。不会查询在线服务，网站访问统计也不用这个库。
+
+1. 在 [DB-IP City Lite 下载页](https://db-ip.com/db/download/ip-to-city-lite) 选择 **MMDB** 版本，解压 `.mmdb.gz`，按下载页核对解压后文件的 SHA1。不要使用 CSV、压缩包或其他类型的库。
+2. 将解压文件命名为 `dbip-city-lite.mmdb`。从源码运行时放在项目根目录的 `data/` 下；用 Docker 时放在数据卷根目录 `/app/data/` 下（不是 `current/`）。文件需对运行用户可读。使用命名卷时，首次安装可在项目根目录执行：
+
+   ```bash
+   docker compose --env-file deploy/compose.env -f compose.yaml cp ./data/dbip-city-lite.mmdb app:/app/data/dbip-city-lite.mmdb
+   ```
+
+3. 打开「账号 → 登录设备」。公网首次查询时才加载文件，按需占用约一个解压文件大小的内存（约 120 MiB，随版本变化），服务端读库缓存 60 秒。缺失、损坏或无匹配时保留原 IP，不影响设备退出等操作。更新时先校验新文件，再完整替换，等缓存失效后刷新页面即可。数据库按月发布，应用不会自行联网更新。
+
+数据来自 [DB-IP](https://db-ip.com/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。应用只在展示时做地名中文匹配，不修改原库；使用结果的页面需保留来源链接。离线文件不随仓库、镜像或博客备份分发，迁移到新环境时可重新安装。
 
 ## 6. 升级与迁移
 

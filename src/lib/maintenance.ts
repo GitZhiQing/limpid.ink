@@ -6,5 +6,6 @@ export const auditFiltersSchema = z.object({ page: z.coerce.number().int().min(1
  *  moment. Null when the resource has no readable name (sessions, checks) or no longer exists. */
 export type AuditEntry = { id: string; action: string; resourceId: string; subject: string | null; actorId: string; details: Record<string, string | number | boolean>; createdAt: string };
 export type AuditPage = { items: AuditEntry[]; page: number; pages: number; total: number; actions: string[]; logins: number };
-export type AdminSession = { id: string; createdAt: string; updatedAt: string; expiresAt: string; ipAddress: string | null; userAgent: string | null; current: boolean; expired: boolean };
+export type SessionRegion = { label: string; source: "local" | "dbip" };
+export type AdminSession = { id: string; createdAt: string; updatedAt: string; expiresAt: string; ipAddress: string | null; ipRegion?: SessionRegion | null; userAgent: string | null; current: boolean; expired: boolean };
 export type SessionList = { items: AdminSession[]; currentId: string; total: number };

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { adminRead, adminWrite } from "@/server/admin-route";
 import { maintenanceService } from "@/server/maintenance";
+import { withSessionRegions } from "@/server/session-region";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   return adminRead(request, (actor, session) => {
     z.literal("sessions").parse(new URL(request.url).searchParams.get("view"));
-    return maintenanceService().sessions(actor, session);
+    return withSessionRegions(maintenanceService().sessions(actor, session));
   });
 }
 export async function POST(request: Request) {
