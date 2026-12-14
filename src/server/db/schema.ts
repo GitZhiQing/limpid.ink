@@ -129,6 +129,7 @@ export const articles = sqliteTable("articles", {
   publicUpdatedAt: integer("public_updated_at", { mode: "timestamp_ms" }),
   publicContentHash: text("public_content_hash"),
   pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+  commentsEnabled: integer("comments_enabled", { mode: "boolean" }).notNull().default(true),
   // Set on soft deletion. Revisions remain available until a separate, confirmed purge.
   deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
   // 'auto': the draft's address follows its title until it is first published; 'manual': typed by hand.
@@ -140,6 +141,25 @@ export const articles = sqliteTable("articles", {
   index("articles_public_updated_idx").on(table.publicUpdatedAt),
   check("article_positive_version", sql`${table.version} >= 1`),
   check("article_publish_dates", sql`${table.publishedRevisionId} IS NULL OR (${table.firstPublishedAt} IS NOT NULL AND ${table.publicUpdatedAt} IS NOT NULL)`)
+]);
+
+export const comments = sqliteTable("comments", {
+  id: text("id").primaryKey(),
+  articleId: text("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+  parentId: text("parent_id").references((): AnySQLiteColumn => comments.id, { onDelete: "set null" }),
+  authorHash: text("author_hash").notNull(),
+  name: text("name").notNull(),
+  markdown: text("markdown").notNull(),
+  visibility: text("visibility", { enum: ["public", "private"] }).notNull().default("public"),
+  hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+  pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+  createdAt: createdAt()
+}, table => [
+  index("comments_article_idx").on(table.articleId, table.hidden, table.pinned, table.createdAt, table.id),
+  index("comments_parent_idx").on(table.parentId),
+  index("comments_time_idx").on(table.createdAt, table.id),
+  check("comment_visibility", sql`${table.visibility} IN ('public', 'private')`),
+  check("comment_pin", sql`${table.pinned} = 0 OR (${table.visibility} = 'public' AND ${table.hidden} = 0)`)
 ]);
 
 export const articleRevisions = sqliteTable("article_revisions", {

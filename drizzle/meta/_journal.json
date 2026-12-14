@@ -85,6 +85,13 @@
       "when": 1797272779512,
       "tag": "0011_page-views",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797288312422,
+      "tag": "0012_article-comments",
+      "breakpoints": true
     }
   ]
 }

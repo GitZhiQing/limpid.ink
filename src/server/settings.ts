@@ -21,8 +21,8 @@ function readSite(context: DatabaseContext): Site {
   const row = context.db.select().from(siteSettings).where(eq(siteSettings.singleton, 1)).get();
   if (!row) return { settings: { values: { ...defaultSettings }, version: 0, updatedAt: null }, editor: { version: 1 } };
   const { homePinnedCount: _, aboutEditor, ...saved } = JSON.parse(row.value);
-  const { homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews } = defaultSettings;
-  const values = settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, ...saved });
+  const { homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled } = defaultSettings;
+  const values = settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled, ...saved });
   return {
     settings: { values, version: row.version, updatedAt: row.version ? row.updatedAt.toISOString() : null },
     editor: editorSchema.parse(aboutEditor ?? { version: 1 })

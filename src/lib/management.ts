@@ -11,6 +11,7 @@ export const settingsSchema = z.object({
   aboutMarkdown: aboutMarkdownSchema,
   lineBreaks: z.enum(["strict", "preserve"]),
   pageViews: z.boolean(),
+  commentsEnabled: z.boolean(),
   // The home page: every pinned article (in homePinnedOrder; "custom" follows homePinnedIds), then
   // homeRecentCount of the rest, newest first by homeOrder.
   homeOrder: z.enum(["updated", "published"]),
@@ -26,7 +27,7 @@ export const defaultSettings: SettingsValues = {
   title: "Limpid.Ink", subtitle: "至清的博客",
   description: "Limpid.Ink，至清的博客。问渠那得清如许？为有源头活水来。",
   aboutMarkdown: "这里是 Limpid.Ink，至清的博客。\n\n> 问渠那得清如许？为有源头活水来。\n> ——朱熹《观书有感》\n\n首页只列出值得先读的几篇，其他内容在归档里慢慢找。",
-  lineBreaks: "preserve", pageViews: false, homeOrder: "updated", homeRecentCount: 5, homePinnedOrder: "updated", homePinnedIds: []
+  lineBreaks: "preserve", pageViews: false, commentsEnabled: false, homeOrder: "updated", homeRecentCount: 5, homePinnedOrder: "updated", homePinnedIds: []
 };
 
 /* Moments: one text and up to nine images, public or only for the owner. Writing one posts it;

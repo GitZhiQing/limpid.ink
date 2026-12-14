@@ -108,7 +108,7 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     if (draft.articleId !== id) throw new AppError(500, "INCONSISTENT_ARTICLE", "文章版本关联异常。");
     const publicRevision = row.publishedRevisionId ? revision(row.publishedRevisionId) : null;
     const status = publicRevision ? draft.hash === publicRevision.hash ? "published" : "changed" : row.firstPublishedAt ? "withdrawn" : "draft";
-    return { id, version: row.version, slug: row.slug, draft: revisionData(draft), publishedRevisionId: row.publishedRevisionId, firstPublishedAt: iso(row.firstPublishedAt), publicUpdatedAt: iso(row.publicUpdatedAt), status, deletedAt: iso(row.deletedAt), slugMode: row.slugMode };
+    return { id, version: row.version, slug: row.slug, commentsEnabled: row.commentsEnabled, draft: revisionData(draft), publishedRevisionId: row.publishedRevisionId, firstPublishedAt: iso(row.firstPublishedAt), publicUpdatedAt: iso(row.publicUpdatedAt), status, deletedAt: iso(row.deletedAt), slugMode: row.slugMode };
   }
 
   // Recycling hides an unpublished article from the library. Every revision, the audit trail and the
@@ -299,7 +299,7 @@ export function articleService(context: DatabaseContext = getDatabase()) {
   }
   function getPublicPost(slug: string) {
     const found = publicRows([eq(articles.slug, slug)]).get();
-    if (found) return { post: toPublic(found), redirect: null };
+    if (found) return { post: toPublic(found), commentsEnabled: found.row.commentsEnabled, redirect: null };
     const old = db.select().from(redirects).where(eq(redirects.fromSlug, slug)).get();
     if (old) {
       const target = publicRows([eq(articles.id, old.articleId)]).get();

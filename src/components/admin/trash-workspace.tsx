@@ -48,7 +48,7 @@ function PurgeDialog({ choice, busy, close, confirm }: {
         <ul className="lk-purge-list" aria-label="待删除内容">{choice.items.map(item => <li key={selectionKey(item)}>
           <span>{kindLabels[item.kind]}</span><div>{item.title}<small>{item.detail}</small></div>
         </li>)}</ul>
-        {hasArticles && <p>文章的所有历史版本和旧网址跳转也会删除。</p>}
+        {hasArticles && <p>文章的所有历史版本、评论和旧网址跳转也会删除。</p>}
         {hasImages && <p>所选图片的原图、缩略图和修复版本都会从服务器删除。</p>}
         {choice.items.some(item => item.kind !== "media") && <p className="muted">删除文章或小记不会连带删除素材库中的配图。</p>}
         {multiple && <label className="lk-purge-check"><input type="checkbox" disabled={busy} checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />我已核对以上内容，确认无法恢复</label>}

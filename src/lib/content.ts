@@ -31,6 +31,7 @@ export type ArticleData = {
   version: number;
   slug: string;
   draft: RevisionData;
+  commentsEnabled: boolean;
   publishedRevisionId: string | null;
   firstPublishedAt: string | null;
   publicUpdatedAt: string | null;
@@ -44,7 +45,7 @@ export type ArticleData = {
 /** One row of the admin article list. Category, tags, pin and length describe the current draft, so a
  *  wide list and the detail pane can show them without loading the article. `characters` counts the draft's
  *  plain text, whitespace excluded. */
-export type ArticleListItem = Omit<ArticleData, "draft"> & {
+export type ArticleListItem = Omit<ArticleData, "draft" | "commentsEnabled"> & {
   title: string; draftSlug: string; savedAt: string; excerpt: string;
   draftNumber: number; category: TaxonomyItem | null; tags: TaxonomyItem[]; pinned: boolean; characters: number;
 };
