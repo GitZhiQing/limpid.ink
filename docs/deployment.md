@@ -109,7 +109,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 ## 6. 升级与迁移
 
-1. 在后台「设置 → 维护」里做一次完整备份。
+1. 在后台「设置 → 数据管理」点「立即备份」，等待校验通过。若设置尚未保存，先保存或撤销。
 2. 检出新版本的仓库（`git fetch --tags && git checkout v<新版本>`），对照新的 `deploy/compose.env.example` 看看有没有新增的配置项。
 3. 把 `deploy/compose.env` 里 `LIMPID_IMAGE` 的版本号改成新版本，然后：
 
@@ -135,7 +135,11 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 ## 7. 备份与恢复的命令行
 
-后台「设置 → 维护」里备份能做的事，在服务器上也能用命令完成；恢复的最后一步（切换）只能在服务器上做。容器里用 `node ops/backup.mjs <操作>`：
+后台「设置 → 数据管理」只有两个操作。「导出 Markdown」下载文章草稿、公开版和配图，不能用来恢复整个站点。「立即备份」把包含数据库、全部图片和有效配置的完整副本留在服务器，完成后自动校验。页面只显示最近一次完整备份的时间，不显示目录或恢复命令。
+
+完整备份含私人内容和有效配置，务必保存在受保护的位置。迁移前快照不能代替日常备份；有需要时在部署环境定期调用 `create`，并将备份另存至其他设备。博客本身不定时备份，也不自动清理。
+
+查看历史、单独校验、导出完整副本和恢复均在服务器执行，不需要原站后台能打开。容器里用 `node ops/backup.mjs <操作>`：
 
 ```bash
 docker compose --env-file deploy/compose.env -f compose.yaml exec app node ops/backup.mjs create
@@ -146,11 +150,13 @@ docker compose --env-file deploy/compose.env -f compose.yaml exec app node ops/b
 | `create` | 完整备份数据库、全部图片和有效配置，并逐个核对 |
 | `list`、`verify --id <编号>` | 列出备份；核对一份备份是否完好 |
 | `export --id <编号> --to <新目录>` | 把备份复制到别处（含私人内容和密码哈希，放在受保护的位置） |
-| `retention` | 列出建议保留哪些备份，从不删除 |
+| `retention` | 仅在命令行列出保留建议，从不删除 |
+| `check` | 只读检查当前站点数据库、图片和公开内容 |
+| `audit --page 1` | 只读查看操作记录摘要，按时间倒序每页 25 条 |
 | `restore --id <编号>` | 把备份恢复到独立目录，不动现有数据；原数据丢失时用 `--from <备份目录>` |
 | `plan --id <恢复编号>` | 输出切换与回滚步骤 |
 
-在源码目录里对应的是 `npm run backup:create`、`npm run restore:stage -- --id …` 等，另有 `restore:preview` 在本机预览恢复出的副本；加 `--local` 时作用于开发数据。`npx tsx scripts/backup.ts --help` 查看完整说明。
+在源码目录里，用 `npm run backup:create` 创建备份，用 `npm run backup:list` 找到编号，再用 `npm run backup:verify -- --id <编号>` 校验。需要恢复时，先用 `npm run restore:stage -- --id <编号>` 生成独立副本，再用 `npm run restore:preview -- --id <恢复编号>` 在本机预览；`npm run restore:plan -- --id <恢复编号>` 只列出步骤，不自动切换。站点检查和操作记录分别使用 `npm run maintenance:check`、`npm run maintenance:audit -- --page 1`。以上命令默认针对正式数据，开发环境在 npm 参数分隔符 `--` 后加 `--local`。`npx tsx scripts/backup.ts --help` 查看完整说明。
 
 ## 8. 确认运行的是哪个版本
 

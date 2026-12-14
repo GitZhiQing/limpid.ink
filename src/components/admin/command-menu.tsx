@@ -7,6 +7,7 @@ import { Command } from "cmdk";
 import { apiRequest } from "@/lib/api-client";
 import { canLeaveEditor } from "@/lib/editor-navigation";
 import type { SearchHit, SearchResults } from "@/lib/search";
+import { dataSettings } from "@/lib/settings-sections";
 
 /* ⌘K / Ctrl+K: go anywhere in the admin and find any article, moment, category, tag or image.
    - Inside the Markdown editor the shortcut stays "insert link"; everywhere else it opens this menu.
@@ -24,14 +25,12 @@ const pages: Page[] = [
   { label: "数据", href: "/admin/data", keywords: ["shuju", "tongji", "data", "activity"] },
   { label: "分类", href: "/admin/categories", keywords: ["fenlei", "categories"] },
   { label: "标签", href: "/admin/tags", keywords: ["biaoqian", "tags"] },
-  { label: "站点设置", href: "/admin/settings/site", keywords: ["shezhi", "zhandian", "zhanming", "settings", "site"] },
+  { label: "设置", href: "/admin/settings/site", keywords: ["站点设置", "shezhi", "zhandian", "zhanming", "settings", "site"] },
   { label: "首页设置", href: "/admin/settings/site#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
   { label: "关于页面", href: "/admin/settings/site#about", keywords: ["guanyu", "about"] },
   { label: "账号", href: "/admin/settings/account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
   { label: "登录设备", href: "/admin/settings/account#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] },
-  { label: "备份", href: "/admin/settings/maintenance", keywords: ["beifen", "huifu", "weihu", "backup", "restore", "maintenance"] },
-  { label: "数据检查", href: "/admin/settings/maintenance#checks", keywords: ["jiancha", "shuju", "check", "integrity"] },
-  { label: "操作记录", href: "/admin/settings/maintenance#audit", keywords: ["caozuo", "jilu", "rizhi", "audit", "log"] }
+  { label: "数据管理", href: dataSettings, keywords: ["备份", "导出", "维护", "beifen", "daochu", "shujuguanli", "weihu", "backup", "export", "maintenance"] }
 ];
 const groups: { key: keyof Omit<SearchResults, "query">; label: string }[] = [
   { key: "articles", label: "文章" }, { key: "moments", label: "小记" }, { key: "categories", label: "分类" }, { key: "tags", label: "标签" }, { key: "media", label: "图片" }

@@ -191,14 +191,13 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     } finally { await noJS.close(); }
 
     const originalSettings = await (await context.request.get("/api/admin/settings")).json();
-    // Settings: three pages, listed at the left. The old addresses lead to their part of a page.
+    // A single settings destination. Account stays independent in the primary navigation.
     await page.goto("/admin/settings");
     await expect(page).toHaveURL(/\/admin\/settings\/site$/);
-    const sections = page.getByRole("navigation", { name: "设置" });
-    await expect(sections.getByRole("link")).toHaveText(["站点", "账号", "维护"]);
-    await expect(sections.getByRole("link", { name: "站点" })).toHaveAttribute("aria-current", "page");
-    // One form for the site, the home page and the about page, with no drawings or previews beside it.
-    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "首页", "关于页"]);
+    await expect(page.locator(".lk-settings-nav")).toHaveCount(0);
+    await expect(page.locator(".lk-side-nav").getByRole("link", { name: "账号" })).toBeVisible();
+    await expect(page.locator(".lk-side-nav").getByRole("link", { name: "设置" })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "首页", "关于页", "数据管理"]);
     await expect(page.locator(".mini-home, .home-sentence, .settings-about-preview")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");

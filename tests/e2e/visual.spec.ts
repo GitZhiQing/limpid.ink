@@ -66,7 +66,7 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
   } finally { await withoutJS.close(); }
   expect((await context.request.get("/a-page-that-does-not-exist")).status()).toBe(404);
   // Reuses this session: an extra login per spec would exhaust the shared per-minute login limit.
-  await auditControls(page, ["/archive", `/posts/${slug}`, "/moments", "/about", "/a-page-that-does-not-exist", "/admin/posts", `/admin/posts/${article.id}`, "/admin/moments", "/admin/media", "/admin/tags", "/admin/trash", "/admin/settings/site", "/admin/settings/account", "/admin/settings/maintenance"]);
+  await auditControls(page, ["/archive", `/posts/${slug}`, "/moments", "/about", "/a-page-that-does-not-exist", "/admin/data", "/admin/posts", `/admin/posts/${article.id}`, "/admin/moments", "/admin/media", "/admin/categories", "/admin/tags", "/admin/trash", "/admin/settings/site", "/admin/settings/account"]);
 
   // The signed-in owner gets a row of admin shortcuts above the paper; readers get no trace of it.
   const reader = await browser.newContext();

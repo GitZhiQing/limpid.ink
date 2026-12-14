@@ -6,10 +6,5 @@ export const auditFiltersSchema = z.object({ page: z.coerce.number().int().min(1
  *  moment. Null when the resource has no readable name (sessions, checks) or no longer exists. */
 export type AuditEntry = { id: string; action: string; resourceId: string; subject: string | null; actorId: string; details: Record<string, string | number | boolean>; createdAt: string };
 export type AuditPage = { items: AuditEntry[]; page: number; pages: number; total: number; actions: string[]; logins: number };
-/** Each backup's most recent verification, from the audit log, so the list remembers it across visits. */
-export type BackupCheck = { at: string; ok: boolean };
-/** The one-line status in the page heading. */
-export type MaintenanceOverview = { lastCheck: { at: string; ok: boolean; code: string | null } | null; otherSessions: number; checks: Record<string, BackupCheck> };
 export type AdminSession = { id: string; createdAt: string; updatedAt: string; expiresAt: string; ipAddress: string | null; userAgent: string | null; current: boolean; expired: boolean };
 export type SessionList = { items: AdminSession[]; currentId: string; total: number };
-export type IntegrityRun = { id: string; checkedAt: string; ok: boolean; code: string | null; report: unknown };

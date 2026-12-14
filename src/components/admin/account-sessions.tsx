@@ -1,0 +1,60 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import * as Dialog from "@radix-ui/react-dialog";
+import { apiRequest } from "@/lib/api-client";
+import type { AdminSession, SessionList } from "@/lib/maintenance";
+import { Card, FilterChips, Toolbar } from "./admin-page";
+
+const date = (value: string) => new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+
+/** "Edge · Windows" from a user-agent string; enough to recognise one's own devices. */
+function deviceName(agent: string | null) {
+  if (!agent) return "未知设备";
+  if (/^curl\//i.test(agent)) return "命令行（curl）";
+  if (/^node\b/i.test(agent) || /undici/i.test(agent)) return "脚本（Node.js）";
+  const browser = /Edg\//.test(agent) ? "Edge" : /OPR\//.test(agent) ? "Opera" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : "浏览器";
+  const system = /iPhone|iPad/.test(agent) ? "iOS" : /Android/.test(agent) ? "Android" : /Windows/.test(agent) ? "Windows" : /Mac OS X/.test(agent) ? "macOS" : /Linux/.test(agent) ? "Linux" : "";
+  return system ? `${browser} · ${system}` : browser;
+}
+
+type SessionView = "active" | "all";
+/** The devices signed in to the admin, the current one first; any other can be signed out. */
+export function SettingsSessions() {
+  const client = useQueryClient();
+  const [pending, setPending] = useState<AdminSession | "others" | null>(null), [error, setError] = useState("");
+  const [view, setView] = useState<SessionView>("active"), [showAll, setShowAll] = useState(false);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const sessions = useQuery({ queryKey: ["maintenance", "sessions"], queryFn: () => apiRequest<SessionList>("/api/admin/maintenance?view=sessions") });
+  const revoke = useMutation({ mutationFn: (value: AdminSession | "others") => apiRequest("/api/admin/maintenance", { method: "POST", body: JSON.stringify(value === "others" ? { action: "revoke", scope: "others", confirm: true } : { action: "revoke", scope: "one", id: value.id, createdAt: value.createdAt, confirm: true }) }) });
+  const items = [...(sessions.data?.items ?? [])].sort((a, b) => Number(b.current) - Number(a.current));
+  const active = items.filter(item => !item.expired), expired = items.filter(item => item.expired);
+  const others = active.filter(item => !item.current).length;
+  const visible = view === "all" ? items : active;
+  const shown = showAll ? visible : visible.slice(0, 10);
+  return <Card id="sessions" title="登录设备" className="account-sessions">
+    <Toolbar>
+      <FilterChips<SessionView> label="登录设备" value={view} onChange={next => { setView(next); setShowAll(false); }} options={[{ value: "active", label: "登录中", count: active.length }, { value: "all", label: "包括已过期", count: items.length, hidden: !expired.length }]} />
+      <p className="admin-toolbar-note sessions-status" role="status">{sessions.data ? others ? `除了这台，还有 ${others} 个设备保持登录。不认识的请让它退出。` : "只有你现在用的这个设备在登录。" : ""}</p>
+      <button className="btn btn-secondary btn-sm danger-outline" disabled={revoke.isPending || !others} onClick={event => { trigger.current = event.currentTarget; setPending("others"); }}>让其他设备全部退出</button>
+    </Toolbar>
+    {error && <p className="error" role="alert">{error}</p>}
+    {shown.length > 0 && <table className="data-table session-table">
+      <thead><tr><th scope="col">设备</th><th scope="col">最近使用</th><th scope="col">登录到期</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
+      <tbody>{shown.map(item => <tr key={item.id} data-current={item.current || undefined}>
+        <td className="cell-fill session-device"><strong>{deviceName(item.userAgent)}</strong>{item.current && <span className="status-badge" data-status="published">当前设备</span>}{item.expired && <span className="status-badge" data-status="withdrawn">已过期</span>}{item.ipAddress && <span className="session-ip mono">{item.ipAddress}</span>}</td>
+        <td className="cell-date">{date(item.updatedAt)}</td>
+        <td className="cell-date">{date(item.expiresAt)}</td>
+        <td className="cell-actions">{!item.current && <button className="btn-row danger" disabled={revoke.isPending} onClick={event => { trigger.current = event.currentTarget; setPending(item); }} aria-label={`让设备退出 ${item.id}`}>退出</button>}</td>
+      </tr>)}</tbody>
+    </table>}
+    {sessions.isPending && <p className="data-table-empty" role="status">正在读取登录设备…</p>}
+    {visible.length > 10 && <div className="card-footer"><span>共 {visible.length} 个</span><button className="text-button" onClick={() => setShowAll(value => !value)}>{showAll ? "只显示最近 10 个" : `显示其余 ${visible.length - 10} 个`}</button></div>}
+    <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !revoke.isPending) setPending(null); }}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
+      <Dialog.Title>{pending === "others" ? "让其他设备全部退出" : "让这个设备退出"}</Dialog.Title>
+      <Dialog.Description>{pending === "others" ? `除你现在用的设备外，其余 ${items.filter(item => !item.current).length} 个登录会立即失效。` : `${pending ? deviceName(pending.userAgent) : ""} 的登录会立即失效。`}对方需要重新输入密码才能进入后台；密码和内容都不会改变。</Dialog.Description>
+      <div className="dialog-actions"><Dialog.Close asChild><button className="btn btn-secondary" disabled={revoke.isPending}>取消</button></Dialog.Close><button className="btn btn-danger" disabled={revoke.isPending} onClick={() => { if (pending) void revoke.mutateAsync(pending).then(() => { setPending(null); setError(""); return client.invalidateQueries({ queryKey: ["maintenance"] }); }).catch(failure => { setError(failure.message); setPending(null); }); }}>{revoke.isPending ? "正在处理…" : "确认退出"}</button></div>
+    </Dialog.Content></Dialog.Portal></Dialog.Root>
+  </Card>;
+}

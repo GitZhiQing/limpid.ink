@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { auditFiltersSchema, type AuditPage, type SessionList, type IntegrityRun, type MaintenanceOverview, type BackupCheck } from "@/lib/maintenance";
+import { auditFiltersSchema, type AuditPage, type SessionList } from "@/lib/maintenance";
 import { getDatabase, type DatabaseContext } from "./db";
-import { adminOwner, auditLog, session, integrityRuns, articles, articleRevisions, moments, media, categories, tags } from "./db/schema";
+import { adminOwner, auditLog, session, articles, articleRevisions, moments, media, categories, tags } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
-import { backupService } from "./backups";
-import { readConfig, type AppConfig } from "./config";
 
 const allowedDetails = new Set(["revisionId", "number", "fromRevisionId", "toRevisionId", "files", "bytes", "code", "recoveryId", "sessionsRevoked", "version", "count", "repairId", "mode"]);
 function publicDetails(raw: string): Record<string, string | number | boolean> {
@@ -17,8 +15,8 @@ function publicDetails(raw: string): Record<string, string | number | boolean> {
 const authActions = sql`(${auditLog.action} LIKE 'auth.%' OR ${auditLog.action} LIKE 'session.%')`;
 const clip = (value: string, length = 40) => { const line = value.replace(/\s+/g, " ").trim(); return line.length > length ? `${line.slice(0, length)}…` : line; };
 
-export function maintenanceService(context: DatabaseContext = getDatabase(), config?: AppConfig) {
-  function owner(actor: string) { if (!context.db.select().from(adminOwner).where(eq(adminOwner.userId, actor)).get()) throw new AppError(403, "FORBIDDEN", "没有维护管理权限。"); }
+export function maintenanceService(context: DatabaseContext = getDatabase()) {
+  function owner(actor: string) { if (!context.db.select().from(adminOwner).where(eq(adminOwner.userId, actor)).get()) throw new AppError(403, "FORBIDDEN", "没有博客管理权限。"); }
   function log(actor: string, action: string, resource: string, details: Record<string, unknown> = {}) { context.db.insert(auditLog).values({ id: randomUUID(), actorId: actor, action, resourceId: resource, details: JSON.stringify(details), createdAt: new Date() }).run(); }
   /** Readable names for the resources on one page of the log, looked up in a few batched queries. */
   function subjects(rows: { action: string; resourceId: string }[]) {
@@ -64,19 +62,6 @@ export function maintenanceService(context: DatabaseContext = getDatabase(), con
       return { items: rows.map(item => ({ ...item, subject: subjectOf(item), details: publicDetails(item.details), createdAt: item.createdAt.toISOString() })), total, page, pages, logins, actions: context.db.selectDistinct({ action: auditLog.action }).from(auditLog).orderBy(auditLog.action).all().map(item => item.action) };
     });
   }
-  /** The heading's one-line status and each backup's latest verification. Verification results come from
-   *  the audit log (create and verify both record one), so they survive reloads; a failed verify records
-   *  nothing, so a failure is only shown in the moment it happens. */
-  function overview(actor: string, currentId: string): MaintenanceOverview {
-    owner(actor);
-    const latest = context.db.select().from(integrityRuns).orderBy(desc(integrityRuns.createdAt), desc(integrityRuns.id)).limit(1).get();
-    const otherSessions = context.db.select({ n: sql<number>`count(*)` }).from(session).where(and(eq(session.userId, actor), ne(session.id, currentId), gt(session.expiresAt, new Date()))).get()!.n;
-    const checks: Record<string, BackupCheck> = {};
-    for (const row of context.db.select({ resourceId: auditLog.resourceId, createdAt: auditLog.createdAt }).from(auditLog).where(or(eq(auditLog.action, "backup.verify"), eq(auditLog.action, "backup.create"))).orderBy(desc(auditLog.createdAt)).all()) {
-      checks[row.resourceId] ??= { at: row.createdAt.toISOString(), ok: true };
-    }
-    return { lastCheck: latest ? { at: latest.createdAt.toISOString(), ok: latest.ok, code: latest.code } : null, otherSessions, checks };
-  }
   function sessions(actor: string, currentId: string): SessionList {
     owner(actor);
     const items = context.db.select({ id: session.id, createdAt: session.createdAt, updatedAt: session.updatedAt, expiresAt: session.expiresAt, ipAddress: session.ipAddress, userAgent: session.userAgent }).from(session).where(eq(session.userId, actor)).orderBy(desc(session.updatedAt), desc(session.id)).all();
@@ -88,7 +73,7 @@ export function maintenanceService(context: DatabaseContext = getDatabase(), con
       owner(actor); let count = 0;
       if (values.scope === "others") count = context.db.delete(session).where(and(eq(session.userId, actor), ne(session.id, currentId))).run().changes;
       else {
-        if (values.id === currentId) throw conflict("当前会话请使用退出登录，不能在维护列表中撤销。");
+        if (values.id === currentId) throw conflict("当前设备请使用“退出登录”。");
         const before = context.db.select().from(session).where(and(eq(session.userId, actor), eq(session.id, values.id))).get();
         if (!before) throw missing("会话已退出或已撤销。");
         if (before.createdAt.toISOString() !== values.createdAt) throw conflict("会话记录已变化，请重新加载。");
@@ -98,21 +83,5 @@ export function maintenanceService(context: DatabaseContext = getDatabase(), con
       return { revoked: count, currentPreserved: true };
     }, { behavior: "immediate" });
   }
-  async function check(actor: string) {
-    owner(actor); const id = randomUUID(), createdAt = new Date();
-    try {
-      const report = await backupService(context, config ?? readConfig()).check();
-      context.db.transaction(tx => { tx.insert(integrityRuns).values({ id, actorId: actor, ok: true, report: JSON.stringify(report), createdAt }).run(); log(actor, "maintenance.check", id); }, { behavior: "immediate" });
-      return report;
-    } catch (error) {
-      const code = error instanceof AppError ? error.code : "CHECK_FAILED";
-      console.error("[limpid] Maintenance check:", error instanceof Error ? error.name : "UnknownError", code);
-      try { context.db.transaction(tx => { tx.insert(integrityRuns).values({ id, actorId: actor, ok: false, code, report: "{}", createdAt }).onConflictDoNothing().run(); log(actor, "maintenance.check-failed", id, { code }); }, { behavior: "immediate" }); } catch { /* preserve original failure, never report fake success */ }
-      throw error;
-    }
-  }
-  function checks(actor: string): IntegrityRun[] {
-    owner(actor); return context.db.select().from(integrityRuns).orderBy(desc(integrityRuns.createdAt), desc(integrityRuns.id)).limit(10).all().map(item => ({ id: item.id, checkedAt: item.createdAt.toISOString(), ok: item.ok, code: item.code, report: JSON.parse(item.report) }));
-  }
-  return { audits, overview, sessions, revoke, check, checks };
+  return { audits, sessions, revoke };
 }

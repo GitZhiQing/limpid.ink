@@ -32,7 +32,7 @@ test("浏览器版本比较与三方合并真实保存，公开快照保持不�
   expect(faults).toEqual([]);
 });
 
-test("媒体修复、内容配图打包与导入、维护会话撤销闭环", async ({ page, context, browser }) => {
+test("媒体修复、内容配图打包与导入、账号设备退出", async ({ page, context, browser }) => {
   test.setTimeout(180000); await session(context); page.on("dialog", dialog => dialog.accept());
   const suffix = randomUUID().slice(0, 8), image = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#869780" } }).png().toBuffer();
   const upload = await context.request.post("/api/admin/media", { headers: { Origin: origin, "Content-Type": "image/png", "X-Upload-ID": randomUUID(), "X-File-Name": `repair-${suffix}.png` }, data: image }); expect(upload.status()).toBe(201); const media = await upload.json();
@@ -70,9 +70,8 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
   expect((await (await context.request.get("/rss.xml")).text())).toContain(`/moments/${note.id}`);
   expect((await context.request.patch(`/api/admin/moments/${note.id}`, { headers: { Origin: origin }, data: { expectedVersion: note.version, visibility: "private" } })).status()).toBe(200);
   expect((await context.request.get(`/moments/${note.id}`)).status()).toBe(404);
-  // Data check: its section runs it and shows the result; the marker beside its heading follows.
-  await page.goto("/admin/settings/maintenance#checks"); await page.getByRole("button", { name: "检查站点数据", exact: true }).click(); await expect(page.getByRole("heading", { name: "检查完成，数据完好", exact: true })).toBeVisible();
-  await expect(page.locator(".maintenance-check-state")).toContainText("上次检查正常");
+  // Site checks are now server-only; account device management remains available.
+  expect((await context.request.post("/api/admin/maintenance", { headers: { Origin: origin }, data: { action: "check" } })).status()).toBe(400);
   const other = await browser.newContext(); await session(other);
   try {
     await page.goto("/admin/settings/account#sessions"); await expect(page.locator(".sessions-status")).toContainText(/还有 \d+ 个设备保持登录/);
@@ -80,8 +79,9 @@ test("媒体修复、内容配图打包与导入、维护会话撤销闭环", as
     await page.getByRole("button", { name: "让其他设备全部退出", exact: true }).click(); await page.getByRole("button", { name: "确认退出", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
     expect((await other.request.get(`${origin}/api/admin/session`)).status()).toBe(401); expect((await context.request.get("/api/admin/session")).status()).toBe(200);
     await expect(page.locator(".sessions-status")).toContainText("只有你现在用的这个设备在登录");
-    await page.goto("/admin/settings/maintenance#audit"); await page.getByRole("combobox", { name: "操作", exact: true }).selectOption("session.revoke"); await expect(page.locator(".audit-table")).toContainText("让设备退出登录"); await expect(page.locator(".audit-table")).toContainText("其他全部设备");
+    await expect(page.locator(".lk-side-nav [aria-current=page]")).toHaveText("账号");
+    await expect(page.locator(".audit-table")).toHaveCount(0);
   } finally { await other.close(); }
   await page.setViewportSize({ width: 320, height: 900 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: artifact("maintenance-records-320.png"), fullPage: true });
+  await page.screenshot({ path: artifact("account-sessions-320.png"), fullPage: true });
 });

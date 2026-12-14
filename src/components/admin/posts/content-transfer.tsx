@@ -9,12 +9,29 @@ import type { ArticleListItem } from "@/lib/content";
 import type { ImportSummary, ImportResult } from "@/lib/transfer";
 import { overviewKey } from "../shell/sidebar";
 
-/** Import and batch export, from the article list's ⋯ menu and ⌘K. The dialog only hides when closed:
+/** Both export entry points use the same archive, including the referenced images. */
+export async function downloadMarkdown(scope: "all" | "draft" | "published", selected: string[] = []) {
+  const params = new URLSearchParams({ scope });
+  for (const item of selected) params.append("id", item);
+  const response = await fetch(`/api/admin/transfer?${params}`, { cache: "no-store" });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const guidance = response.status === 413 ? " 请在文章列表的“导入与导出”中分批选择。" : "";
+    throw new Error((data?.error?.message ?? "导出失败。") + guidance);
+  }
+  if (response.headers.get("X-Export-Articles") === "0") throw new Error("没有可导出的文章。");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url; link.download = `limpid-${scope}.tar.gz`;
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Import and batch export, from the article list's ⋯ menu. The dialog only hides when closed:
  *  chosen files and a checked import plan survive closing and reopening. */
 export function ContentTransfer({ articles, open, onOpenChange }: { articles: ArticleListItem[]; open: boolean; onOpenChange: (open: boolean) => void }) {
   const client = useQueryClient();
   const [selected, setSelected] = useState<string[]>([]);
-  const download = useMutation({ mutationFn: async (scope: string) => { const params = new URLSearchParams({ scope }); for (const item of selected) params.append("id", item); const response = await fetch(`/api/admin/transfer?${params}`); if (!response.ok) { const data = await response.json(); throw new Error(data.error?.message ?? "导出失败。"); } const url = URL.createObjectURL(await response.blob()); const link = document.createElement("a"); link.href = url; link.download = `limpid-${scope}.tar.gz`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } });
+  const download = useMutation({ mutationFn: (scope: "all" | "draft" | "published") => downloadMarkdown(scope, selected) });
   const [files, setFiles] = useState<File[]>([]), [plan, setPlan] = useState<ImportSummary | null>(null), [result, setResult] = useState<ImportResult | null>(null), [error, setError] = useState("");
   const prepare = useMutation({ mutationFn: async () => { const form = new FormData(); for (const file of files) form.append("files", file); const response = await fetch("/api/admin/transfer", { method: "POST", body: form }); const body = await response.json(); if (!response.ok) throw new Error(body.error?.message ?? "读取导入文件失败。"); return body as ImportSummary; } });
   const commit = useMutation({ mutationFn: () => apiRequest<ImportResult>("/api/admin/transfer", { method: "POST", body: JSON.stringify({ id: plan!.id, digest: plan!.digest, confirmDraftOnly: true }) }) });

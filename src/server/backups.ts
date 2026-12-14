@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { parse as parseEnvironment } from "dotenv";
-import { backupIdSchema, backupManifestSchema, recoveryIdSchema, planBackupRetention, type BackupFile, type BackupList, type BackupManifest, type BackupSummary, type CutoverPlan, type DatabaseInventory, type IntegrityReport, type RecoveryResult, type RetentionPlan, type VerificationResult } from "@/lib/backup";
+import { backupIdSchema, backupManifestSchema, recoveryIdSchema, type BackupFile, type BackupList, type BackupManifest, type BackupSummary, type CutoverPlan, type DatabaseInventory, type IntegrityReport, type RecoveryResult, type VerificationResult } from "@/lib/backup";
 import { readConfig, type AppConfig } from "./config";
 import { applyMigrations, getDatabase, openDatabase, openReadonlyDatabase, type DatabaseContext } from "./db";
 import { adminOwner, auditLog, media } from "./db/schema";
@@ -380,20 +380,33 @@ export function backupService(context: DatabaseContext | null = getDatabase(), c
       }
     });
   }
-  async function allSummaries() {
-    if (!existsSync(root)) return [];
+  async function* summaries() {
+    if (!existsSync(root)) return;
     noLinks(root);
     const entries = await readdir(root, { withFileTypes: true });
-    const items: BackupSummary[] = [];
-    for (const entry of entries) {
-      const complete = backupIdSchema.safeParse(entry.name);
-      const partial = /^\.(backup-.+)\.partial$/.exec(entry.name);
-      if (!complete.success && !partial) continue;
-      if (!entry.isDirectory() || entry.isSymbolicLink()) { items.push({ id: entry.name, mode, status: "invalid", createdAt: null, bytes: 0, files: 0, articles: 0, revisions: 0, media: 0, warnings: ["目录类型异常，未执行读取。"] }); continue; }
-      if (partial) { items.push({ id: entry.name, mode, status: "incomplete", createdAt: null, bytes: 0, files: 0, articles: 0, revisions: 0, media: 0, warnings: ["未完成备份，保留供排查，不能恢复。"] }); continue; }
-      try { const { manifest } = await loadManifest(child(root, entry.name)); if (manifest.id !== entry.name || manifest.mode !== mode) throw new Error("identity"); items.push(summary(manifest)); }
-      catch { items.push({ id: entry.name, mode, status: "invalid", createdAt: null, bytes: 0, files: 0, articles: 0, revisions: 0, media: 0, warnings: ["清单无效或校验失败，不能恢复。"] }); }
+    // IDs start with a sortable UTC timestamp. Stop at the first complete manifest for the UI.
+    for (const entry of entries.sort((a, b) => b.name.localeCompare(a.name))) {
+      const partial = /^\.(backup-.+)\.partial$/.test(entry.name);
+      if (!partial && !backupIdSchema.safeParse(entry.name).success) continue;
+      const invalid = (warning: string, status: "invalid" | "incomplete" = "invalid"): BackupSummary => ({
+        id: entry.name, mode, status, createdAt: null, bytes: 0, files: 0, articles: 0, revisions: 0, media: 0, warnings: [warning]
+      });
+      if (!entry.isDirectory() || entry.isSymbolicLink()) { yield invalid("目录类型异常，未执行读取。"); continue; }
+      if (partial) { yield invalid("未完成备份，保留供排查，不能恢复。", "incomplete"); continue; }
+      try {
+        const { manifest } = await loadManifest(child(root, entry.name));
+        if (manifest.id !== entry.name || manifest.mode !== mode) throw new Error("identity");
+        yield summary(manifest);
+      } catch { yield invalid("清单无效或校验失败，不能恢复。"); }
     }
+  }
+  async function latestAt() {
+    for await (const item of summaries()) if (item.status === "complete") return item.createdAt;
+    return null;
+  }
+  async function allSummaries() {
+    const items: BackupSummary[] = [];
+    for await (const item of summaries()) items.push(item);
     return items.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || b.id.localeCompare(a.id));
   }
   async function list(page = 1): Promise<BackupList> {
@@ -526,7 +539,6 @@ export function backupService(context: DatabaseContext | null = getDatabase(), c
     }
     return { recoveryId: id, previousDatabase: sourceLocation.filename, replacementDatabase: item.databasePath, previousUploads: uploadsRoot(sourceLocation), replacementUploads: path.join(path.dirname(item.databasePath), "uploads"), previousConfig, configurationMode: previousConfig ? "dotenv" : "environment", replacementConfig: item.runtimeConfig, mode, performed: false, requiresConfirmation: true, steps: ["列明以上数据与配置路径、停机影响和会话撤销范围，获得明确切换同意。", "停止本项目应用并核实监听与子进程退出；不批量终止其他 Node.js 应用。", "对当前运行数据再做完整备份与校验，保留旧数据库、uploads 和原配置。", "检查隔离副本的真实登录、草稿/公开权限、媒体、路由与配套构建。", "审核并修改运行配置指向新的数据库目录；媒体随数据库目录一起切换，不部分覆盖文件。Docker Compose同时审核DATABASE_PATH与AUTH_SECRET_SOURCE，并保留旧密钥挂载；runtime.env仅为回环验证配置，公网APP_URL必须另行配置HTTPS。", "仅启动一个实例并验收；验收通过前保留全部旧数据与备份。"], rollback: ["若验收失败，先停止新实例并核实退出。", "恢复此前保存的原配置，指回旧数据库和其旁的 uploads；不将新旧数据库或媒体混合。", "启动原配套构建并重新验证登录、公开范围和媒体；新副本保留供诊断。"] };
   }
-  async function retention(): Promise<RetentionPlan> { return planBackupRetention(await allSummaries()); }
   async function exportTo(id: string, destination: string) {
     const source = await verifyDirectory(backupPath(id), id);
     const target = protectedRoot(path.resolve(destination), sourceLocation, root);
@@ -538,5 +550,5 @@ export function backupService(context: DatabaseContext | null = getDatabase(), c
     return { root: target, id, files: result.files, manifestHash: result.manifestHash, verified: true };
   }
   async function check() { const source = requireSource(); return withMediaSnapshot(source, () => inspectDataset(source)); }
-  return { create, list, verify, verifyFrom, restore, restoreFrom, recovery, plan, retention, exportTo, check, root, restoreRoot };
+  return { create, latestAt, list, allSummaries, verify, verifyFrom, restore, restoreFrom, recovery, plan, exportTo, check, root, restoreRoot };
 }

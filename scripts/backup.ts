@@ -8,6 +8,10 @@ import { z } from "zod";
 import { backupService, readBackupConfiguration } from "../src/server/backups";
 import { readConfig } from "../src/server/config";
 import { openReadonlyDatabase } from "../src/server/db";
+import { adminOwner } from "../src/server/db/schema";
+import { maintenanceService } from "../src/server/maintenance";
+import { auditLabel } from "../src/lib/audit-labels";
+import { planBackupRetention } from "../src/lib/backup";
 import { AppError } from "../src/server/errors";
 import { latestBuild } from "./build-cache";
 
@@ -17,6 +21,8 @@ npm run backup:create -- --local             备份开发数据库、全媒体�
 npm run backup:list -- --local               列出备份（列表不是完整校验）
 npm run backup:verify -- --local --id ID      校验清单、文件、数据库及媒体
 npm run backup:retention -- --local           仅列分层保留建议，绝不删除
+npm run maintenance:check -- --local          只读检查站点数据和图片
+npm run maintenance:audit -- --local --page 1 只读查看操作记录摘要
 npm run backup:export -- --local --id ID --to "绝对新目录"
 npm run restore:stage -- --local --id ID      恢复到独立目录并撤销复制的会话
 npm run restore:stage -- --local --from "绝对备份目录"  原数据库/配置丢失时从完整副本恢复
@@ -50,7 +56,7 @@ async function preview(env: Record<string, string>, port: number) {
 async function main() {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: { local: { type: "boolean", default: false }, id: { type: "string" }, from: { type: "string" }, to: { type: "string" }, page: { type: "string" }, port: { type: "string" }, help: { type: "boolean" } }, strict: true });
   if (values.help || positionals[0] === "help") { console.log(help); return; }
-  const action = z.enum(["create", "list", "verify", "retention", "export", "restore", "plan", "preview", "check"]).parse(positionals[0]);
+  const action = z.enum(["create", "list", "verify", "retention", "export", "restore", "plan", "preview", "check", "audit"]).parse(positionals[0]);
   if (positionals.length !== 1) throw new AppError(400, "INVALID_COMMAND", "只允许一个操作，请使用 --help。");
   if (values.from && (!["verify", "restore"].includes(action) || !path.isAbsolute(values.from) || values.id)) throw new AppError(400, "INVALID_BACKUP_SOURCE", "--from 只用于校验/隔离恢复，需要绝对备份目录且不能同时传 --id。");
   if (["verify", "export", "restore", "plan", "preview"].includes(action) && !values.id && !values.from) throw new AppError(400, "BACKUP_ID_REQUIRED", "此操作需要 --id 或明确的 --from，不能猜测或自动选择备份。");
@@ -70,7 +76,7 @@ async function main() {
   if (config.localDevelopment !== values.local) throw new AppError(403, "BACKUP_ENVIRONMENT_MISMATCH", "所选命令与配置环境不匹配。");
   // Only source-dependent operations open the DB. Recovery still works with a lost source.
   // A typo in create/check must not initialize an empty database or run migrations.
-  const context = ["create", "check"].includes(action) ? openReadonlyDatabase(config.databasePath) : null;
+  const context = ["create", "check", "audit"].includes(action) ? openReadonlyDatabase(config.databasePath) : null;
   let previewEnv: Record<string, string> | undefined;
   try {
     const service = backupService(context, config);
@@ -78,7 +84,13 @@ async function main() {
     if (action === "create") result = await service.create();
     if (action === "list") result = await service.list(z.coerce.number().int().positive().default(1).parse(values.page));
     if (action === "verify") result = values.from ? await service.verifyFrom(values.from) : await service.verify(values.id!);
-    if (action === "retention") result = await service.retention();
+    if (action === "retention") result = planBackupRetention(await service.allSummaries());
+    if (action === "audit" && context) {
+      const owner = context.db.select().from(adminOwner).get();
+      if (!owner || owner.developmentOnly !== config.localDevelopment) throw new AppError(403, "ACCOUNT_ENVIRONMENT_MISMATCH", "没有匹配当前环境的博主账号。");
+      const { items, page, pages, total } = maintenanceService(context).audits({ page: values.page }, owner.userId);
+      result = { page, pages, total, items: items.map(({ createdAt, action, subject }) => ({ createdAt, action: auditLabel(action), subject })) };
+    }
     if (action === "export") result = await service.exportTo(values.id!, values.to!);
     if (action === "restore") result = values.from ? await service.restoreFrom(values.from) : await service.restore(values.id!);
     if (action === "plan") result = await service.plan(values.id!);

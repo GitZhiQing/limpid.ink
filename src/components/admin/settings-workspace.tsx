@@ -10,6 +10,7 @@ import { apiRequest } from "@/lib/api-client";
 import { useUnsaved } from "@/lib/use-unsaved";
 import { Card, FilterChips, FormField, PageHeading } from "./admin-page";
 import { HomePinned } from "./home-pinned";
+import { DataManagement } from "./data-management";
 import { Icon } from "../icon";
 
 /* The 站点 page of /admin/settings: the site's name and description, the home page (how the articles are
@@ -54,7 +55,7 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
   const characters = length(description);
 
   return <form className="settings-form" onSubmit={submit} noValidate>
-    <PageHeading title="站点" summary="站名、首页和关于页，改完一起保存" />
+    <PageHeading title="设置" />
     <Card title="基本信息">
       <div className="settings-fields">
         <FormField label="站名" htmlFor="settings-title" help="显示在每页左上角、浏览器标签和 RSS 频道名。" error={errors.title?.message}>
@@ -99,6 +100,7 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
         </FormField>
       </div>
     </Card>
+    <DataManagement unsaved={dirty || save.isPending} />
     {error && <div className="management-error" role="alert"><p>{error}</p><button type="button" className="text-button" onClick={reload}>重新加载</button></div>}
     <div className="save-bar" data-dirty={dirty || undefined}>
       <span className="management-save-status" role="status">{save.isPending ? "保存中…" : dirty ? "有未保存的修改" : saved ? "已保存" : ""}</span>

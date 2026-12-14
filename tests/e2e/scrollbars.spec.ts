@@ -40,18 +40,13 @@ test("页面切换、打开详情栏和确认框时，内容不因滚动条出�
     expect(Object.values(admin).some(value => !value.scrolls)).toBe(true);
     expect(new Set(Object.values(admin).map(value => JSON.stringify(value.boxes))).size, JSON.stringify(admin)).toBe(1);
 
-    // A detail pane opens beside the list in the page; a confirmation over it locks scrolling without
-    // pushing anything aside.
-    await page.goto("/admin/settings/maintenance");
-    const before = await edges(page, [".lk-side", ".lk-settings-head"]);
-    await page.getByRole("button", { name: "关于备份", exact: true }).click();
-    await expect(page.locator(".lk-pane")).toBeVisible();
-    const withPane = await edges(page, [".lk-side", ".lk-pane"]);
-    expect(withPane.boxes[0]).toEqual(before.boxes[0]);
+    // Confirming a backup locks scrolling without moving the settings column.
+    await page.goto("/admin/settings/site#data");
+    const before = await edges(page, [".lk-side", ".lk-data-management"]);
     await page.getByRole("button", { name: "立即备份", exact: true }).click();
     await expect(page.locator(".confirm-dialog")).toBeVisible();
     expect(await page.evaluate(() => document.body.hasAttribute("data-scroll-locked"))).toBe(true);
-    expect((await edges(page, [".lk-side", ".lk-pane"])).boxes).toEqual(withPane.boxes);
+    expect((await edges(page, [".lk-side", ".lk-data-management"])).boxes).toEqual(before.boxes);
     await page.keyboard.press("Escape");
   } finally { await browser.close(); }
 });

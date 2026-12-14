@@ -71,6 +71,17 @@ function changeManifest(mutator: (manifest: BackupManifest) => void) {
 }
 
 describe("完整备份与隔离恢复（真实 SQLite、Sharp 与磁盘）", () => {
+  it("最近备份读取有效清单，忽略未完成目录、无效清单和不同环境", async () => {
+    const empty = backupService(null, { ...config, backupRoot: path.join(root, "empty-backups") });
+    expect(await empty.latestAt()).toBeNull();
+    expect(await service.latestAt()).toBe(backup.item.createdAt);
+    const newer = `backup-20991231T235959999Z-${randomUUID()}`;
+    mkdirSync(path.join(service.root, newer));
+    mkdirSync(path.join(service.root, `.${newer}.partial`));
+    expect(await service.latestAt()).toBe(backup.item.createdAt);
+    const undo = changeManifest(manifest => { manifest.mode = manifest.mode === "development" ? "production" : "development"; });
+    try { expect(await service.latestAt()).toBeNull(); } finally { undo(); }
+  });
   it("在线快照包含已提交 WAL 数据，配置和每个文件均进入清单", async () => {
     expect(backup.verified).toBe(true); expect(backup.item.media).toBe(4);
     expect(context.sqlite.pragma("journal_mode", { simple: true })).toBe("wal");
@@ -231,7 +242,7 @@ describe("完整备份与隔离恢复（真实 SQLite、Sharp 与磁盘）", () 
     expect(result.policy.automaticDeletion).toBe(false);
   });
   it("分层保留建议只报告，不删除完整、不完整备份或源媒体", async () => {
-    const before = readdirSync(service.root).sort(); const plan = await service.retention();
+    const before = readdirSync(service.root).sort(); const plan = planBackupRetention(await service.allSummaries());
     expect(plan.policy).toEqual({ recent: 7, weekly: 4, monthly: 6, automaticDeletion: false }); expect(plan.keep).toContain(backup.item.id); expect(plan.protected.length).toBeGreaterThan(0); expect(plan.requiresConfirmation).toBe(true);
     expect(readdirSync(service.root).sort()).toEqual(before); expect(existsSync(path.join(uploadsRoot(context), recycled.id, "original.webp"))).toBe(true);
   });

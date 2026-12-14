@@ -105,14 +105,12 @@
 }
 @media (max-height: 620px) { .login-shell { align-items: start; padding-top: 24px; padding-bottom: 24px; } }
 
-.admin-toolbar-count { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); white-space: nowrap; }
 .admin-toolbar-note { margin-left: auto; color: var(--admin-text-2); font-size: var(--fs-xs); }
 .card-body { padding: 4px 0 0; }
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--lk-line); color: var(--lk-muted); font-size: 12px; }
 .card-footer .pager { margin: 0; gap: 8px; }
 /* Admin pagers are buttons with padding of their own, so they sit closer together. */
 :is(.lk-app, .lk-dialog) .pager { gap: 12px; }
-.admin-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px 40px; }
 
 /* Data tables: 36px header, 44px rows. A row that opens a detail pane highlights on hover and, while
    it is shown there, gets a pale blue fill and a blue rule on the left. */
@@ -135,9 +133,6 @@
 .data-table .cell-actions > * + * { margin-left: 6px; }
 .data-table .none { color: #9a998f; }
 .data-table-empty { margin: 0; padding: 32px 0; color: var(--lk-faint); font-size: 14px; }
-/* "详情": quiet until its row is hovered or open. */
-.btn-row.row-details { border-color: transparent; background: transparent; color: var(--admin-text-2); }
-tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .btn-row.row-details[aria-expanded="true"], .btn-row.row-details:focus-visible { border-color: var(--admin-border); background: var(--admin-card); color: var(--admin-text); }
 
 /* Settings fields, one column: the label, the control, then the help and the error under it. Fields
    follow one another with space between them and no rules; text controls share one width, a number
@@ -206,7 +201,7 @@ tr:hover .btn-row.row-details, tr[aria-current="true"] .btn-row.row-details, .bt
 /* ---------- Settings and account ---------- */
 .settings-markdown { font: var(--fs-sm)/1.8 var(--font-mono); }
 .account-current { color: var(--admin-text); overflow-wrap: anywhere; }
-.account-password-form, .account-workspace > .maintenance-sessions { margin-top: 32px; }
+.account-password-form, .account-workspace > .account-sessions { margin-top: 32px; }
 
 
 /* ---------- Media: shared bits (the page itself is in workspace.css) ---------- */
@@ -274,65 +269,17 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .merge-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
 .merge-field > p { flex-basis: 100%; margin: 0; }
 
-/* ---------- Maintenance ----------
-   One page: backups, data check, activity log, one section under another (signed-in devices are on the
-   account page). The heading carries the backups' one-line status; each section shows its own. */
-.maintenance-status .warn { color: var(--admin-warn); }
-/* Each fact wraps as a whole, never mid-phrase. */
-.maintenance-status > span:not([aria-hidden]) { white-space: nowrap; }
-.maintenance-panel { min-width: 0; }
-/* Results and errors of a backup sit between the heading and the backups. */
-.maintenance-workspace .lk-split-list > :is(.maintenance-result, .management-error, .admin-notice) { margin: 0 0 16px; }
-.maintenance-result { padding: 12px 16px; border-left: 3px solid #3d7a52; border-radius: var(--lk-radius); background: var(--lk-wash); font-size: var(--fs-sm); }
-.maintenance-result :is(h2, h3) { margin: 0 0 8px; font: 500 15px/1.5 var(--font-sans); }
-.maintenance-checks .maintenance-result, .maintenance-checks .management-error { margin-bottom: 4px; }
-.maintenance-subhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 0; color: var(--lk-ink-2); font: 600 12px/1.5 var(--font-sans); letter-spacing: .04em; }
-.maintenance-subhead > span { color: var(--lk-faint); font-weight: 400; letter-spacing: 0; }
-.maintenance-result p { margin: 6px 0; }
-.maintenance-next-steps { display: grid; gap: 6px; margin: 10px 0; padding-left: 20px; }
-.maintenance-next-steps code { display: block; margin-top: 2px; padding: 4px 8px; border-radius: var(--radius); background: var(--admin-canvas); font-size: 11px; overflow-wrap: anywhere; }
+/* Media details and account devices. */
 .maintenance-path { display: block; min-width: 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .mono.maintenance-path { font-size: 11px; }
-.backup-when { font-weight: 500; }
-.backup-ago { margin-left: 8px; color: #8a8980; font-size: var(--fs-xs); }
-.warn-text { margin-top: 6px !important; color: var(--admin-warn) !important; }
-.status-badge[data-status="failed"] { background: #fdecea; color: var(--color-danger); }
-.status-badge[data-status="failed"]::before { background: var(--color-danger); }
-.maintenance-busy { margin: 0; padding: 10px 16px; border-top: 1px solid #efeee9; }
-/* Data check: what it does and the button, beside the history. Devices and the activity log: a toolbar
-   above one table, like every list in the admin. */
-.maintenance-copy { margin: 0; color: var(--admin-text); font-size: var(--fs-sm); line-height: 1.8; }
-.maintenance-checks .card-body { display: grid; justify-items: start; gap: 12px; padding-top: 12px; }
-.maintenance-checks .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 16px; margin: 0; color: var(--admin-text); font-size: var(--fs-sm); line-height: 1.8; }
-.maintenance-checks .facts dt { color: var(--admin-text-2); }
-.maintenance-checks .facts dd { margin: 0; }
-.maintenance-check-history { padding-top: 12px; }
-.maintenance-check-state { display: flex; align-items: center; }
 .session-device strong { margin-right: 8px; font-weight: 500; }
 .session-device .status-badge { margin-right: 8px; vertical-align: 1px; }
 .session-ip { color: #8a8980; font-size: var(--fs-xs); }
 .session-table tr[data-current] td { background: #fafaf7; }
 .btn.danger-outline { color: var(--color-danger); }
 .btn.danger-outline:hover:not(:disabled) { border-color: #f3c3bd; background: #fdecea; color: var(--color-danger); }
-.maintenance-filter-bar select { flex: 0 0 12rem; width: 12rem; }
-.toolbar-field { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--admin-text-2); font-size: var(--fs-sm); white-space: nowrap; }
-.toolbar-field input[type="date"] { width: 10rem; }
-.maintenance-toggle { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: var(--control-md); color: var(--admin-text); font-size: var(--fs-sm); white-space: nowrap; }
-.maintenance-id-filter { flex: 1; max-width: 560px; }
-.maintenance-id-filter input { flex: 1; min-width: 0; }
-.audit-table td:first-child { width: 120px; }
-.audit-table td:nth-child(2) { width: 160px; }
-.audit-table tr[data-expanded] td { background: var(--admin-selected); border-bottom-color: transparent; }
-.audit-table tr[data-expanded] td:first-child, .audit-details-row td:first-child { box-shadow: inset 2px 0 0 var(--color-link); }
-.audit-details-row td { padding: 4px 16px 14px; background: var(--admin-selected); }
-.audit-details-row .facts { grid-template-columns: 96px minmax(0, 1fr); font-size: var(--fs-xs); }
-.data-table tbody tr.audit-details-row:hover td { background: var(--admin-selected); }
-.dialog-facts { display: grid; gap: 4px; margin: 0 0 12px; padding-left: 20px; font-size: var(--fs-sm); }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 900px) {
-  .admin-split { grid-template-columns: minmax(0, 1fr); }
-}
 /* Phones: tables become stacked rows. The first cell (title, time) takes the whole first line; status
    and the row's button sit on the right; other cells follow in small type. */
 @media (max-width: 640px) {
@@ -348,12 +295,6 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
   .data-table .cell-actions { width: auto; margin-left: auto; }
   .post-slug { display: block; margin: 2px 0 0; }
   .settings-fields { max-width: none; }
-  .maintenance-filter-bar select { flex: 1 1 100%; width: 100%; }
-  .toolbar-field { flex: 1 1 40%; }
-  .toolbar-field input[type="date"] { flex: 1; width: auto; min-width: 0; }
-  .audit-table td:first-child, .audit-table td:nth-child(2) { width: auto; }
-  .audit-details-row td { flex: 1 0 100%; padding: 0 0 4px; }
-  .audit-details-row .facts { grid-template-columns: 72px minmax(0, 1fr); }
 
   .confirm-dialog { padding: 24px 20px; }
 

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { accountEmailSchema, accountPasswordSchema, type AccountData } from "@/lib/account";
 import { apiRequest } from "@/lib/api-client";
 import { Card, Checklist, FormField, PageHeading } from "./admin-page";
-import { SettingsSessions } from "./maintenance-records";
+import { SettingsSessions } from "./account-sessions";
 
 /* The 账号 page of /admin/settings: the sign-in email, the password, and the devices signed in (#sessions).
    Each form is one column, like the 站点 page: a field per row, the button under them. */

@@ -35,7 +35,7 @@ it("操作记录准确分页、筛选与详情白名单，不泄露凭证", () =
   expect(service.audits({ action: "test.action", resource: "resource-29" }, actor).total).toBe(1);
   expect(() => service.audits({}, randomUUID())).toThrow(); expect(() => service.audits({ from: "2026-12-09", to: "2026-12-08" }, actor)).toThrow();
 });
-it("操作记录写出对象名称，可排除登录；概要记得每份备份的核对时间", () => {
+it("操作记录写出对象名称，可排除登录并区分备份事件", () => {
   const service = maintenanceService(context);
   let post = articleService(context).createArticle(actor);
   post = articleService(context).saveDraft(post.id, { ...draftValues(post.draft), title: "记录里的文章名" }, post.version, actor);
@@ -51,8 +51,7 @@ it("操作记录写出对象名称，可排除登录；概要记得每份备份�
   expect(content.items.find(item => item.action === "article.save" && item.resourceId === post.id)?.subject).toBe("《记录里的文章名》");
   expect(content.items.find(item => item.resourceId === backupId)?.subject).toBe("12 月 10 日 00:41 的备份");
   expect(all.items.find(item => item.resourceId === login)?.subject).toBeNull();
-  const overview = service.overview(actor, randomUUID());
-  expect(overview.checks[backupId]).toMatchObject({ ok: true }); expect(overview.lastCheck).toBeNull();
+  expect(content.items.find(item => item.resourceId === backupId)?.action).toBe("backup.verify");
 });
 it("会话不返回 token，撤销会话立即失效且当前会话保留", async () => {
   const auth = createAuthentication(context, config());
@@ -94,9 +93,13 @@ it("修复额度、乐观锁、鉴权与备份互斥失败不删除文件", asyn
   await withMediaSnapshot(context, async () => { await expect(mediaService(context).repair(image.id, image.version, actor)).rejects.toMatchObject({ code: "STORAGE_BUSY" }); });
   expect(hash((await mediaService(context).file(image.id)).data)).toBe(hash(original));
 });
-it("完整性检查结果持久化，失败记录不会伪装成功", async () => {
-  const service = maintenanceService(context, config()); await service.check(actor); expect(service.checks(actor)[0].ok).toBe(true);
+it("服务器完整性检查只读，媒体处理中明确失败", async () => {
+  const service = backupService(context, config());
+  const changes = () => context.sqlite.prepare("SELECT total_changes()").pluck().get();
+  const before = changes();
+  expect((await service.check()).database).toBe("ok");
+  expect(changes()).toBe(before);
   const image = await upload(); context.sqlite.prepare("UPDATE media SET state='processing' WHERE id=?").run(image.id);
-  try { await expect(service.check(actor)).rejects.toMatchObject({ code: "STORAGE_BUSY" }); expect(service.checks(actor)[0]).toMatchObject({ ok: false, code: "STORAGE_BUSY" }); }
+  try { await expect(service.check()).rejects.toMatchObject({ code: "STORAGE_BUSY" }); }
   finally { context.sqlite.prepare("UPDATE media SET state='ready' WHERE id=?").run(image.id); }
 });

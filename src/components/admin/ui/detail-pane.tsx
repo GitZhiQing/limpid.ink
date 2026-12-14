@@ -88,11 +88,6 @@ export function useSelection(initial: string | null = null, steps: string[] = []
   return { open, show, close, guard, row };
 }
 
-/** The keyboard and screen-reader entry to a row's pane. */
-export function OpenButton({ selection, item, label, children = "详情", className = "lk-nav lk-row-open" }: { selection: Selection; item: string; label: string; children?: React.ReactNode; className?: string }) {
-  return <button type="button" className={className} data-item-trigger="" aria-label={label} aria-expanded={selection.open === item} onClick={() => selection.show(item)}>{children}<Icon name="open" /></button>;
-}
-
 /** The page: the list, and beside it the pane when something is open. */
 export function SplitView({ selection, list, children, label }: { selection: Selection; list: React.ReactNode; children?: React.ReactNode; label?: string }) {
   const open = !!selection.open && !!children;

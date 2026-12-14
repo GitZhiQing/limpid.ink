@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 import { adminPlace } from "../src/lib/admin-place";
-import { isSettingsSection, legacySection, movedSection, settingsHref, settingsSections } from "../src/lib/settings-sections";
+import { legacyMaintenance, movedSection } from "../src/lib/settings-sections";
 
 describe("/admin 回到上次所在", () => {
   it("只接受后台里的地址，其余都回到文章", () => {
@@ -13,28 +13,15 @@ describe("/admin 回到上次所在", () => {
   });
 });
 
-describe("设置的各页", () => {
-  it("三页，旧地址对应到新页里的那一节", () => {
-    expect(settingsSections.map(section => section.key)).toEqual(["site", "account", "maintenance"]);
-    expect(isSettingsSection("maintenance")).toBe(true);
-    expect(isSettingsSection("backups")).toBe(false);
-    // The sections that used to be pages lead to their part of the page that holds them now.
-    const moved = (key: string) => { const place = movedSection(key); return place && settingsHref(place); };
-    expect(moved("home")).toBe("/admin/settings/site#home");
-    expect(moved("about")).toBe("/admin/settings/site#about");
-    expect(moved("sessions")).toBe("/admin/settings/account#sessions");
-    expect(moved("backups")).toBe("/admin/settings/maintenance");
-    expect(moved("checks")).toBe("/admin/settings/maintenance#checks");
-    expect(moved("audit")).toBe("/admin/settings/maintenance#audit");
-    expect(moved("nonsense")).toBeNull();
-    expect(moved("toString")).toBeNull();
-    // The query comes before the anchor.
-    expect(settingsHref({ section: "maintenance", part: "audit" }, "item=x")).toBe("/admin/settings/maintenance?item=x#audit");
-    expect(settingsHref(legacySection("settings"))).toBe("/admin/settings/site");
-    expect(settingsHref(legacySection("account"))).toBe("/admin/settings/account");
-    expect(settingsHref(legacySection("maintenance"))).toBe("/admin/settings/maintenance");
-    expect(settingsHref(legacySection("maintenance", "audit"))).toBe("/admin/settings/maintenance#audit");
-    expect(settingsHref(legacySection("maintenance", "sessions"))).toBe("/admin/settings/account#sessions");
-    expect(settingsHref(legacySection("maintenance", "nonsense"))).toBe("/admin/settings/maintenance");
+describe("设置旧地址", () => {
+  it("保留站点和登录设备锚点，维护相关地址统一进入数据管理", () => {
+    expect(movedSection("home")).toBe("/admin/settings/site#home");
+    expect(movedSection("about")).toBe("/admin/settings/site#about");
+    expect(movedSection("sessions")).toBe("/admin/settings/account#sessions");
+    for (const key of ["maintenance", "backups", "checks", "audit"]) expect(movedSection(key)).toBe("/admin/settings/site#data");
+    expect(movedSection("nonsense")).toBeNull();
+    expect(movedSection("toString")).toBeNull();
+    expect(legacyMaintenance("sessions")).toBe("/admin/settings/account#sessions");
+    for (const tab of [undefined, "checks", "audit", "nonsense"]) expect(legacyMaintenance(tab)).toBe("/admin/settings/site#data");
   });
 });

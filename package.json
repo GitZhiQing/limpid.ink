@@ -36,6 +36,7 @@
     "restore:plan": "tsx scripts/backup.ts plan",
     "restore:preview": "tsx scripts/backup.ts preview",
     "maintenance:check": "tsx scripts/backup.ts check",
+    "maintenance:audit": "tsx scripts/backup.ts audit",
     "test:backup": "tsx tests/backup-recovery-check.ts",
     "test:backup:local": "tsx tests/backup-recovery-check.ts --local",
     "fonts:vendor": "tsx scripts/vendor-fonts.ts",

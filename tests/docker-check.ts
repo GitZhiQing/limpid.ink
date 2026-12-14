@@ -81,7 +81,7 @@ try {
   assert.equal((await request("/api/admin/maintenance", "GET", undefined, false)).status, 401);
   assert.equal((await request("/api/auth/sign-up/email", "POST", { email: "other@example.test", password, name: "other" })).status, 403);
   const original = await sharp({ create: { width: 1000, height: 700, channels: 3, background: "#82917c" } }).png().toBuffer();
-  assert.equal((await success("/api/admin/maintenance", "POST", { action: "check" })).database, "ok");
+  assert.equal(JSON.parse(compose(["exec", "-T", "app", "node", "ops/backup.mjs", "check"])).database, "ok");
   const upload = await fetch(`${origin}/api/admin/media`, { method: "POST", headers: { Connection: "close", Cookie: cookie, Origin: origin, "Content-Type": "image/png", "X-Upload-ID": randomUUID(), "X-File-Name": "docker-proof.png" }, body: new Uint8Array(original) }); assert.equal(upload.status, 201); const media = await upload.json();
   let post = await success("/api/admin/posts", "POST", {});
   const draft = { title: "Docker 部署验证", slug: "docker-proof", markdown: `容器中的公开快照\n\n![配图](/media/${media.id} "图注")`, categoryId: null, tagIds: [], pinned: false, publishedAt: null };
@@ -97,7 +97,9 @@ try {
   passed("首次启动网页创建博主账号后注册页关闭、公开注册关闭、匿名边界、Markdown发布与配图；重建容器后账号、会话、草稿和原图保留");
   const backup = await success("/api/admin/backups", "POST", { action: "create" }); assert.equal(backup.verified, true);
   const verifying = compose(["exec", "-T", "app", "node", "ops/backup.mjs", "verify", "--id", backup.item.id]); assert.equal(JSON.parse(verifying).report.database, "ok");
-  linux(["docker", "cp", `${appId = compose(["ps", "-q", "app"])}:${backup.root}`, `${root}/exported-backup`]);
+  assert.ok(!("root" in backup));
+  const backupRoot = JSON.parse(compose(["exec", "-T", "app", "node", "ops/backup.mjs", "list"])).root;
+  linux(["docker", "cp", `${appId = compose(["ps", "-q", "app"])}:${backupRoot}/${backup.item.id}`, `${root}/exported-backup`]);
   post = await success(`/api/admin/posts/${post.id}/draft`, "PUT", { expectedVersion: post.version, draft: { ...draft, markdown: "备份后继续写作的内容" } });
   compose(["stop", "app"]);
   run("import fs from 'node:fs'; fs.renameSync('/app/data/current','/app/data/current-parked');");

@@ -198,11 +198,6 @@
 .lk-pane-section > p + p, .lk-pane-section > p + :is(.btn, .text-button, .stack) { margin-top: 8px; }
 .lk-pane-section > .text-button { margin: 6px 0 0 -10px; }
 .lk-pane-section code { font-family: var(--font-mono); font-size: 12px; }
-.lk-pane-feedback > * + * { margin-top: 10px; }
-.lk-pane-feedback :is(.management-error, .maintenance-result, .admin-notice) { margin: 0; }
-/* A row's "详情" / "恢复…": quieter and smaller than other buttons with a direction, lit while its row is open. */
-.lk-nav.lk-row-open { gap: 2px; color: var(--lk-muted); font-size: 12px; }
-[aria-current="true"] .lk-nav.lk-row-open { background: var(--lk-hover); color: var(--lk-ink); }
 .data-table tr[aria-current="true"] td { background: var(--lk-selected); }
 @media (max-width: 1100px) {
   .lk-split[data-open] { grid-template-columns: minmax(0, 1fr); }
@@ -515,16 +510,9 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
   .lk-viewer-stage { padding: 12px 48px; }
 }
 
-/* ---------- Settings ----------
-   The three pages at the left, the page at the right; on the paper, no cards: a section is a small
-   heading over a hairline, and the sections of a page follow one another. */
-.lk-settings { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 40px; }
-.lk-settings-nav { position: sticky; top: 24px; display: grid; gap: 1px; }
-.lk-settings-link, .lk-settings-link:visited { display: flex; align-items: center; min-height: 30px; padding: 0 10px; border-radius: var(--lk-radius); color: var(--lk-ink-2); font-size: 14px; text-decoration: none; }
-.lk-settings-link:hover { background: var(--lk-hover); color: var(--lk-ink); }
-.lk-settings-link[aria-current="page"] { background: var(--lk-selected); color: var(--lk-ink); font-weight: 500; }
-.lk-settings-link:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
-.lk-settings-body { min-width: 0; max-width: 960px; }
+/* Settings and account are separate destinations with the same single column. */
+.lk-page.lk-settings { margin-inline: auto; }
+.lk-settings-body { min-width: 0; max-width: 760px; margin-inline: auto; }
 .lk-settings-body > .management-workspace { padding: 0; }
 .lk-settings-head { align-items: flex-start; }
 .lk-page-summary { margin: 2px 0 0; color: var(--lk-muted); font-size: 13px; }
@@ -532,17 +520,22 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 .lk-page-actions .btn-secondary[aria-expanded="true"] { border-color: var(--lk-link); color: var(--lk-link); }
 .lk-section { margin: 0; scroll-margin-top: 16px; }
 .lk-section + .lk-section, .lk-section + .management-error { margin-top: 32px; }
-.lk-section-head + :is(.lk-toolbar, .maintenance-result, .management-error, .admin-split) { margin-top: 12px; }
+.lk-section-head + :is(.lk-toolbar, .management-error) { margin-top: 12px; }
 .lk-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--lk-line); }
 .lk-section-head h2 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
 .lk-section-aside { display: flex; align-items: center; gap: 12px; color: var(--lk-faint); font-size: 12px; }
 .lk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; margin-bottom: 12px; }
 .lk-toolbar input[type="search"] { flex: 0 1 240px; width: 240px; min-width: 140px; }
-.maintenance-workspace > .maintenance-result, .maintenance-workspace > .management-error, .maintenance-workspace > .admin-notice { margin: 0 0 16px; }
-@media (max-width: 1100px) {
-  .lk-settings { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .lk-settings-nav { position: static; display: flex; gap: 2px; margin: 0 calc(var(--admin-gutter) * -1); padding: 0 var(--admin-gutter) 8px; overflow-x: auto; border-bottom: 1px solid var(--lk-line); scrollbar-width: none; }
-  .lk-settings-link { flex: none; white-space: nowrap; }
+.lk-data-management { scroll-margin-block: 72px 100px; }
+.lk-data-action { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 16px 0; }
+.lk-data-action + .lk-data-action { border-top: 1px solid var(--lk-line); }
+.lk-data-action > div { min-width: 0; flex: 1 1 180px; }
+.lk-data-action h3 { margin: 0 0 3px; font: 500 14px/1.5 var(--font-sans); }
+.lk-data-action .btn { min-width: 118px; }
+.lk-data-action .error { font-size: 13px; margin: 4px 0 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .lk-data-action > div { flex-basis: 100%; }
+  .lk-data-action .btn { width: 100%; }
 }
 @media (max-width: 640px) {
   .lk-settings-head { flex-wrap: wrap; }

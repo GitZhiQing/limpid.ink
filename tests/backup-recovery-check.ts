@@ -91,7 +91,8 @@ try {
   await successful("/api/admin/settings", "PUT", { expectedVersion: settings.version, values: { ...settings.values, title: "恢复站点标题", aboutMarkdown: `备份中的关于正文\n\n![关于公开图](/media/${publicMedia.id})` } });
   assert.equal((await request(`/media/${privateMedia.id}`, "GET", undefined, false)).status, 404);
   const backup = await successful("/api/admin/backups", "POST", { action: "create" });
-  assert.equal(backup.verified, true); assert.ok(backup.root.startsWith(root));
+  assert.equal(backup.verified, true); assert.ok(!("root" in backup));
+  assert.ok(existsSync(path.join(backupService(null, config).root, backup.item.id, "manifest.json")));
   post = await successful(`/api/admin/posts/${post.id}/draft`, "PUT", { expectedVersion: post.version, draft: { ...draft, slug: "recovery-proof", markdown: "备份后源库继续写作" } });
   const sourceCookie = cookie;
   await stop();
