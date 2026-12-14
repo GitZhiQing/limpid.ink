@@ -14,12 +14,11 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     const reader = await anonymous.newPage();
     expect((await anonymous.request.get(`${origin}/api/admin/settings`)).status()).toBe(401);
     expect((await anonymous.request.post(`${origin}/api/admin/moments`, { headers: { Origin: origin }, data: { id: randomUUID(), text: "不应写入" } })).status()).toBe(401);
-    // A category is made in the sidebar: ＋, a name, and the address it will get (here typed).
-    await page.goto("/admin/posts");
-    const sidebar = page.getByRole("complementary", { name: "侧栏" });
-    await sidebar.getByRole("group", { name: "分类" }).hover();
+    // Category management lives on its own page, not in the primary navigation.
+    await page.goto("/admin/categories");
+    const sidebar = page.locator(".lk-directory");
     await sidebar.getByRole("button", { name: "新建分类" }).click();
-    await auditFocus(page, "侧栏新建分类", sidebar.locator(".lk-side-new-category"));
+    await auditFocus(page, "目录新建分类", sidebar.locator(".lk-side-new-category"));
     await sidebar.getByRole("textbox", { name: "新分类名称" }).fill("随笔管理测试");
     await sidebar.getByRole("textbox", { name: "新分类网址名" }).fill(`essay-${suffix}`);
     await sidebar.getByRole("textbox", { name: "新分类网址名" }).press("Enter");
@@ -53,6 +52,8 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     // The old combined page leads to the tag table, which lists the tags with their counts.
     await page.goto("/admin/taxonomy");
     await expect(page).toHaveURL(/\/admin\/tags$/);
+    await expect(page.locator(`.lk-tag-wall [data-item="tag:${tagA.id}"]`)).toContainText("文字测试");
+    await page.getByRole("button", { name: "管理标签" }).click();
     const tagRow = page.locator(`tr[data-item="tag:${tagA.id}"]`);
     await expect(tagRow).toContainText("文字测试"); await expect(tagRow).toContainText("3");
 

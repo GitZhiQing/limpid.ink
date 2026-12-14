@@ -127,7 +127,6 @@
 .data-table tr[data-item] { cursor: pointer; }
 .data-table tbody tr:hover td { background: var(--admin-row-hover); }
 .data-table tr[aria-current="true"] td { background: var(--admin-selected); }
-.data-table tr[aria-current="true"] td:first-child { box-shadow: inset 2px 0 0 var(--color-link); }
 .data-table .cell-fill { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .data-table .cell-nowrap { white-space: nowrap; }
 .data-table .cell-number { color: var(--admin-text-2); font: var(--fs-xs) var(--font-mono); text-align: right; white-space: nowrap; }
@@ -343,7 +342,7 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
   .data-table tbody tr:last-child { border-bottom: 0; }
   .data-table td, .data-table :is(th, td):first-child, .data-table :is(th, td):last-child { display: block; height: auto; padding: 0; border: 0; }
   .data-table tbody tr:hover td, .data-table tr[aria-current="true"] td { background: transparent; }
-  .data-table tr[aria-current="true"] { background: var(--admin-selected); box-shadow: inset 2px 0 0 var(--color-link); }
+  .data-table tr[aria-current="true"] { background: var(--admin-selected); }
   .data-table td:first-child { flex: 1 0 100%; }
   .data-table .cell-fill { width: auto; max-width: none; white-space: normal; overflow-wrap: anywhere; }
   .data-table .cell-actions { width: auto; margin-left: auto; }

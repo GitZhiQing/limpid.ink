@@ -9,6 +9,10 @@ export function EmptyPane() {
   const [key, setKey] = useState("Ctrl N");
   useEffect(() => { if (/Mac|iPhone|iPad/.test(navigator.platform)) setKey("⌘N"); }, []);
   return <section className="lk-empty-pane" aria-label="未选择文章">
-    <p>选一篇，或 <button type="button" className="lk-link-button" onClick={() => void newArticle.run()} disabled={newArticle.pending}>新建</button><kbd>{key}</kbd></p>
+    <div className="lk-writing-welcome">
+      <h2>从这里开始写</h2>
+      <p>选一篇，或 <button type="button" className="lk-link-button" onClick={() => void newArticle.run()} disabled={newArticle.pending}>新建文章</button><kbd>{key}</kbd></p>
+      <p>输入 <kbd>/</kbd> 插入内容，选中文字设置格式。</p>
+    </div>
   </section>;
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
 import { shortDate } from "@/lib/admin-format";
+import { Icon } from "../icon";
 import type { TaxonomyUsage } from "@/lib/management";
 import type { WithUndo } from "@/lib/undo";
 import { likelyDuplicates, live, matchTerm, type TaxonomyOverview, type Term } from "@/lib/taxonomy";
@@ -28,6 +29,7 @@ export function TagsWorkspace({ initial, initialItem }: { initial: TaxonomyOverv
   const all = taxonomy.data?.tags ?? [];
   const tags = live(all);
   const [view, setView] = useState<View>("all");
+  const [manage, setManage] = useState(false);
   const [sort, setSort] = useState<Sort>({ key: "count", desc: true });
   const [keyword, setKeyword] = useState("");
   const [checked, setChecked] = useState<string[]>([]);
@@ -91,6 +93,7 @@ export function TagsWorkspace({ initial, initialItem }: { initial: TaxonomyOverv
   const list = <>
     <header className="lk-page-head">
       <h1>标签</h1>
+      <button type="button" className="lk-quiet-button" aria-pressed={manage} onClick={() => { setManage(!manage); setChecked([]); setView("all"); selection.close(); }}>{manage ? "返回标签墙" : "管理标签"}</button>
       <div className="lk-segments" role="group" aria-label="筛选">{views.filter(([value, , count]) => value === "all" || count > 0 || view === value).map(([value, label, count]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setChecked([]); }}>{label}<span>{count}</span></button>)}</div>
     </header>
     {view !== "merged" && view !== "duplicates" && groups.length > 0 && <section className="lk-duplicates" aria-label="可能重复">
@@ -112,7 +115,14 @@ export function TagsWorkspace({ initial, initialItem }: { initial: TaxonomyOverv
       </span>}
       {view === "unused" && shown.length > 0 && !chosen.length && <button type="button" className="lk-quiet-button lk-danger" onClick={() => void remove(shown.map(tag => tag.id))}>全部删除</button>}
     </div>
-    {shown.length ? <table className="lk-table lk-tag-table">
+    {shown.length && !manage && view !== "merged" && view !== "duplicates" ? <div className="lk-tag-wall">
+      {([ ["常用", shown.filter(t => t.count >= 4)], ["偶尔使用", shown.filter(t => t.count > 0 && t.count < 4)], ["当前未用", shown.filter(t => !t.count)] ] as const).map(([name, terms]) => terms.length > 0 && <section key={name}>
+        <h2>{name}<small>{terms.length}</small></h2>
+        <div>{terms.map(tag => <span key={tag.id} {...selection.row(`tag:${tag.id}`)}>
+          <button type="button" data-item-trigger="" aria-pressed={open?.id === tag.id} onClick={() => selection.show(`tag:${tag.id}`)}><span aria-hidden="true">#</span>{tag.name}<small>{tag.count}</small></button>
+        </span>)}</div>
+      </section>)}
+    </div> : shown.length ? <table className="lk-table lk-tag-table">
       <thead><tr>
         <th scope="col" className="lk-check">{view !== "merged" && <input type="checkbox" aria-label="全选" checked={shown.length > 0 && shown.every(tag => checked.includes(tag.id))} onChange={event => setChecked(event.target.checked ? shown.map(tag => tag.id) : [])} />}</th>
         {header("name", "名称")}{header("slug", "网址名", false, true)}
@@ -160,6 +170,7 @@ function TagUsage({ tag, target }: { tag: Term; target: Term | null }) {
   const used = useQuery({ queryKey: ["taxonomy", "usage", "tag", tag.id, tag.version], queryFn: () => apiRequest<{ items: TaxonomyUsage[] }>(`/api/admin/taxonomy/${tag.id}?kind=tag`) });
   return <>
     <PaneHead eyebrow={target ? `已合并到 #${target.name}` : "标签"} title={<><span className="lk-tag-hash" aria-hidden="true">#</span>{tag.name}</>} sub={`/archive?tag=${tag.slug}`} />
+    {!target && <Link className="lk-nav" href={`/admin/posts?tag=${encodeURIComponent(tag.slug)}`}>在文章页筛选<Icon name="next" /></Link>}
     <PaneSection title="在用的文章" aside={tag.references ? `${tag.references} 个文章版本` : undefined}>
       {used.isPending && <p role="status">正在读取…</p>}
       {used.error && <p className="error" role="alert">{used.error.message}</p>}

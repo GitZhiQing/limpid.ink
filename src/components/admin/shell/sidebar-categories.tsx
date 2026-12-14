@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import { usePosts } from "../posts/article-list";
+import type { TaxonomyOverview } from "@/lib/taxonomy";
+import { statusLabels } from "@/lib/admin-format";
+import { Icon } from "../../icon";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type Announcements, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -14,22 +19,17 @@ import { Menu } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { taxonomyKey, useCreateTerm, useTaxonomy } from "../editor/taxonomy-state";
 
-/* Categories in the sidebar: every one, with the live articles using it; a click filters
-   the list. Drag to reorder (or Alt ↑ ↓ on a focused one); the order is the editor's and the public
-   archive's. Double-click renames; ⋯ holds rename, address, merge into… and delete; ＋ makes one. */
-
-export function SidebarCategories({ current, items }: { current: string | null; items: { id: string; name: string; slug: string; count: number }[] | undefined }) {
+/** A sortable directory beside the articles currently filed under the selected category. */
+export function CategoriesWorkspace({ initial }: { initial: TaxonomyOverview }) {
   const client = useQueryClient();
   const toast = useToast();
-  const taxonomy = useTaxonomy();
+  const taxonomy = useTaxonomy(initial);
   const create = useCreateTerm();
-  // What to list comes from the sidebar's own query; versions and usage for the menus from the full
-  // taxonomy once it is there (pages seed that cache below the sidebar, so it is not used to render).
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
-  const full = new Map(live(mounted ? taxonomy.data?.categories ?? [] : []).map(item => [item.id, item]));
-  const categories: Category[] = (items ?? []).map((item, position) => full.get(item.id) ?? { ...item, version: 0, publicCount: 0, references: item.count, lastUsedAt: null, mergedInto: null, key: "", pinyin: "", position });
-  const counts = new Map((items ?? []).map(item => [item.id, item.count]));
+  const categories = live(taxonomy.data?.categories ?? []);
+  const id = useSearchParams().get("item");
+  const active = categories.find(item => item.id === id) ?? categories[0];
+  const posts = usePosts();
+  const entries = posts.data?.items.filter(post => post.category?.id === active?.id) ?? [];
   const [order, setOrder] = useState<string[] | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -89,11 +89,13 @@ export function SidebarCategories({ current, items }: { current: string | null; 
     } catch (failure) { toast.show({ message: failure instanceof Error ? failure.message : "没能删除。", tone: "error" }); }
   }
 
-  return <div className="lk-side-group" role="group" aria-labelledby="lk-side-categories">
-    <p className="lk-side-label" id="lk-side-categories"><span>分类</span><button type="button" className="lk-side-label-action" aria-label="新建分类" onClick={() => setAdding(true)}>＋</button></p>
+  return <section className="lk-page lk-directory" aria-labelledby="category-title">
+    <header className="lk-page-head"><h1 id="category-title">分类</h1><button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>新建分类</button></header>
+    <div className="lk-directory-grid"><div className="lk-directory-list" role="group" aria-label="分类目录">
+    <p className="lk-pop-note">拖动排序，双击改名</p>
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={moved} accessibility={{ announcements: say, screenReaderInstructions: { draggable: "按 Alt 加上下方向键调整顺序。" } }}>
       <SortableContext items={shown.map(item => item.id)} strategy={verticalListSortingStrategy}>
-        {shown.map(item => <SortableCategory key={item.id} item={item} count={counts.get(item.id) ?? item.count} current={current === item.slug} others={shown.filter(other => other.id !== item.id)}
+        {shown.map(item => <SortableCategory key={item.id} item={item} count={item.count} current={active?.id === item.id} others={shown.filter(other => other.id !== item.id)}
           renaming={renaming === item.id} setRenaming={value => setRenaming(value ? item.id : null)}
           step={delta => step(item.id, delta)} change={values => change(item, values)} merge={into => merge(item, into)} remove={() => remove(item)} />)}
       </SortableContext>
@@ -102,8 +104,20 @@ export function SidebarCategories({ current, items }: { current: string | null; 
       try { const made = await create("category", name, slug || undefined); await refresh(); if (made.existing) toast.show({ message: `已经有分类“${made.name}”` }); return true; }
       catch (failure) { toast.show({ message: failure instanceof Error ? failure.message : "没能新建。", tone: "error" }); return false; }
     }} />}
-    {items && !shown.length && !adding && <p className="lk-side-empty">还没有分类</p>}
-  </div>;
+    {!shown.length && !adding && <p className="lk-side-empty">还没有分类</p>}
+    </div>
+    <div className="lk-directory-preview">
+      {active ? <>
+        <h2><Icon name="categories" />{active.name}</h2>
+        <p>{entries.length} 篇在用 · {active.publicCount} 篇公开</p>
+        <Link className="lk-nav" href={`/admin/posts?category=${encodeURIComponent(active.slug)}`}>在文章页筛选<Icon name="next" /></Link>
+        {posts.isPending ? <p role="status">正在读取…</p> : posts.error ? <p role="alert">{posts.error.message}</p> : !entries.length ? <p>还没有文章归入这个分类。</p> : null}
+        {entries.map(post => <Link key={post.id} className="lk-directory-post" href={`/admin/posts/${post.id}?category=${encodeURIComponent(active.slug)}`}>
+          <span>{post.title || post.excerpt.slice(0, 30) || "未命名草稿"}</span><small className="lk-status" data-status={post.status}>{statusLabels[post.status]}</small>
+        </Link>)}
+      </> : <p>新建分类后，可以在这里查看归入其中的文章。</p>}
+    </div></div>
+  </section>;
 }
 
 function SortableCategory({ item, count, current, others, renaming, setRenaming, step, change, merge, remove }: {
@@ -113,11 +127,11 @@ function SortableCategory({ item, count, current, others, renaming, setRenaming,
   const sortable = useSortable({ id: item.id });
   const [editingSlug, setEditingSlug] = useState(false);
   const style = { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition };
-  const used = item.references > 0;
+  const used = item.references > 0 || item.count > 0 || item.publicCount > 0;
   if (renaming) return <div ref={sortable.setNodeRef} style={style} className="lk-side-edit"><InlineField label="分类名称" initial={item.name} done={async value => { if (value && value !== item.name && !await change({ name: value })) return; setRenaming(false); }} /></div>;
   if (editingSlug) return <div ref={sortable.setNodeRef} style={style} className="lk-side-edit"><InlineField label="分类网址名" mono initial={item.slug} done={async value => { if (value && value !== item.slug && !await change({ slug: value })) return; setEditingSlug(false); }} /></div>;
   return <div ref={sortable.setNodeRef} style={style} className="lk-side-row" data-category={item.id} data-dragging={sortable.isDragging || undefined}>
-    <Link href={`/admin/posts?category=${encodeURIComponent(item.slug)}`} className="lk-side-link lk-side-sub" aria-current={current ? "page" : undefined}
+    <Link href={`/admin/categories?item=${encodeURIComponent(item.id)}`} replace scroll={false} className="lk-side-link lk-side-sub" aria-current={current ? "page" : undefined}
       {...sortable.listeners}
       onDoubleClick={event => { event.preventDefault(); setRenaming(true); }}
       onKeyDown={event => {
@@ -162,7 +176,7 @@ function NewCategory({ close, create }: { close: () => void; create: (name: stri
   async function submit() {
     if (!name.trim() || busy) return;
     setBusy(true);
-    if (await create(name.trim(), slug ?? "")) close();
+    if (await create(name.trim(), slug ?? "")) { close(); return; }
     setBusy(false);
   }
   return <form className="lk-side-new-category" onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -170,7 +184,7 @@ function NewCategory({ close, create }: { close: () => void; create: (name: stri
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); close(); } }} onBlur={event => { if (!name.trim() && !event.currentTarget.form?.contains(event.relatedTarget as Node | null)) close(); }} />
     <input aria-label="新分类网址名" className="mono" placeholder="网址名" value={slug ?? slugFromTitle(name)} spellCheck={false} onChange={event => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-"))}
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); close(); } }} />
-    <button type="submit" hidden>创建</button>
+    <div><button type="submit" className="lk-quiet-button" disabled={busy || !name.trim()}>创建</button><button type="button" className="lk-quiet-button" onClick={close}>取消</button></div>
   </form>;
 }
 

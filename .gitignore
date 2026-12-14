@@ -22,6 +22,7 @@ deploy/tls/
 
 # Data: SQLite databases, uploaded media, backups and restore copies
 data/
+!/src/app/admin/(protected)/data/
 
 # Tests write to the system temp folder (tests/support/scratch.ts); the README screenshots' demo site
 # lives in .test-data/ (scripts/brand/demo.mts).

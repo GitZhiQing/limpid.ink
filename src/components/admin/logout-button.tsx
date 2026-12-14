@@ -18,5 +18,5 @@ export function LogoutButton() {
       router.replace("/admin/login"); router.refresh();
     } catch { setError("退出失败，请重试。"); } finally { setBusy(false); }
   }
-  return <div className="lk-logout"><button className="lk-side-link" onClick={logout} disabled={busy}>{busy ? "正在退出…" : "退出登录"}</button>{error && <p className="error" role="alert">{error}</p>}</div>;
+  return <div className="lk-logout"><button type="button" className="btn btn-secondary lk-danger" onClick={logout} disabled={busy}>{busy ? "正在退出…" : "退出登录"}</button>{error && <p className="error" role="alert">{error}</p>}</div>;
 }

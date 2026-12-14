@@ -1,5 +1,7 @@
 "use client";
 
+import { LogoutButton } from "./logout-button";
+
 import { cloneElement, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -85,5 +87,8 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
       </Card>
     </form>
     <SettingsSessions />
+    <Card title="当前设备">
+      <div className="settings-fields"><p className="settings-lead">只退出这台设备，其他设备保持登录。</p><LogoutButton /></div>
+    </Card>
   </section>;
 }

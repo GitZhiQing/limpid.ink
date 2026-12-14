@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,14 +9,14 @@ import { canLeaveEditor } from "@/lib/editor-navigation";
 import { fullDay, shortDate, statusHints, statusLabels } from "@/lib/admin-format";
 import type { ArticleData, ArticleListItem } from "@/lib/content";
 import type { WithUndo } from "@/lib/undo";
-import { Menu, type MenuEntry } from "../ui/popover";
+import { Menu, Popover, type MenuEntry } from "../ui/popover";
+import { Icon } from "../../icon";
+import { liveCategories, liveTags, useTaxonomy } from "../editor/taxonomy-state";
 import { useToast } from "../ui/toast";
 import { overviewKey, useNewArticle } from "../shell/sidebar";
 import { ContentTransfer } from "./content-transfer";
 
-/* The article list column: beside the editor, so switching articles is one click and the
-   list stays put. Filters come from the sidebar through the address (?status, ?category, ?tag); the
-   column itself only searches and sorts. It can widen into a table for tidying up. */
+/** Filters and search stay beside the document; the layout keeps their state while switching articles. */
 
 const postsKey = ["admin-posts", "all"] as const;
 export function usePosts(initial?: ArticleListItem[]) {
@@ -27,16 +27,38 @@ const titleOf = (item: Pick<ArticleListItem, "title" | "excerpt">) => item.title
 const isPublic = (item: ArticleListItem) => item.status === "published" || item.status === "changed";
 type Sort = "saved" | "published";
 
-/** The filter the sidebar set, in words, for the column's heading. */
+const tabs = [["", "全部"], ["draft", "草稿"], ["published", "已发布"], ["withdrawn", "已撤回"]] as const;
+const inTab = (item: ArticleListItem, status: string) => status === "published" ? isPublic(item) : !status || item.status === status;
+
+/** Keep the current document mounted when only the list filters change. */
 function useFilter(items: ArticleListItem[]) {
   const params = useSearchParams();
-  const status = params.get("status") as ArticleListItem["status"] | null;
+  const taxonomy = useTaxonomy();
+  const categories = liveCategories(taxonomy.data), tags = liveTags(taxonomy.data);
+  const status = params.get("status") ?? "";
   const category = params.get("category"), tag = params.get("tag");
-  const label = status && status in statusLabels ? statusLabels[status]
-    : category ? items.find(item => item.category?.slug === category)?.category?.name ?? category
-    : tag ? `#${items.flatMap(item => item.tags).find(item => item.slug === tag)?.name ?? tag}` : "全部文章";
-  const match = (item: ArticleListItem) => (!status || item.status === status) && (!category || item.category?.slug === category) && (!tag || item.tags.some(entry => entry.slug === tag));
-  return { label, match, query: params.toString() };
+  const label = category ? categories.find(item => item.slug === category)?.name ?? category
+    : tag ? `#${tags.find(item => item.slug === tag)?.name ?? tag}` : "文章";
+  const related = (item: ArticleListItem) => (!category || item.category?.slug === category) && (!tag || item.tags.some(entry => entry.slug === tag));
+  const match = (item: ArticleListItem) => inTab(item, status) && related(item);
+  const scoped = items.filter(related);
+  const changed = scoped.filter(item => item.status === "changed").length;
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set(key, value); else next.delete(key);
+    window.history.replaceState(null, "", window.location.pathname + (next.size ? `?${next}` : ""));
+  }
+  const controls = <div className="lk-post-filters">
+    <div className="lk-post-tabs" role="group" aria-label="文章状态">
+      {tabs.map(([key, name]) => <button type="button" key={key} aria-pressed={key === (status === "changed" ? "published" : status)} onClick={() => update("status", key)}>{name}<small>{scoped.filter(item => inTab(item, key)).length}</small></button>)}
+    </div>
+    {(changed > 0 || status === "changed") && (!status || status === "changed" || status === "published") && <button type="button" className="lk-outstanding" aria-pressed={status === "changed"} onClick={() => update("status", status === "changed" ? "published" : "changed")}>有未发布改动 {changed}</button>}
+  </div>;
+  const picker = <Popover label="按分类和标签筛选" align="end" className="lk-post-picker" trigger={<button type="button" className="lk-icon-button" aria-label="筛选分类和标签" title="筛选分类和标签" data-filtered={!!(category || tag) || undefined}><Icon name="filter" /></button>}>
+    <label>分类<select value={category ?? ""} onChange={e => update("category", e.target.value)}><option value="">全部分类</option>{categories.map(c => <option key={c.id} value={c.slug}>{c.name}</option>)}</select></label>
+    <label>标签<select value={tag ?? ""} onChange={e => update("tag", e.target.value)}><option value="">全部标签</option>{tags.map(t => <option key={t.id} value={t.slug}>#{t.name}</option>)}</select></label>
+  </Popover>;
+  return { label, match, controls, picker, query: params.toString(), reset: () => window.history.replaceState(null, "", window.location.pathname) };
 }
 
 /** Run an article action that may be undone, then refresh what shows it. */
@@ -85,9 +107,12 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
   const [sort, setSort] = useState<Sort>("saved");
   const [table, setTable] = useState(false);
   const [transfer, setTransfer] = useState(false);
+  // A command-menu jump must also reveal the document behind the expanded table.
+  useEffect(() => { setTable(false); }, [openId]);
   const act = useArticleAction();
   const newArticle = useNewArticle();
   const term = keyword.trim().toLowerCase();
+  const clearQuery = () => { setKeyword(""); filter.reset(); };
   const shown = items
     .filter(item => filter.match(item) && (!term || item.title.toLowerCase().includes(term) || item.draftSlug.includes(term) || item.excerpt.toLowerCase().includes(term)))
     .sort((a, b) => sort === "published" ? (b.firstPublishedAt ?? "").localeCompare(a.firstPublishedAt ?? "") || b.savedAt.localeCompare(a.savedAt) : b.savedAt.localeCompare(a.savedAt));
@@ -112,14 +137,19 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
   const heading = <div className="lk-list-head">
     <h1 className="lk-list-title">{filter.label}<span className="lk-list-count">{shown.length}</span></h1>
     <span className="lk-list-tools">
-      <button type="button" className="lk-icon-button" aria-label="新建文章" title="新建文章（Ctrl/⌘ N）" onClick={() => void newArticle.run()} disabled={newArticle.pending}>＋</button>
+      <button type="button" className="lk-icon-button" aria-label="新建文章" title="新建文章（Ctrl/⌘ N）" onClick={() => { clearQuery(); void newArticle.run(); }} disabled={newArticle.pending}><Icon name="plus" /></button>
       <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作">⋯</button>} />
     </span>
   </div>;
-  const search = <div className="lk-list-search">
-    <label className="sr-only" htmlFor="post-search">搜索标题或地址</label>
-    <input id="post-search" type="search" value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="搜索" />
-  </div>;
+  const search = <>
+    {filter.controls}
+    <div className="lk-list-search">
+      <label className="sr-only" htmlFor="post-search">搜索标题或地址</label>
+      <input id="post-search" type="search" value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="搜索标题、摘要或地址" />
+      {filter.picker}
+      {(term || filter.query) && <button type="button" className="lk-icon-button" aria-label="清除筛选" title="清除筛选" onClick={clearQuery}>×</button>}
+    </div>
+  </>;
   const empty = posts.isPending ? null : <p className="lk-list-empty">{term || filter.query ? "没有匹配的文章" : "还没有文章"}{!term && !filter.query && <><br /><button type="button" className="lk-link-button" onClick={() => void newArticle.run()}>新建一篇</button></>}</p>;
 
   if (table) return <section className="lk-article-table" aria-label="文章表格">

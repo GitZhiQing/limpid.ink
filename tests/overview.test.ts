@@ -10,6 +10,7 @@ import { momentService } from "../src/server/moments";
 import { createTaxonomy } from "../src/server/taxonomy";
 import { mediaService } from "../src/server/media";
 import { adminOverview, listTrash } from "../src/server/overview";
+import { writingStats } from "../src/server/writing-stats";
 import { undoService } from "../src/server/undo";
 import { draftValues } from "../src/lib/content";
 import { SIDEBAR_TAGS } from "../src/lib/overview";
@@ -39,7 +40,13 @@ describe("侧栏计数", () => {
       return articles.saveDraft(created.id, { ...draftValues(created.draft), title, slug: `post-${randomUUID().slice(0, 8)}`, markdown: "正文", ...extra }, created.version, owner);
     };
     // 1 draft, 1 published, 1 changed, 1 withdrawn, 1 recycled.
-    write("草稿", { categoryId: essay.id, tagIds: tagIds.slice(0, 3) });
+    const draft = write("草稿", { categoryId: essay.id, tagIds: tagIds.slice(0, 3) });
+    const edited = articles.saveDraft(draft.id, { ...draftValues(draft.draft), markdown: "另一段正文" }, draft.version, owner);
+    const activity = writingStats(owner, context);
+    expect(activity.days).toHaveLength(365);
+    expect(activity.days.at(-1)?.posts).toBe(1);
+    expect(activity.characters).toBe(5);
+    articles.saveDraft(edited.id, { ...draftValues(edited.draft), markdown: "正文" }, edited.version, owner);
     let published = write("已发布", { categoryId: essay.id, tagIds: tagIds.slice(0, 2) });
     published = articles.publish(published.id, published.draft.id, published.version, owner);
     let changed = write("有修改", { tagIds: [tagIds[0]] });

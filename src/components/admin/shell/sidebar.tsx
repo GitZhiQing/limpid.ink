@@ -3,33 +3,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { apiRequest } from "@/lib/api-client";
 import { canLeaveEditor } from "@/lib/editor-navigation";
-import type { AdminOverview } from "@/lib/overview";
 import type { ArticleData } from "@/lib/content";
 import { useCommandMenu } from "../command-menu";
-import { LogoutButton } from "../logout-button";
 import { useToast } from "../ui/toast";
-import { SidebarCategories } from "./sidebar-categories";
 import { PLACE_COOKIE } from "@/lib/admin-place";
 import { Icon } from "../../icon";
 
-/* The admin sidebar: where things are, and how many of each. Writing starts on the page it belongs to
-   (the article list's ＋, the moments page's box), not here.
-   Article states, categories and tags filter the article list through its address, the same
-   parameters the public archive uses (?status=draft, ?category=essay, ?tag=tools). Counts come from
-   /api/admin/overview; any page that changes them invalidates ["overview"]. */
-
 export const overviewKey = ["overview"] as const;
-function useOverview() {
-  return useQuery({ queryKey: overviewKey, queryFn: () => apiRequest<AdminOverview>("/api/admin/overview"), staleTime: 10_000 });
-}
-
-/** A new article: make an empty draft and open it in the editor. The article list's ＋ and its empty
- *  states use it; so does Ctrl/⌘ N on the admin pages (outside text fields), where the browser's own
- *  "new window" is rarely wanted. */
 export function useNewArticle() {
   const router = useRouter();
   const client = useQueryClient();
@@ -48,79 +32,50 @@ export function useNewArticle() {
   };
 }
 
-const states = [["draft", "草稿"], ["published", "已发布"], ["changed", "有修改"], ["withdrawn", "已撤回"]] as const;
-
-function Count({ value }: { value: number | undefined }) {
-  return value === undefined ? null : <span className="lk-side-count">{value}</span>;
+const groups = [
+  [["data", "数据"], ["posts", "文章"], ["moments", "小记"], ["media", "素材"]],
+  [["categories", "分类"], ["tags", "标签"]],
+  [["account", "账号"], ["trash", "回收站"], ["settings", "设置"]]
+] as const;
+type Entry = typeof groups[number][number];
+function NavEntry({ item: [key, label], phone = false }: { item: Entry; phone?: boolean }) {
+  const path = usePathname();
+  const href = key === "settings" ? "/admin/settings/site" : key === "account" ? "/admin/settings/account" : `/admin/${key}`;
+  const current = path.startsWith("/admin/settings/account") ? "account" : path.split("/")[2];
+  return <Link href={href} className={phone ? "lk-tab" : "lk-side-link"} aria-current={current === key ? "page" : undefined} aria-label={label} title={label}>
+    <Icon name={key} /><span>{label}</span>
+  </Link>;
 }
 
-function SidebarBody() {
-  const path = usePathname();
-  const params = useSearchParams();
-  const overview = useOverview();
-  const data = overview.data;
+function SidebarBody({ collapse, compact }: { collapse?: () => void; compact?: boolean }) {
   const menu = useCommandMenu();
   const [shortcut, setShortcut] = useState("Ctrl K");
   useEffect(() => { if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut("⌘K"); }, []);
-  const inPosts = path.startsWith("/admin/posts");
-  const filter = inPosts ? { status: params.get("status"), category: params.get("category"), tag: params.get("tag") } : { status: null, category: null, tag: null };
-  const current = (match: boolean) => match ? "page" as const : undefined;
-  const allArticles = inPosts && !filter.status && !filter.category && !filter.tag;
-
   return <>
     <div className="lk-side-head">
-      <Link href="/admin/posts" className="lk-side-brand">Limpid.Ink</Link>
-      {menu && <button type="button" className="lk-side-search" onClick={menu.open} aria-label={`搜索（${shortcut}）`}><span aria-hidden="true">搜索</span><kbd>{shortcut}</kbd></button>}
+      <a href="/" target="_blank" rel="noopener" className="lk-side-brand" aria-label="查看博客">Limpid.Ink<Icon name="external" className="external" /></a>
+      {collapse && <button type="button" className="lk-icon-button" onClick={collapse} title={compact ? "展开侧栏" : "收起侧栏"} aria-label={compact ? "展开侧栏" : "收起侧栏"}><Icon name="sidebar" /></button>}
     </div>
+    {menu && <button type="button" className="lk-side-search" onClick={menu.open} aria-label={`搜索（${shortcut}）`} title={`搜索（${shortcut}）`}><Icon name="search" /><span>搜索</span><kbd>{shortcut}</kbd></button>}
     <nav className="lk-side-nav" aria-label="后台导航">
-      <div className="lk-side-group">
-        <Link href="/admin/posts" className="lk-side-link" aria-current={current(allArticles)}>文章<Count value={data?.articles.all} /></Link>
-        {states.map(([key, label]) => (data?.articles[key] || filter.status === key) ? <Link key={key} href={`/admin/posts?status=${key}`} className="lk-side-link lk-side-sub" aria-current={current(filter.status === key)}>{label}<Count value={data?.articles[key]} /></Link> : null)}
-        <Link href="/admin/moments" className="lk-side-link" aria-current={current(path.startsWith("/admin/moments"))}>小记<Count value={data?.moments} /></Link>
-        <Link href="/admin/media" className="lk-side-link" aria-current={current(path.startsWith("/admin/media"))}>素材<Count value={data?.media} /></Link>
-      </div>
-      <SidebarCategories current={filter.category} items={data?.categories} />
-      <div className="lk-side-group" role="group" aria-labelledby="lk-side-tags">
-        <p className="lk-side-label" id="lk-side-tags"><span>标签</span></p>
-        {data?.tags.map(item => <Link key={item.id} href={`/admin/posts?tag=${encodeURIComponent(item.slug)}`} className="lk-side-link lk-side-sub" aria-current={current(filter.tag === item.slug)}><span className="lk-side-hash" aria-hidden="true">#</span>{item.name}<Count value={item.count} /></Link>)}
-        <Link href="/admin/tags" className="lk-side-link lk-side-sub lk-side-quiet" aria-current={current(path.startsWith("/admin/tags"))}>全部标签<Count value={data?.tagTotal} /></Link>
-      </div>
+      {groups.map(group => <div className="lk-side-group" key={group[0][0]}>{group.map(item => <NavEntry item={item} key={item[0]} />)}</div>)}
     </nav>
-    <div className="lk-side-foot">
-      <Link href="/admin/trash" className="lk-side-link" aria-current={current(path.startsWith("/admin/trash"))}>回收站<Count value={data?.trash || undefined} /></Link>
-      <Link href="/admin/settings/site" className="lk-side-link" aria-current={current(path.startsWith("/admin/settings"))}>设置</Link>
-      <a href="/" className="lk-side-link" target="_blank" rel="noopener">查看博客<Icon name="external" className="external" /></a>
-      <LogoutButton />
-    </div>
   </>;
 }
 
-/** Phones (≤640px): five tabs at the bottom — 文章, 小记, 素材, 设置 and 搜索. Hidden while an
- *  article is open, so the editor keeps the height. The rest of the sidebar stays behind "菜单". */
-function PhoneTabs() {
-  const path = usePathname();
-  const menu = useCommandMenu();
-  const tab = (href: string, label: string, match: string) => <Link href={href} className="lk-tab" aria-current={path.startsWith(match) ? "page" : undefined}>{label}</Link>;
-  return <nav className="lk-tabs" aria-label="主要入口">
-    {tab("/admin/posts", "文章", "/admin/posts")}
-    {tab("/admin/moments", "小记", "/admin/moments")}
-    {tab("/admin/media", "素材", "/admin/media")}
-    {tab("/admin/settings/site", "设置", "/admin/settings")}
-    {menu && <button type="button" className="lk-tab" onClick={menu.open}>搜索</button>}
-  </nav>;
-}
-
-/** Desktop: a fixed sidebar. ≤900px: a slim top bar whose menu opens the same sidebar from the left;
- *  ≤640px also the tabs at the bottom. */
 export function Sidebar() {
   const path = usePathname();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
   const newArticle = useNewArticle();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setOpen(false); }, [path, params.toString()]);
-  // Where the owner is, for /admin to return to (a year; admin paths only, checked when read).
+  useEffect(() => { try { setCompact(localStorage.getItem("limpid:compact-nav") === "1"); } catch { /* Storage is optional. */ } }, []);
+  function collapse() {
+    setCompact(!compact);
+    try { localStorage.setItem("limpid:compact-nav", compact ? "0" : "1"); } catch { /* Storage is optional. */ }
+  }
   useEffect(() => {
+    setOpen(false);
     const query = params.toString();
     document.cookie = `${PLACE_COOKIE}=${encodeURIComponent(query ? `${path}?${query}` : path)}; path=/admin; max-age=31536000; samesite=lax`;
   }, [path, params]);
@@ -134,20 +89,23 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", key);
   }, [newArticle]);
   return <>
-    <aside className="lk-side" aria-label="侧栏"><SidebarBody /></aside>
+    <aside className="lk-side" data-compact={compact || undefined} aria-label="侧栏"><SidebarBody collapse={collapse} compact={compact} /></aside>
     <header className="lk-topbar">
-      <Link href="/admin/posts" className="lk-side-brand">Limpid.Ink</Link>
+      <a href="/" className="lk-side-brand" target="_blank" rel="noopener">Limpid.Ink<Icon name="external" className="external" /></a>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger asChild><button type="button" className="lk-topbar-menu" aria-label="打开后台菜单"><span className="lk-topbar-icon" aria-hidden="true" />菜单</button></Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="lk-side-overlay" />
-          <Dialog.Content className="lk-side lk-side-sheet" aria-describedby={undefined}>
+          <Dialog.Content className="lk-side lk-side-sheet" aria-describedby={undefined} onClick={event => { if ((event.target as Element).closest("a, .lk-side-search")) setOpen(false); }}>
             <Dialog.Title className="sr-only">后台菜单</Dialog.Title>
             <SidebarBody />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
     </header>
-    <PhoneTabs />
+    <nav className="lk-tabs" aria-label="主要入口">
+      {groups[0].map(item => <NavEntry key={item[0]} item={item} phone />)}
+      <button type="button" className="lk-tab" onClick={() => setOpen(true)}>更多</button>
+    </nav>
   </>;
 }
