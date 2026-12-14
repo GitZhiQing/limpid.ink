@@ -102,14 +102,14 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 应用只在代理密钥对上时才采用 `X-Limpid-Client-IP`，所以访客伪造这个头没有用。
 
-**确认配置生效**：登录后台，打开「设置 → 登录设备」。当前设备显示你的公网 IP，就说明配好了。
+**确认配置生效**：登录后台，打开「设置 → 账号」，看下面的“登录设备”。当前设备显示你的公网 IP，就说明配好了。
 
 - **IP 为空**：密钥没对上，或 Caddy 没带这两个头。此时应用把所有请求当作来源不明：登录限流全站共用一个计数，会话不记录 IP。核对 Caddy 环境变量里的值和 proxy-secret 文件内容是否一致（注意不要多出换行）。
 - **显示的是 CDN 的地址**：前面还有 CDN（例如 Cloudflare 代理）时，Caddy 直接看到的是 CDN。在 Caddy 全局配置的 `servers` 里用 `trusted_proxies` 列出 CDN 的地址段（Cloudflare 再加 `client_ip_headers CF-Connecting-IP`），`{client_ip}` 就会变成访客的地址。写法见 `deploy/Caddyfile.example` 开头的注释。应用这边不用改。
 
 ## 6. 升级与迁移
 
-1. 在后台「设置 → 备份」里做一次完整备份。
+1. 在后台「设置 → 维护」里做一次完整备份。
 2. 检出新版本的仓库（`git fetch --tags && git checkout v<新版本>`），对照新的 `deploy/compose.env.example` 看看有没有新增的配置项。
 3. 把 `deploy/compose.env` 里 `LIMPID_IMAGE` 的版本号改成新版本，然后：
 
@@ -135,7 +135,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 ## 7. 备份与恢复的命令行
 
-后台「设置 → 备份」能做的事，在服务器上也能用命令完成；恢复的最后一步（切换）只能在服务器上做。容器里用 `node ops/backup.mjs <操作>`：
+后台「设置 → 维护」里备份能做的事，在服务器上也能用命令完成；恢复的最后一步（切换）只能在服务器上做。容器里用 `node ops/backup.mjs <操作>`：
 
 ```bash
 docker compose --env-file deploy/compose.env -f compose.yaml exec app node ops/backup.mjs create
