@@ -1,7 +1,7 @@
 /* "/admin" goes back to where the owner last was. The place is a cookie the admin writes as
    it moves; only admin paths are ever taken from it. */
 export const PLACE_COOKIE = "limpid-admin-place";
-const allowed = /^\/admin\/(data|posts|moments|media|categories|tags|account|trash|settings)(\/[A-Za-z0-9_-]+)*$/;
+const allowed = /^\/admin\/(data|posts|moments|media|comments|categories|tags|account|trash|settings)(\/[A-Za-z0-9_-]+)*$/;
 
 /** The place to return to, from a cookie value; /admin/posts when there is none or it is not one. */
 export function adminPlace(value: string | undefined | null) {

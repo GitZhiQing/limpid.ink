@@ -22,6 +22,8 @@ const pages: Page[] = [
   { label: "草稿", href: "/admin/posts?status=draft", keywords: ["caogao", "drafts"] },
   { label: "回收站", href: "/admin/trash", keywords: ["huishouzhan", "trash", "recycled"] },
   { label: "小记", href: "/admin/moments", keywords: ["xiaoji", "moments"] },
+  { label: "评论", href: "/admin/comments", keywords: ["pinglun", "comments", "回复"] },
+  { label: "全站评论", href: "/admin/settings/site#comments", keywords: ["quanzhanpinglun", "评论设置"] },
   { label: "素材", href: "/admin/media", keywords: ["sucai", "meiti", "tupian", "media", "images"] },
   { label: "数据", href: "/admin/data", keywords: ["shuju", "tongji", "data", "activity"] },
   { label: "分类", href: "/admin/categories", keywords: ["fenlei", "categories"] },

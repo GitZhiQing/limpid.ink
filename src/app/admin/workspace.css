@@ -113,6 +113,17 @@
    bar whose menu opens the same sidebar as a sheet from the left. */
 .lk-app { --lk-side-width: 232px; --admin-gutter: 32px; display: grid; grid-template-columns: var(--lk-side-width) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; background: var(--lk-paper); color: var(--lk-ink); font: 400 var(--fs-base)/1.7 var(--font-sans); }
 .lk-main { min-width: 0; }
+
+.lk-comments .lk-segments { flex-wrap: wrap; }
+.lk-comment { border-top: 1px solid var(--lk-line); padding: 16px 0; overflow-wrap: anywhere; }
+.lk-comment header, .lk-comment footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.lk-comment header { font-size: 13px; color: var(--lk-muted); }
+.lk-comment header strong { font-size: 14px; color: var(--lk-ink); }
+.lk-comment header time { font: 12px var(--font-mono); }
+.lk-comment header a { color: var(--lk-ink-2); }
+.lk-comment header a:hover { color: var(--lk-link); }
+.lk-comment .muted { margin-top: 6px; font-size: 13px; }
+.lk-comment-body { white-space: pre-wrap; margin: 8px 0; line-height: 1.75; }
 .lk-side { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: 18px 12px 14px; border-right: 1px solid var(--lk-line); background: var(--lk-side); scrollbar-width: thin; }
 .lk-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }
 .lk-side-brand, .lk-side-brand:visited { color: var(--lk-ink); font: 400 19px/1.3 var(--font-serif); letter-spacing: -.3px; text-decoration: none; white-space: nowrap; }

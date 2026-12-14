@@ -34,7 +34,7 @@ export function useNewArticle() {
 
 const groups = [
   [["data", "数据"], ["posts", "文章"], ["moments", "小记"], ["media", "素材"]],
-  [["categories", "分类"], ["tags", "标签"]],
+  [["comments", "评论"], ["categories", "分类"], ["tags", "标签"]],
   [["account", "账号"], ["trash", "回收站"], ["settings", "设置"]]
 ] as const;
 type Entry = typeof groups[number][number];

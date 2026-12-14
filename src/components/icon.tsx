@@ -6,6 +6,7 @@
 const paths = {
   data: "M4 20V10h3v10z M10.5 20V4h3v16z M17 20v-7h3v7z",
   posts: "M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h4",
+  comments: "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5",
   moments: "M5 3h14a2 2 0 0 1 2 2v9l-7 7H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M21 14h-7v7 M8 8h8 M8 12h4",
   media: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M3 17l5-5 4 4 4-5 5 5 M15 7.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0",
   categories: "M3 6V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18",

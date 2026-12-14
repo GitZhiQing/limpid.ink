@@ -84,6 +84,18 @@ export function ArticleEditor(props: EditorProps) {
   const draft = complete(watched as z.input<typeof draftSchema>);
   const signature = draftSignature(draft);
   const [article, setArticle] = useState(initial);
+  // Moderation takes effect immediately and is independent of draft saves and publication.
+  const [commentsEnabled, setCommentsEnabled] = useState(props.initial?.commentsEnabled ?? false);
+  const toggleComments = useMutation({
+    mutationFn: (enabled: boolean) => apiRequest<{ enabled: boolean; siteEnabled: boolean }>(`/api/admin/posts/${initial.id}/comments`, {
+      method: "PUT", body: JSON.stringify({ enabled })
+    }),
+    onSuccess: ({ enabled, siteEnabled }) => {
+      setCommentsEnabled(enabled);
+      toast.show({ message: !enabled ? "已关闭本文评论" : siteEnabled ? "已开启本文评论" : "已允许本文评论，全站评论仍关闭，可在设置中开启" });
+    },
+    onError: error => toast.show({ message: error.message, tone: "error" })
+  });
   // Live categories and tags, shared with the sidebar and the tag table (one query).
   const taxonomyQuery = useTaxonomy(initialTaxonomy);
   const taxonomy: Taxonomy = { categories: liveCategories(taxonomyQuery.data), tags: liveTags(taxonomyQuery.data) };
@@ -492,6 +504,10 @@ export function ArticleEditor(props: EditorProps) {
     isAbout ? { kind: "link", label: "查看关于页", href: publicHref, external: true } : { label: "版本历史", onSelect: () => setHistory(true) },
     { label: "导出 Markdown", onSelect: exportDraft }
   ];
+  if (!isAbout) more.push({
+    label: commentsEnabled ? "关闭本文评论" : "开启本文评论", hint: settings.data && !settings.data.values.commentsEnabled ? "全站已关闭" : undefined,
+    disabled: toggleComments.isPending, onSelect: () => toggleComments.mutate(!commentsEnabled)
+  });
   if (publishedNow) more.push({ label: "复制公开链接", onSelect: () => { void navigator.clipboard?.writeText(new URL(publicHref, location.origin).href).then(() => toast.show({ message: "已复制公开链接" })); } });
   if (!isAbout) more.push({ kind: "separator" }, publishedNow
     ? { label: "撤回", tone: "danger", disabled: busy || composing, onSelect: () => void run("unpublish") }
