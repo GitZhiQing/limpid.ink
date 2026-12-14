@@ -72,10 +72,17 @@ export function createAuthentication(context: DatabaseContext, config: AppConfig
 }
 
 export type Authentication = ReturnType<typeof createAuthentication>;
-const authenticationModes = new WeakMap<Authentication, boolean>();
-const globalAuth = globalThis as typeof globalThis & { limpidAuth?: Authentication };
+// Next can reload a route module while retaining its process-wide auth instance.
+// Keep the mode registry in the same scope, and replace any unregistered pre-reload instance.
+const globalAuth = globalThis as typeof globalThis & {
+  limpidAuth?: Authentication;
+  limpidAuthenticationModes?: WeakMap<Authentication, boolean>;
+};
+const authenticationModes = globalAuth.limpidAuthenticationModes ??= new WeakMap<Authentication, boolean>();
 export function getAuth() {
-  globalAuth.limpidAuth ??= createAuthentication(getDatabase(), readConfig());
+  if (!globalAuth.limpidAuth || !authenticationModes.has(globalAuth.limpidAuth)) {
+    globalAuth.limpidAuth = createAuthentication(getDatabase(), readConfig());
+  }
   return globalAuth.limpidAuth;
 }
 
@@ -84,7 +91,7 @@ export async function requireAdmin(headers: Headers, auth = getAuth(), context =
   if (!current) throw new AppError(401, "LOGIN_REQUIRED", "请先登录管理员账号。");
   const owner = context.db.select().from(adminOwner).where(eq(adminOwner.userId, current.user.id)).get();
   if (!owner) throw new AppError(403, "FORBIDDEN", "此账号没有博客管理权限。");
-  if (owner.developmentOnly !== (authenticationModes.get(auth) ?? false)) {
+  if (owner.developmentOnly !== authenticationModes.get(auth)) {
     throw new AppError(403, "ACCOUNT_ENVIRONMENT_MISMATCH", "该账号不能在当前运行模式使用。");
   }
   return current;

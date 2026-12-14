@@ -153,6 +153,13 @@ describe("固定开发账号的真实认证与环境隔离", () => {
     developmentAuth = createAuthentication(development, localConfig);
     expect((await requireAdmin(new Headers({ cookie: localCookie }), developmentAuth, development)).user.email).toBe(localEmail);
   });
+  it("开发服务器重新加载路由模块后，复用的认证实例仍保留开发环境标记", async () => {
+    vi.resetModules();
+    const reloaded = await import("../src/server/auth");
+    expect(reloaded.requireAdmin).not.toBe(requireAdmin);
+    const identity = await reloaded.requireAdmin(new Headers({ cookie: localCookie }), developmentAuth, development);
+    expect(identity.user.email).toBe(localEmail);
+  });
   it("正式模式即使误读开发数据库也拒绝创建认证实例", () => {
     expect(() => createAuthentication(development, { ...localConfig, localDevelopment: false })).toThrow("不能混用");
   });
