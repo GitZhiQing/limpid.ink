@@ -60,24 +60,8 @@ npm run dev
 
 使用[预构建镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink)，一个容器就能运行，支持 `linux/amd64` 和 `linux/arm64`。
 
-**首次部署**以 `v0.11.1` 为例。可将标签替换为[发布页](https://github.com/GitZhiQing/limpid.ink/releases)上的其他版本。服务器没有 Node.js 时，可用[镜像生成密钥](docs/deployment.md#4-首次启动)，替代下面的 `node` 命令。
-
-```bash
-git clone --branch v0.11.1 https://github.com/GitZhiQing/limpid.ink.git
-cd limpid.ink
-node deploy/init-secrets.mjs
-cp deploy/compose.env.example deploy/compose.env
-```
-
-在 `deploy/compose.env` 中把 `APP_URL` 填为博客的实际访问地址。仅在首次使用空数据卷时，将 `LIMPID_INITIALIZE_DATABASE` 设为 `1`，然后启动：
-
-```bash
-docker compose --env-file deploy/compose.env -f compose.yaml up -d
-```
-
-启动后立即打开 `/admin` 创建唯一的博主账号，再把 `LIMPID_INITIALIZE_DATABASE` 改回 `0`。
-
-**升级已有站点**前请先做完整备份。`v0.11.0` 新增了评论表，从更早的版本升级需要[迁移数据库](docs/deployment.md#6-升级与迁移)。从 `v0.11.0` 升到 `v0.11.1` 无需再次迁移。
+- **新站**：从[发布页](https://github.com/GitZhiQing/limpid.ink/releases)选定版本，按[首次启动](docs/deployment.md#4-首次启动)生成密钥、配置站点地址并启动。启动后立即打开 `/admin` 创建唯一的博主账号。
+- **已有站点**：先做完整备份，再按[升级与迁移](docs/deployment.md#6-升级与迁移)更新镜像。不要用首次建库开关代替迁移。
 
 ## 文档
 

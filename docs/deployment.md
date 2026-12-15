@@ -6,12 +6,12 @@
 
 推荐直接使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink) `ghcr.io/gitzhiqing/limpid.ink`，支持 linux/amd64 与 linux/arm64。每个版本都经过完整的类型检查、单元测试和浏览器测试后才发布。服务器上不用安装依赖，也不用构建，内存小的机器也能部署。
 
-每次发版会推送三个标签：
+每次发版会推送三个标签。以 `v0.11.1` 为例：
 
-| 标签 | 含义 |
+| 镜像标签 | 含义 |
 | --- | --- |
-| `0.7.0` | 固定版本，**推荐**。升级和回滚都是改这一个版本号 |
-| `0.7` | 跟随这个次版本的最新修复 |
+| `0.11.1` | 固定版本，**推荐**。升级和回滚时明确指定版本 |
+| `0.11` | 跟随这个次版本的最新修复 |
 | `latest` | 最新发布 |
 
 `deploy/compose.env.example` 里的 `LIMPID_IMAGE` 已固定到所在版本的镜像。检出哪个版本的仓库，复制出来的配置就指向哪个版本的镜像，compose 文件和镜像自然配套。不建议使用 `latest`：一次 `pull` 可能跨过需要迁移的版本，回滚时也找不到原来的镜像。
@@ -50,11 +50,12 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 
 ## 4. 首次启动
 
-1. 取得要部署版本的 compose 文件和配置样例：
+1. 在[发布页](https://github.com/GitZhiQing/limpid.ink/releases)选定版本。以下命令在同一个终端执行，`VERSION` 填不带 `v` 的版本号：
 
    ```bash
-   git clone https://github.com/GitZhiQing/limpid.ink.git && cd limpid.ink
-   git checkout v<版本>
+   VERSION=0.11.1
+   git clone --branch "v${VERSION}" https://github.com/GitZhiQing/limpid.ink.git
+   cd limpid.ink
    ```
 
 2. 生成 `deploy/secrets/` 下的两个密钥文件：
@@ -66,10 +67,15 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
    服务器上没有 Node.js 时，用镜像里的 Node 生成，效果相同（文件属于当前用户，权限 600）：
 
    ```bash
-   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy" ghcr.io/gitzhiqing/limpid.ink:<版本> node /deploy/init-secrets.mjs /deploy/secrets
+   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy" "ghcr.io/gitzhiqing/limpid.ink:${VERSION}" node /deploy/init-secrets.mjs /deploy/secrets
    ```
 
-3. 复制 `deploy/compose.env.example` 为 `deploy/compose.env`，填写 `APP_URL`，并把 `LIMPID_INITIALIZE_DATABASE` 设为 `1`。`LIMPID_IMAGE` 已经指向这个版本的镜像，不用改。
+3. 复制配置样例，修改 `deploy/compose.env`。把 `APP_URL` 填为博客的实际访问地址，仅在首次使用空数据卷时将 `LIMPID_INITIALIZE_DATABASE` 设为 `1`。`LIMPID_IMAGE` 已指向所选版本的镜像。
+
+   ```bash
+   cp -n deploy/compose.env.example deploy/compose.env
+   ```
+
 4. 拉取镜像并启动：
 
    ```bash
@@ -124,8 +130,10 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 ## 6. 升级与迁移
 
+先查看目标版本的发布说明。`v0.11.0` 新增评论表，早于该版本的站点升级时需要迁移；`v0.11.0` 升到 `v0.11.1` 无需再次迁移。已有站点保持 `LIMPID_INITIALIZE_DATABASE=0`，它只用于在空数据卷上首次建库。
+
 1. 在后台「设置 → 数据管理」点「立即备份」，等待校验通过。若设置尚未保存，先保存或撤销。
-2. 检出新版本的仓库（`git fetch --tags && git checkout v<新版本>`），对照新的 `deploy/compose.env.example` 看看有没有新增的配置项。
+2. 检出目标版本（例如 `git fetch --tags && git checkout v0.11.1`），对照新版 `deploy/compose.env.example` 补齐新增配置，不要覆盖已有的 `deploy/compose.env`。
 3. 把 `deploy/compose.env` 里 `LIMPID_IMAGE` 的版本号改成新版本，然后：
 
    ```bash
@@ -150,7 +158,10 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 ## 7. 备份与恢复的命令行
 
-后台「设置 → 数据管理」只有两个操作。「导出 Markdown」下载文章草稿、公开版和配图，不能用来恢复整个站点。「立即备份」把包含数据库、全部图片和有效配置的完整副本留在服务器，完成后自动校验。页面只显示最近一次完整备份的时间，不显示目录或恢复命令。
+后台「设置 → 数据管理」提供两个操作：
+
+- 「导出 Markdown」下载文章草稿、公开版和配图，不含小记、评论、账号和站点设置，不能用来恢复整个站点。
+- 「立即备份」把数据库（含私密评论）、全部图片和有效配置留在服务器，完成后自动校验。页面显示最近一次完整备份的时间。
 
 完整备份含私人内容和有效配置，务必保存在受保护的位置。迁移前快照不能代替日常备份；有需要时在部署环境定期调用 `create`，并将备份另存至其他设备。博客本身不定时备份，也不自动清理。
 
@@ -176,12 +187,14 @@ docker compose --env-file deploy/compose.env -f compose.yaml exec app node ops/b
 ## 8. 确认运行的是哪个版本
 
 - `GET /api/health` 返回 `status`、`version` 和 `revision`（构建时的提交，前 12 位）。
-- 容器启动日志第一行是版本，例如 `Limpid.Ink 0.7.0（提交 0123456789ab）`。
-- 镜像带有 OCI 标签 `org.opencontainers.image.version` 和 `org.opencontainers.image.revision`：
+- 容器启动日志第一行显示版本和构建时记录的提交。
+- 发布镜像带有 OCI 标签 `org.opencontainers.image.version` 和 `org.opencontainers.image.revision`。检查当前运行的镜像：
 
   ```bash
-  docker image inspect ghcr.io/gitzhiqing/limpid.ink:<版本> --format '{{json .Config.Labels}}'
+  docker compose --env-file deploy/compose.env -f compose.yaml images app
   ```
+
+  需要查看完整标签时，用上面列出的镜像 ID 执行 `docker image inspect 镜像ID --format '{{json .Config.Labels}}'`。
 
 ## 9. 搜索引擎收录
 

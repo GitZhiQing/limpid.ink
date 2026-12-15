@@ -44,6 +44,7 @@ for (const [name] of [...sections, ["其他", /./] as [string, RegExp]]) {
 }
 out.push("## 部署\n");
 out.push("```bash", `docker pull ghcr.io/gitzhiqing/limpid.ink:${tag.slice(1)}`, "```", "");
-out.push(`镜像支持 linux/amd64 与 linux/arm64，推荐直接使用，服务器上无需构建。新部署检出 \`${tag}\` 后按 README 操作，\`deploy/compose.env.example\` 已指向这个镜像。升级已有部署时先备份，把 \`deploy/compose.env\` 里的 \`LIMPID_IMAGE\` 改为 \`ghcr.io/gitzhiqing/limpid.ink:${tag.slice(1)}\`，再执行 \`pull\` 和 \`up -d\`；旧镜像留着以便回滚。`);
+const deployment = `${repository}/blob/${tag}/docs/deployment.md`;
+out.push(`镜像支持 linux/amd64 与 linux/arm64。新站请按本版本的[首次启动](${deployment}#4-首次启动)配置。已有站点请先做完整备份，按[升级与迁移](${deployment}#6-升级与迁移)更新至 \`ghcr.io/gitzhiqing/limpid.ink:${tag.slice(1)}\`，保留旧镜像和配套数据以便回滚。`);
 if (previous) out.push("", `**完整变更**：[${previous}...${tag}](${repository}/compare/${previous}...${tag})`);
 console.log(out.join("\n"));

@@ -22,7 +22,7 @@ const semver = /^(\d+)\.(\d+)\.(\d+)$/;
 
 // 1. A clean, up-to-date main.
 if (git("rev-parse", "--abbrev-ref", "HEAD") !== "main") fail("请在 main 分支上发版。");
-if (git("status", "--porcelain")) fail("工作区有未提交的改动，请先提交或暂存。");
+if (git("status", "--porcelain")) fail("工作区有未提交的改动。请先提交，或用 git stash -u 临时收起改动。");
 git("fetch", "--quiet", "--tags", "origin");
 if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main")) fail("本地 main 与 origin/main 不一致，请先推送或拉取。");
 
