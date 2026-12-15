@@ -476,8 +476,10 @@ export function ArticleEditor(props: EditorProps) {
     link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   // Saving is automatic, so pending input reads as "保存中…" rather than "未保存", which would suggest the
-  // writer has to act. "已保存" fades to a dot after a moment (CSS).
-  const savingLabel = saveState === "conflict" ? "版本冲突" : saveState === "error" ? (autoRetry ? "离线，恢复后自动保存" : "保存失败") : saveState === "saving" || hasUnsaved ? "保存中…" : "已保存";
+  // writer has to act. The published state already implies that the draft is saved.
+  const saveProblem = saveState === "conflict" || saveState === "error";
+  const saving = saveState === "saving" || hasUnsaved;
+  const savingLabel = saveState === "conflict" ? "版本冲突" : saveState === "error" ? (autoRetry ? "离线，恢复后自动保存" : "保存失败") : saving ? "保存中…" : "已保存";
   const set = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => form.setValue(key, value as never, { shouldDirty: true });
   const publishedNow = article.status === "published" || article.status === "changed";
   // The primary button says what publishing would do.
@@ -520,16 +522,26 @@ export function ArticleEditor(props: EditorProps) {
         <span className="editor-crumb">
           <button type="button" className="lk-icon-button" aria-label={focused ? "退出专注模式" : "专注写作"} title={focused ? "退出专注模式（Esc）" : "专注写作（Ctrl / ⌘ + 反斜杠）"} aria-pressed={focused} onClick={() => setFocused(value => !value)}><Icon name="focus" /></button>
           {isAbout ? <span className="lk-status" data-status={article.status}>{article.status === "changed" ? "有未发布改动" : "固定页面"}</span>
-            : <Link href={`/admin/posts?status=${article.status}`} className="lk-status" data-status={article.status} title={statusLabels[article.status]}>{article.status === "changed" ? "有未发布改动" : statusLabels[article.status]}</Link>}
+            : <Link href={`/admin/posts?status=${article.status}`} className="lk-status" data-status={article.status} title={article.status === "published" ? "查看已发布文章" : statusLabels[article.status]}>
+              {article.status === "published" ? "文章" : article.status === "changed" ? "有未发布改动" : statusLabels[article.status]}
+            </Link>}
         </span>
         <div className="editor-modes" role="group" aria-label="编辑器视图">{modes.map((value, index) => <button key={value} className="editor-mode" data-mode-choice={value} aria-pressed={!history && mode === value} title={`${value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"} · Ctrl Alt ${index + 1}`} onClick={() => { setHistory(false); setMode(value); }}>{value === "edit" ? "编辑" : value === "split" ? "分栏" : "预览"}</button>)}</div>
         <div className="editor-actions">
-          <span className={`save-status${saveState === "error" || saveState === "conflict" ? " error" : ""}`} role="status" data-testid="save-status" title={savingLabel} data-state={hasUnsaved && saveState === "saved" ? "dirty" : saveState}><span className="save-label">{savingLabel}</span>{savingLabel === "已保存" && <span className="sr-only">到 SQLite</span>}</span>
           {focused && <button type="button" className="text-button quiet editor-focus-exit" aria-pressed="true" onClick={() => setFocused(false)}>退出专注</button>}
-          <button className={`btn ${primary.quiet ? "btn-secondary editor-published" : "btn-primary"}`} data-changed={article.status === "changed" || undefined} title={article.status === "changed" ? "有未发布的修改" : primary.quiet ? "公开版就是当前草稿" : undefined}
-            disabled={primary.disabled || busy || composing || saveState === "conflict"} onClick={() => void run("publish")}>{primary.label}</button>
-          {primary.quiet && <a className="lk-nav editor-public-link" href={publicHref} target="_blank" rel="noopener">查看公开版<Icon name="external" className="external" /></a>}
-          <Menu label="文章操作" items={more} trigger={<button type="button" className="lk-icon-button editor-more-button" aria-label="更多操作">⋯</button>} />
+          <span className={saveProblem ? "save-status error" : primary.quiet && !saving ? "sr-only" : "save-status"}
+            role="status" data-testid="save-status" title={savingLabel} data-state={hasUnsaved && saveState === "saved" ? "dirty" : saveState}>
+            <Icon name={saveProblem ? "warning" : saving ? "clock" : "check"} />
+            <span className="save-label">{savingLabel}</span>{savingLabel === "已保存" && <span className="sr-only">到 SQLite</span>}
+          </span>
+          {primary.quiet ? <>
+            <button type="button" className="editor-published" disabled title="公开版就是当前草稿"><Icon name="check" />{primary.label}</button>
+            <a className="lk-nav editor-public-link" href={publicHref} target="_blank" rel="noopener" aria-label="查看公开版" title="查看公开版">
+              <span>查看公开版</span><Icon name="external" className="external" />
+            </a>
+          </> : <button type="button" className="btn btn-primary" title={article.status === "changed" ? "有未发布的修改" : undefined}
+            disabled={primary.disabled || busy || composing || saveState === "conflict"} onClick={() => void run("publish")}>{primary.label}</button>}
+          <Menu label="文章操作" items={more} trigger={<button type="button" className="lk-icon-button editor-more-button" aria-label="更多操作" title="更多操作"><Icon name="more" /></button>} />
         </div>
       </div>
     </div>

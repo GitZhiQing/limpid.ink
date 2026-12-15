@@ -22,15 +22,16 @@
   .lk-posts:has(.editor-body[data-mode="split"]) > .lk-list { display: none; }
 }
 
-/* ---------- The bar ----------
-   Where the article stands, the view switch in the middle, the save state, the primary button and ⋯. */
+/* Keep the view switch centered until the controls actually need the space. */
 .editor-command-bar { flex: none; display: flex; align-items: center; min-height: 52px; padding: 8px 20px; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
-.editor-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-width: 0; }
+.editor-bar { --tool-size: max(32px, var(--control-sm)); display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 12px; width: 100%; min-width: 0; }
 .editor-breadcrumb, .editor-crumb { grid-column: 1; justify-self: start; }
 .editor-breadcrumb { display: none; align-items: center; margin-left: -8px; }
-.editor-crumb { color: var(--lk-faint); font-size: 13px; }
-.editor-crumb a, .editor-crumb a:visited { color: var(--lk-faint); text-decoration: none; }
+.editor-crumb { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--lk-ink-2); }
+.editor-crumb a, .editor-crumb a:visited { color: inherit; text-decoration: none; }
 .editor-crumb a:hover { color: var(--lk-ink); text-decoration: underline; text-underline-offset: 4px; }
+.editor-crumb .lk-status:not([data-status="changed"])::before { content: none; }
+.editor-crumb .lk-status { color: var(--lk-ink-2); }
 /* Back to the list (narrow windows): the admin's button with a direction (.lk-nav), a little taller. */
 .editor-back { min-height: 32px; font-size: 14px; }
 .editor-modes { grid-column: 2; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--lk-radius-lg); background: var(--lk-wash); }
@@ -38,22 +39,20 @@
 .editor-mode[aria-pressed="true"] { background: var(--lk-paper); color: var(--lk-ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .editor-mode:hover { color: var(--lk-ink); }
 .editor-mode:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
-.editor-actions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; }
-.editor-actions .btn { min-height: var(--control-sm); }
-.editor-published { color: var(--lk-muted) !important; border-color: var(--lk-line-2) !important; cursor: default; opacity: 1 !important; }
-.btn-primary[data-changed]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f4c77b; }
-.editor-public-link, .editor-public-link:visited { color: var(--lk-muted); }
-.editor-more-button { width: var(--control-sm); height: var(--control-sm); }
-/* The save state: a dot and a word. "已保存" shows for a moment, then only its dot stays; saving,
-   failures and conflicts stay written. */
-.save-status { display: inline-flex; align-items: center; gap: 6px; min-width: 64px; color: var(--lk-ink-2); font: 12px/1.6 var(--font-sans); white-space: nowrap; }
-.save-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #3d7a52; }
-.save-status[data-state="dirty"]::before, .save-status[data-state="saving"]::before { background: #b7791f; }
-.save-status.error { color: var(--lk-danger); }
-.save-status.error::before { background: var(--lk-danger); }
-.save-status[data-state="saved"] .save-label { animation: lk-fade-out 2.4s ease-in forwards; }
-@keyframes lk-fade-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .save-status[data-state="saved"] .save-label { animation: none; opacity: 0; } }
+.editor-actions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 6px; }
+.editor-bar .lk-icon-button { width: var(--tool-size); height: var(--tool-size); font-size: 18px; }
+.editor-more-button .icon { stroke-width: 3.5; }
+.editor-actions .btn { min-height: var(--tool-size); border-radius: var(--lk-radius); padding-inline: 13px; }
+.editor-published, .save-status { display: inline-flex; align-items: center; gap: 5px; font: 400 13px/1.5 var(--font-sans); color: var(--lk-ink-2); white-space: nowrap; }
+.editor-published:disabled { cursor: default; opacity: 1; }
+.editor-published .icon, .save-status .icon { font-size: 16px; stroke-width: 2.2; color: var(--lk-ok); }
+.save-status { margin-right: 8px; color: var(--lk-muted); font-size: 12px; }
+.save-status:is([data-state="dirty"], [data-state="saving"]) .icon { color: var(--lk-warn); }
+.save-status.error, .save-status.error .icon { color: var(--lk-danger); }
+.editor-public-link { position: relative; min-height: var(--tool-size); margin-left: 12px; gap: 3px; }
+.editor-public-link::before { content: ""; position: absolute; left: -7px; top: 50%; transform: translateY(-50%); width: 1px; height: 14px; background: var(--lk-line-2); }
+.editor-public-link .icon.external { width: 16px; height: 16px; margin: 0; opacity: 1; }
+.editor-actions .editor-focus-exit { margin-right: 10px; }
 
 /* One line under the bar for what needs attention: a failed save, a conflict, a local copy. */
 .editor-alert { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 20px 0; padding: 6px 12px; border-radius: var(--lk-radius-lg); background: #fdf3f2; color: var(--lk-danger); font-size: 13px; }
@@ -345,8 +344,6 @@
 .editor-body[data-mode="edit"] .lk-title-field { margin-bottom: 8px; }
 .editor-body[data-mode="edit"] .cm-quiet-mark { font-size: 0 !important; letter-spacing: 0; }
 .editor-body[data-mode="edit"] .cm-line.cm-heading-line { padding-top: .6em; }
-.editor-crumb { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.editor-crumb .lk-status { font-size: 12px; color: var(--lk-muted); }
 .cm-format-strike { text-decoration: line-through; }
 .lk-block-tools { display: flex; align-items: center; position: absolute; left: 3px; height: 30px; z-index: 3; color: var(--lk-muted); }
 .lk-block-tools button { display: grid; place-items: center; width: 23px; height: 26px; padding: 0; border-radius: 4px; color: inherit; }
@@ -356,17 +353,18 @@
 .lk-block-guide { position: absolute; left: var(--source-pad); right: var(--source-pad); height: 2px; background: var(--lk-link); z-index: 2; pointer-events: none; }
 .editor-body:not([data-mode="edit"]) .lk-block-tools { display: none; }
 @container writing (max-width: 820px) {
-  .editor-bar { display: flex; justify-content: space-between; gap: 8px; }
-  .editor-crumb .lk-status { display: none; }
+  .editor-bar { gap: 8px; }
   .editor-actions { gap: 4px; }
-  .editor-actions .save-status { min-width: 8px; }
-  .editor-actions .save-status[data-state="saved"] .save-label { position: absolute; clip-path: inset(50%); }
 }
 @container writing (max-width: 620px) {
   .editor-body[data-mode="edit"] { --source-pad: 20px; }
   .editor-body[data-mode="edit"] .lk-heading { padding-top: 24px; padding-bottom: 14px; }
-  .lk-block-tools { display: none; }
-  .editor-actions .editor-focus-exit { display: none; }
+  .lk-block-tools, .editor-actions .editor-focus-exit, .editor-public-link span { display: none; }
+  .editor-public-link { width: var(--tool-size); margin-left: 8px; }
+  .editor-public-link::before { left: -4px; }
+  .editor-public-link .icon.external { width: 20px; height: 20px; }
+  .save-status { margin-right: 4px; }
+  .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* ---------- Narrower windows ---------- */
 @media (max-width: 1100px) {
@@ -378,9 +376,6 @@
   .editor-body[data-mode="split"] { grid-template-columns: minmax(0, 1fr) !important; }
   .editor-body[data-mode="split"] :is(.preview-pane, .editor-splitter) { display: none; }
   .editor-modes [data-mode-choice="split"] { display: none; }
-  /* Room for the buttons: the save word is announced but not shown; the dot stays, the word is its tooltip. */
-  .editor-actions .save-status { gap: 0; min-width: 0; padding: 0 4px; }
-  .editor-actions .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .lk-history { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .lk-history-list { border-left: 0; border-top: 1px solid var(--lk-line); }
   .lk-history-preview { height: 70vh; flex: none; }
@@ -388,10 +383,9 @@
 @media (max-width: 640px) {
   .article-workspace { --source-pad: 16px; }
   .editor-command-bar { padding: 6px 12px; }
-  .editor-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .editor-back { min-height: 36px; }
+  .editor-back { min-height: 44px; }
   .editor-mode { min-width: 44px; min-height: 38px; padding: 0 8px; }
-  .editor-public-link { display: none; }
+  .editor-actions .btn { padding-inline: 9px; }
   .editor-alert { margin: 6px 12px 0; }
   .lk-title { font-size: 22px; }
   .lk-heading { padding-top: 20px; }
@@ -401,8 +395,10 @@
 }
 @media (max-width: 375px) {
   .editor-command-bar { padding-inline: 8px; }
-  .editor-bar { flex-wrap: wrap; gap: 3px; }
-  .editor-actions { margin-left: auto; gap: 2px; }
+  .editor-bar { gap: 3px; }
+  .editor-back { width: 44px; }
+  .editor-back span { display: none; }
+  .editor-actions { gap: 2px; }
   .editor-actions .btn { padding-inline: 7px; }
   .editor-modes { gap: 0; padding: 1px; }
   .editor-mode { min-width: 40px; padding-inline: 5px; }
