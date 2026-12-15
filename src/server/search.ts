@@ -4,9 +4,9 @@ import { getDatabase } from "./db";
 import { adminOwner, articles, articleRevisions, categories, media, moments, tags } from "./db/schema";
 import { AppError } from "./errors";
 import { escapeLike } from "./articles";
+import { fullDay } from "@/lib/date-format";
 import { SEARCH_LIMIT, SEARCH_QUERY_MAX, type SearchHit, type SearchResults } from "@/lib/search";
 
-const day = (value: Date) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(value).replaceAll("/", ".");
 /** A short window of `text` around the first match, so a hit deep in an article shows why it matched. */
 function around(text: string, query: string, width = 36) {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -38,7 +38,7 @@ export function searchAdmin(input: string, actorId: string, context = getDatabas
 
   const momentHits: SearchHit[] = db.select({ id: moments.id, text: moments.text, postedAt: moments.postedAt }).from(moments)
     .where(and(isNull(moments.deletedAt), like(moments.text))).orderBy(desc(moments.postedAt), asc(moments.id)).limit(SEARCH_LIMIT).all()
-    .map(row => ({ id: row.id, title: around(row.text, query, 40), detail: day(row.postedAt), href: `/admin/moments?item=${row.id}` }));
+    .map(row => ({ id: row.id, title: around(row.text, query, 40), detail: fullDay(row.postedAt), href: `/admin/moments?item=${row.id}` }));
 
   // Live items only. A category opens the articles in it; a tag its row in the tag table.
   const taxonomy = (table: typeof categories | typeof tags, kind: "category" | "tag") => db.select({ id: table.id, name: table.name, slug: table.slug }).from(table)

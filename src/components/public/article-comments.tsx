@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { COMMENT_LIMIT, COMMENT_NAME_LIMIT, type CommentPage, type ReaderComment } from "@/lib/comments";
-import { fullDateTime } from "@/lib/admin-format";
+import { fullDateTime } from "@/lib/date-format";
 import { Icon } from "../icon";
 
 export function ArticleComments({ slug }: { slug: string }) {

@@ -8,7 +8,7 @@ import type { AdminMomentPage, MomentData, MomentVisibility } from "@/lib/manage
 import type { ArticleData } from "@/lib/content";
 import type { WithUndo } from "@/lib/undo";
 import { pastedImages } from "@/lib/media-upload";
-import { momentLabel } from "@/components/public/moment-entry";
+import { dateTimeInput, fullDateTime, parseDateTimeInput } from "@/lib/date-format";
 import { MediaGallery } from "@/components/public/media-gallery";
 import { useToast } from "./ui/toast";
 import { Menu, Popover } from "./ui/popover";
@@ -175,8 +175,6 @@ export function MomentsWorkspace({ initial, focusId }: { initial: AdminMomentPag
   </section>;
 }
 
-const beijing = (value: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value)).replace(" ", "T");
-
 /** One moment on the timeline, or its in-place editor. */
 function TimelineItem({ moment, editing, setEditing, save, visibility, time, remove, expand, copy }: {
   moment: MomentData; editing: boolean; setEditing: (value: boolean) => void;
@@ -186,9 +184,9 @@ function TimelineItem({ moment, editing, setEditing, save, visibility, time, rem
 }) {
   const [saving, setSaving] = useState(false);
   const [dating, setDating] = useState(false);
-  const [when, setWhen] = useState(beijing(moment.postedAt));
+  const [when, setWhen] = useState(dateTimeInput(moment.postedAt));
   const wantsTime = useRef(false);
-  const label = momentLabel(moment.postedAt);
+  const label = fullDateTime(moment.postedAt);
   const hidden = moment.visibility === "private";
   const value = useMemo<ComposerValue>(() => ({ text: moment.text, images: moment.images.map(({ mediaId, alt, caption, source }) => ({ mediaId, alt, caption, source })), visibility: moment.visibility }), [moment]);
   return <li className="moment lk-moment" id={`moment-${moment.id}`} tabIndex={-1} data-private={hidden || undefined} data-editing={editing || undefined} aria-label={`小记 ${label}${hidden ? "，仅自己可见" : ""}`}>
@@ -196,13 +194,13 @@ function TimelineItem({ moment, editing, setEditing, save, visibility, time, rem
       <span className="moment-time"><time dateTime={moment.postedAt}>{label}</time>{hidden && <span className="lk-moment-private"> · 仅自己可见</span>}</span>
       {!editing && <span className="lk-moment-tools">
         <button type="button" className="lk-quiet-button" onClick={() => setEditing(true)}>编辑</button>
-        <Popover open={dating} onOpenChange={open => { setDating(open); if (open) setWhen(beijing(moment.postedAt)); }} label="修改时间" align="end" trigger={<span className="lk-moment-time-anchor" aria-hidden="true" />}>
+        <Popover open={dating} onOpenChange={open => { setDating(open); if (open) setWhen(dateTimeInput(moment.postedAt)); }} label="修改时间" align="end" trigger={<span className="lk-moment-time-anchor" aria-hidden="true" />}>
           <label className="lk-date-field"><span>时间轴上的时间（北京时间）</span>
-            <input type="datetime-local" value={when} max={beijing(new Date().toISOString())} onChange={event => setWhen(event.target.value)} />
+            <input type="datetime-local" value={when} max={dateTimeInput(new Date())} onChange={event => setWhen(event.target.value)} />
           </label>
           <p className="lk-pop-note"><button type="button" className="lk-link-button" disabled={!when} onClick={() => {
-            const instant = new Date(`${when.length === 16 ? `${when}:00` : when}+08:00`);
-            if (!Number.isNaN(instant.getTime())) time(instant.toISOString());
+            const instant = parseDateTimeInput(when);
+            if (instant) time(instant);
             setDating(false);
           }}>改为这个时间</button></p>
         </Popover>
@@ -213,7 +211,7 @@ function TimelineItem({ moment, editing, setEditing, save, visibility, time, rem
           { label: "复制链接", onSelect: copy },
           { kind: "separator" },
           { label: "删除", tone: "danger", onSelect: remove }
-        ]} onCloseAutoFocus={event => { if (!wantsTime.current) return; wantsTime.current = false; event.preventDefault(); setWhen(beijing(moment.postedAt)); setDating(true); }}
+        ]} onCloseAutoFocus={event => { if (!wantsTime.current) return; wantsTime.current = false; event.preventDefault(); setWhen(dateTimeInput(moment.postedAt)); setDating(true); }}
           trigger={<button type="button" className="lk-icon-button" aria-label={`${label} 的小记的操作`}>⋯</button>} />
       </span>}
     </div>

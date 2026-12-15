@@ -8,7 +8,7 @@ import { articleService } from "../../src/server/articles";
 import { backupService } from "../../src/server/backups";
 import { readConfig } from "../../src/server/config";
 import { unpackArchive } from "../../src/server/portable-archive";
-import { fullDateTime } from "../../src/lib/admin-format";
+import { fullDateTime } from "../../src/lib/date-format";
 import { authSecret, createArticle, databasePath, origin, publishArticle, sameOrigin, session, uploadImage } from "./support";
 import { artifact } from "../support/scratch";
 

@@ -4,13 +4,13 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { orderPinned, shownDate, type HomeOrder, type HomePinned, type PinnedOrder } from "@/lib/home";
+import { fullDay } from "@/lib/date-format";
 import { FilterChips } from "./admin-page";
 
 /* The pinned articles in the home settings, in the order the home page will show them. The order is by
    update, by first publication, or "自定义": then the rows can be dragged (or moved with Alt ↑ ↓) and the
    order is saved with the rest of the settings. */
 
-const dateLabel = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
 const orders: { value: PinnedOrder; label: string }[] = [{ value: "updated", label: "更新时间" }, { value: "published", label: "发布时间" }, { value: "custom", label: "自定义" }];
 
 export function HomePinned({ items, order, ids, rest, disabled, onOrder, onIds }: {
@@ -62,7 +62,7 @@ function PinnedRow({ item, date, custom, step }: { item: HomePinned; date: strin
         if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); step(event.key === "ArrowUp" ? -1 : 1); return; }
         sortable.listeners?.onKeyDown?.(event);
       }}><span aria-hidden="true">⋮⋮</span></button>}
-    <time dateTime={date}>{dateLabel(date)}</time>
+    <time dateTime={date}>{fullDay(date)}</time>
     <span className="home-pinned-title" data-untitled={!item.title || undefined}>{title}</span>
   </li>;
 }

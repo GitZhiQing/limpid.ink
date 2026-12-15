@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { auditFiltersSchema, type AuditPage, type SessionList } from "@/lib/maintenance";
+import { siteTimeZone } from "@/lib/date-format";
 import { getDatabase, type DatabaseContext } from "./db";
 import { adminOwner, auditLog, session, articles, articleRevisions, moments, media, categories, tags } from "./db/schema";
 import { AppError, conflict, missing } from "./errors";
 
+const backupTime = new Intl.DateTimeFormat("zh-CN", { timeZone: siteTimeZone, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const allowedDetails = new Set(["revisionId", "number", "fromRevisionId", "toRevisionId", "files", "bytes", "code", "recoveryId", "sessionsRevoked", "version", "count", "repairId", "mode"]);
 function publicDetails(raw: string): Record<string, string | number | boolean> {
   try { const values = JSON.parse(raw); if (!values || typeof values !== "object" || Array.isArray(values)) return {}; return Object.fromEntries(Object.entries(values).filter(([key, value]) => allowedDetails.has(key) && ["string", "number", "boolean"].includes(typeof value)).map(([key, value]) => [key, typeof value === "string" ? value.slice(0, 150) : value])) as Record<string, string | number | boolean>; }
@@ -37,7 +39,7 @@ export function maintenanceService(context: DatabaseContext = getDatabase()) {
         const match = /^backup-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/.exec(row.resourceId);
         if (!match) return null;
         const at = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], +match[6]));
-        const parts = Object.fromEntries(new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(at).map(part => [part.type, part.value]));
+        const parts = Object.fromEntries(backupTime.formatToParts(at).map(part => [part.type, part.value]));
         return `${parts.month} 月 ${parts.day} 日 ${parts.hour}:${parts.minute} 的备份`;
       }
       if (row.action === "session.revoke") return row.resourceId === "other-sessions" ? "其他全部设备" : "一个设备";

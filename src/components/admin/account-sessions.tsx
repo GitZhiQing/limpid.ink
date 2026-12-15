@@ -6,10 +6,10 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { apiRequest } from "@/lib/api-client";
 import type { AdminSession, SessionList } from "@/lib/maintenance";
 import { Icon } from "@/components/icon";
-import { fullDay } from "@/lib/admin-format";
+import { fullDay, siteTimeZone } from "@/lib/date-format";
 import { Card, FilterChips } from "./admin-page";
 
-const clock = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const clock = new Intl.DateTimeFormat("zh-CN", { timeZone: siteTimeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 // Narrow tables lose their header row, so each time carries its own label there.
 function SessionTime({ label, value }: { label: string; value: string }) {

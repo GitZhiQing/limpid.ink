@@ -4,7 +4,7 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
-import { fullDateTime } from "@/lib/admin-format";
+import { fullDateTime } from "@/lib/date-format";
 import { Card } from "./admin-page";
 import { downloadMarkdown } from "./posts/content-transfer";
 import { useToast } from "./ui/toast";

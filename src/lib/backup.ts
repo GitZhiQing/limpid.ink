@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { localDay } from "./date-format";
 
 export const backupIdSchema = z.string().regex(/^backup-\d{8}T\d{9}Z-[a-f0-9-]{36}$/);
 export const recoveryIdSchema = z.string().regex(/^restore-[a-f0-9-]{36}$/);
@@ -66,13 +67,16 @@ export function planBackupRetention(items: BackupSummary[]): RetentionPlan {
   const policy = { recent: 7, weekly: 4, monthly: 6, automaticDeletion: false } as const;
   const valid = items.filter(item => item.status === "complete" && item.createdAt && Number.isFinite(new Date(item.createdAt).getTime())).sort((a, b) => b.createdAt!.localeCompare(a.createdAt!) || b.id.localeCompare(a.id));
   const keep = new Set(valid.slice(0, policy.recent).map(item => item.id));
-  const calendar = (date: string) => new Date(date).toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" });
   function representatives(key: (date: string) => string, maximum: number) {
     const seen = new Set<string>();
     for (const item of valid) { const bucket = key(item.createdAt!); if (seen.has(bucket)) continue; if (seen.size >= maximum) break; seen.add(bucket); keep.add(item.id); }
   }
-  representatives(date => { const monday = new Date(`${calendar(date)}T00:00:00.000Z`); monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7); return monday.toISOString().slice(0, 10); }, policy.weekly);
-  representatives(date => calendar(date).slice(0, 7), policy.monthly);
+  representatives(date => {
+    const monday = new Date(`${localDay(date)}T00:00:00.000Z`);
+    monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+    return monday.toISOString().slice(0, 10);
+  }, policy.weekly);
+  representatives(date => localDay(date).slice(0, 7), policy.monthly);
   const candidates = valid.filter(item => !keep.has(item.id)).map(item => ({ id: item.id, bytes: item.bytes }));
   return { policy, keep: [...keep], candidates, reclaimableBytes: candidates.reduce((sum, item) => sum + item.bytes, 0), protected: items.filter(item => item.status !== "complete" || !item.createdAt || !Number.isFinite(new Date(item.createdAt).getTime())).map(item => item.id), requiresConfirmation: true };
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
-import { fullDateTime } from "@/lib/admin-format";
+import { fullDateTime } from "@/lib/date-format";
 import type { RevisionData, RevisionSummary, Taxonomy } from "@/lib/content";
 import type { DiffPart } from "@/lib/revision-diff";
 import { MarkdownPreview } from "./markdown-preview";

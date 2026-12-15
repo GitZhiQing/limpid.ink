@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
-import { fullDay } from "@/lib/admin-format";
+import { fullDay } from "@/lib/date-format";
 import { mediaUrl } from "@/lib/media";
 import { PURGE_BATCH_SIZE, type PurgeResult, type TrashItem } from "@/lib/overview";
 import { useToast } from "./ui/toast";

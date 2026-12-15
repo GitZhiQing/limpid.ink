@@ -1,12 +1,12 @@
 import { getDatabase, type DatabaseContext } from "./db";
 import { adminOverview } from "./overview";
-import { fullDay } from "@/lib/admin-format";
+import { localDay } from "@/lib/date-format";
 
 /** The site's day is UTC+8 regardless of the server or browser time zone. */
 export function writingStats(actorId: string, context: DatabaseContext = getDatabase(), now = new Date()) {
   const { articles, media, moments } = adminOverview(actorId, context);
   const day = 86_400_000;
-  const end = Date.parse(fullDay(now).replaceAll(".", "-") + "T00:00:00+08:00") + day;
+  const end = Date.parse(localDay(now) + "T00:00:00+08:00") + day;
   const start = end - 365 * day;
   // Compare with the previous revision even if that revision is outside the window. Do not
   // count empty drafts, property-only changes or repeated saves of the same article on one day.
@@ -23,7 +23,7 @@ export function writingStats(actorId: string, context: DatabaseContext = getData
     SELECT date(created_at / 1000, 'unixepoch', '+8 hours'), 0, count(*) FROM moments
     WHERE deleted_at IS NULL AND created_at >= @start AND created_at < @end GROUP BY 1
   `).all({ start, end }) as { day: string; posts: number; notes: number }[];
-  const days = Array.from({ length: 365 }, (_, index) => ({ day: fullDay(new Date(start + index * day)).replaceAll(".", "-"), posts: 0, notes: 0 }));
+  const days = Array.from({ length: 365 }, (_, index) => ({ day: localDay(new Date(start + index * day)), posts: 0, notes: 0 }));
   const byDate = new Map(days.map(item => [item.day, item]));
   for (const row of rows) {
     const item = byDate.get(row.day);

@@ -1,6 +1,25 @@
 /// <reference types="vitest/globals" />
 import { adminPlace } from "../src/lib/admin-place";
+import { dateTimeInput, fullDateTime, fullDay, localDay, parseDateTimeInput, shortDate } from "../src/lib/date-format";
 import { legacyMaintenance, movedSection } from "../src/lib/settings-sections";
+
+describe("站点日期", () => {
+  it("阅读、编辑和统计都以北京时间零点为分界", () => {
+    const before = "2026-12-31T15:59:59Z", midnight = new Date("2026-12-31T16:00:00Z");
+    expect(fullDay(before)).toBe("2026.12.31");
+    expect(fullDateTime(midnight)).toBe("2027.01.01 00:00");
+    expect(localDay(midnight)).toBe("2027-01-01");
+    expect(dateTimeInput(midnight)).toBe("2027-01-01T00:00");
+    expect(dateTimeInput(null)).toBe("");
+    expect(parseDateTimeInput(dateTimeInput(midnight))).toBe(midnight.toISOString());
+    expect(parseDateTimeInput("2026-12-31T23:59:59")).toBe("2026-12-31T15:59:59.000Z");
+    expect(parseDateTimeInput("")).toBeNull();
+    expect(parseDateTimeInput("not-a-date")).toBeNull();
+    expect(shortDate(before, midnight)).toBe("2026.12.31");
+    expect(shortDate(midnight, midnight)).toBe("00:00");
+    expect(shortDate(midnight, new Date("2027-01-02T02:00:00Z"))).toBe("01.01");
+  });
+});
 
 describe("/admin 回到上次所在", () => {
   it("只接受后台里的地址，其余都回到文章", () => {

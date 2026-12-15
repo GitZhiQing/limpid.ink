@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
+import { fullDay } from "@/lib/date-format";
 import { bytesLabel, mediaUrl, type MediaInfo, type MediaReference } from "@/lib/media";
 import type { UndoToken } from "@/lib/undo";
 import { MediaRepairTools } from "../media-repair-tools";
@@ -15,7 +16,6 @@ import { Icon } from "../../icon";
    and the file check. ← → step through the grid; Esc closes and focus goes back to the tile. Nothing
    is asked before acting: recycling happens at once and the toast offers undo. */
 
-const uploaded = (value: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll("/", ".");
 const stateLabels = { processing: "上传未完成", failed: "上传失败", recycled: "已回收", purging: "等待清理", ready: "" } as const;
 const referenceHref = (reference: MediaReference) => reference.kind === "article" ? `/admin/posts/${reference.id}` : reference.kind === "moment" ? `/admin/moments?item=${reference.id}` : "/admin/posts/about";
 type Values = { alt: string; caption: string; source: string };
@@ -86,7 +86,7 @@ export function MediaViewer({ id, listed, position, step, close, updated }: {
       <header className="lk-viewer-head">
         <div>
           <h2>{item?.originalName ?? "图片"}</h2>
-          {item && <p className="lk-viewer-sub">{item.width} × {item.height} · {bytesLabel(item.bytes)} · {uploaded(item.createdAt)}{position && <> · {position}</>}</p>}
+          {item && <p className="lk-viewer-sub">{item.width} × {item.height} · {bytesLabel(item.bytes)} · {fullDay(item.createdAt)}{position && <> · {position}</>}</p>}
         </div>
         <button type="button" className="lk-icon-button" aria-label="关闭" title="关闭（Esc）" onClick={() => void leave(close)}>×</button>
       </header>

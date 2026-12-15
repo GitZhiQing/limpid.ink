@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
-import { shortDate } from "@/lib/admin-format";
+import { shortDate } from "@/lib/date-format";
 import { Icon } from "../icon";
 import type { TaxonomyUsage } from "@/lib/management";
 import type { WithUndo } from "@/lib/undo";

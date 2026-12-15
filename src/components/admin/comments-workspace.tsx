@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fullDateTime } from "@/lib/admin-format";
+import { fullDateTime } from "@/lib/date-format";
 import { apiRequest } from "@/lib/api-client";
 import type { CommentFilter, Moderation, ModerationPage } from "@/lib/comments";
 import { FilterChips, PageHeading, Toolbar } from "./admin-page";

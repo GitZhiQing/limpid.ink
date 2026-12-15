@@ -1,9 +1,7 @@
 import { z } from "zod";
-import { fullDay } from "@/lib/admin-format";
+import { localDay } from "@/lib/date-format";
 import { slugSchema } from "@/lib/content";
 import { getDatabase, type DatabaseContext } from "./db";
-
-const localDay = (date: Date) => fullDay(date).replaceAll(".", "-");
 
 // Called only on a transition, inside the settings transaction. Both end dates are inclusive.
 export function setViewRecording(context: DatabaseContext, enabled: boolean, now = new Date()) {

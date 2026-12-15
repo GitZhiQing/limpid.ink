@@ -1,4 +1,4 @@
-/** What the admin sidebar shows: how many of each, so pages do not need summary lines of their own. */
+/** Counts and taxonomy summaries for the admin overview and writing statistics. */
 export type ArticleCounts = { all: number; draft: number; published: number; changed: number; withdrawn: number };
 export type SidebarTerm = { id: string; name: string; slug: string; count: number };
 export type AdminOverview = {
