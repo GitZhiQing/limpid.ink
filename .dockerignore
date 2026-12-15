@@ -1,6 +1,12 @@
 node_modules
 .next*
 .workbuddy
+**/*.miora
+.vscode
+.idea
+**/.DS_Store
+**/Thumbs.db
+next-env.d.ts
 data
 .test-data
 test-results

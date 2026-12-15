@@ -15,7 +15,6 @@ ops/
 # Local configuration and credentials
 .env*
 !.env.example
-.env.compose*
 deploy/compose.env
 deploy/secrets/
 deploy/tls/
@@ -37,7 +36,4 @@ Thumbs.db
 .vscode/
 .idea/
 .workbuddy/
-
-# Brand generator: fonts are installed locally only when regenerating
-scripts/brand/node_modules/
-scripts/brand/out/
+*.miora
