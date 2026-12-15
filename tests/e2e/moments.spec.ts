@@ -154,10 +154,30 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   expect(await mine("中文")).toBeUndefined();
   await box.fill("");
 
+  // Measure against the entire workspace, not the capped page inside it.
+  const expectCentered = async () => {
+    const main = (await page.locator(".lk-main").boundingBox())!;
+    const gutter = page.viewportSize()!.width <= 900 ? 16 : 32;
+    for (const part of [page.locator(".lk-composer").first(), page.locator(".lk-timeline")]) {
+      const rect = (await part.boundingBox())!;
+      const left = rect.x - main.x, right = main.x + main.width - rect.x - rect.width;
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+      expect(rect.width).toBe(Math.min(640, main.width - 2 * gutter));
+    }
+  };
+  await expectCentered();
   await page.screenshot({ path: artifact("moments-1280.png"), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: artifact("moments-390.png"), fullPage: true });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expectCentered();
+  await page.getByRole("button", { name: "收起侧栏" }).click();
+  await expect(page.locator(".lk-side")).toHaveAttribute("data-compact");
+  await expectCentered();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectCentered();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: artifact(`moments-${width}.png`), fullPage: true });
+  }
   expect((await context.request.post("/api/admin/moments", { headers: sameOrigin, data: { id: randomUUID(), text: " " } })).status()).toBe(400);
   expect(faults).toEqual([]);
   await reader.close();

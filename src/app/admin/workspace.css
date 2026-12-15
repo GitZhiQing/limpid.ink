@@ -426,6 +426,7 @@
 /* ---------- Moments ----------
    The public timeline, 640px wide like the public page, with the composer on top. Times and actions
    share the first line of each moment; the actions appear on hover or focus. */
+.lk-moments, .lk-moments-column { margin-inline: auto; }
 .lk-moments-column { max-width: 640px; }
 .lk-moments .lk-timeline { margin: 32px 0 0; padding-top: 0; list-style: none; }
 .lk-moments-empty { margin: 32px 0 0; color: var(--lk-faint); font-size: 14px; }
