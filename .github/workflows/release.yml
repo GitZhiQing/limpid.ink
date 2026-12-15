@@ -33,11 +33,13 @@ jobs:
       - run: npm run test:e2e
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          # Match the temporary output directory in playwright.config.ts.
+          TMPDIR: ${{ runner.temp }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results
-          path: test-results/
+          path: ${{ runner.temp }}/limpid-ink-tests/playwright-results/
           retention-days: 7
 
   image:
