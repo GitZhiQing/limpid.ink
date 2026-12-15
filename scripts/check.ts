@@ -4,7 +4,7 @@ import path from "node:path";
 /* npm run check: the fast gate before every commit (about a minute).
    Type check and unit tests run at the same time; their output is printed in that order once both
    have finished, then one line says what passed. Browser tests are separate (npm run test:e2e): they
-   need a production build and take longer, so run them when a change touches pages or interaction.
+   need a production build and take longer, so run them after changes to pages, interactions, APIs or the database.
 
    npm run check -- tests/slug.test.ts   only those test files (the type check always covers everything) */
 
@@ -35,5 +35,5 @@ for (const result of results) {
   console.log();
 }
 const failed = results.filter(result => !result.ok).map(result => result.step.name);
-console.log(failed.length ? `✗ 未通过：${failed.join("、")}` : "✓ 类型检查和单元测试都通过。改了页面或交互时，再跑 npm run test:e2e。");
+console.log(failed.length ? `✗ 未通过：${failed.join("、")}` : "✓ 类型检查和单元测试都通过。改了页面、交互、接口或数据库时，再跑 npm run test:e2e。");
 process.exit(failed.length ? 1 : 0);

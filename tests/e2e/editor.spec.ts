@@ -165,10 +165,15 @@ test("选区工具条、/ 菜单、撤销重做、查找替换和专注模式使
   await page.getByRole("button", { name: "更多操作" }).click();
   await page.getByRole("menuitem", { name: /^查找替换/ }).click();
   await page.getByRole("textbox", { name: "查找", exact: true }).fill("需要");
-  await page.getByRole("textbox", { name: "替换为", exact: true }).fill("值得");
-  // CodeMirror replaces the selected match; select the next match before committing a replacement.
+  const replacement = page.getByRole("textbox", { name: "替换为", exact: true });
+  await replacement.fill("值得");
+  // The search panel commits on change or keyup. With fill(), blur before selecting the match.
+  await replacement.blur();
+  await expect(editor.locator(".cm-searchMatch")).toHaveText("需要");
   await page.getByRole("button", { name: "下一个", exact: true }).click();
+  await expect(editor.locator(".cm-searchMatch-selected")).toHaveText("需要");
   await page.getByRole("button", { name: "替换", exact: true }).click();
+  await expect(editor).toHaveText("值得强调的文字");
   await page.getByRole("button", { name: "关闭查找", exact: true }).click();
   expect(await savedSource()).toBe("值得强调的文字");
   // "/" at the start of a line: a menu of blocks, narrowed by typing (pinyin initials work); Enter
