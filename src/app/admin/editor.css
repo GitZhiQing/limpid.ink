@@ -111,7 +111,7 @@
 .cm-format-bar button:hover { background: rgba(255, 255, 255, .14); }
 .cm-format-bar button:focus-visible { outline: 2px solid #9cb8f5; outline-offset: -2px; }
 .cm-format-bold { font-weight: 700 !important; }
-.cm-format-italic { font: italic 15px/28px var(--font-serif) !important; }
+.cm-format-italic { font: italic 15px/28px var(--font-sans) !important; }
 
 /* The / menu. */
 .markdown-editor .cm-tooltip.cm-slash-menu { padding: 4px; border: 1px solid var(--lk-line-2); border-radius: var(--lk-radius-lg); background: var(--lk-paper); box-shadow: var(--lk-shadow-pop); }

@@ -2,7 +2,7 @@
 
 <p align="center"><img src="wordmark.svg" alt="Limpid.Ink" width="360"></p>
 
-Limpid.Ink 的品牌不另起一套视觉语言：它就是站点本身的样子。一张白纸放在浅灰的桌面上，墨色的衬线字，唯一的强调色是链接蓝。品牌只多做了一件事——把站名里的句点画成一滴墨。
+Limpid.Ink 的品牌不另起一套视觉语言：它就是站点本身的样子。一张白纸放在浅灰的桌面上，墨色的文字与衬线标题，唯一的强调色是链接蓝。品牌只多做了一件事——把站名里的句点画成一滴墨。
 
 > **Limpid**（清澈）+ **Ink**（墨水）：至清。句点那一滴墨，是“清”与“墨”相遇的地方。
 
@@ -56,8 +56,8 @@ Limpid.Ink 的品牌不另起一套视觉语言：它就是站点本身的样子
 | 用途 | 字体 |
 | --- | --- |
 | 字标 | Gelasio（已转为路径） |
-| 站点标题、正文、中文衬线 | Georgia → Noto Serif SC |
-| 界面、导航、说明 | Arial → Noto Sans SC |
+| 站名、页面与文章标题、中文衬线标题 | Georgia → Noto Serif SC |
+| 正文、界面、导航、说明 | Arial → Noto Sans SC |
 | 代码、日期 | Noto Sans Mono |
 
 站点自托管的 Noto 字体子集位于 `public/fonts/`，均为 SIL OFL 1.1。

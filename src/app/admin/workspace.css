@@ -234,7 +234,7 @@
 .lk-post-tabs button:hover { color: var(--lk-ink); }
 .lk-list-title { overflow-wrap: anywhere; }
 .lk-writing-welcome { text-align: center; color: var(--lk-muted); font-size: 13px; }
-.lk-writing-welcome h2 { font: 500 24px/1.5 var(--font-serif); color: var(--lk-ink); margin: 0; }
+.lk-writing-welcome h2 { font: 500 24px/1.5 var(--font-sans); color: var(--lk-ink); margin: 0; }
 .lk-writing-welcome p { margin: 10px 0; }
 .lk-writing-welcome kbd { padding: 2px 5px; background: var(--lk-field); border: 1px solid var(--lk-line); border-radius: 3px; }
 /* ---------- Articles: list column + editor ----------
@@ -346,7 +346,7 @@
 .lk-trash-list { margin: 0; padding: 0; list-style: none; }
 .lk-trash-item { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--lk-line); }
 .lk-trash-thumb, .lk-trash-kind { flex: none; width: 40px; height: 40px; border-radius: var(--lk-radius); object-fit: cover; }
-.lk-trash-kind { display: grid; place-items: center; background: var(--lk-wash); color: var(--lk-faint); font: 15px var(--font-serif); }
+.lk-trash-kind { display: grid; place-items: center; background: var(--lk-wash); color: var(--lk-faint); font: 15px var(--font-sans); }
 .lk-trash-text { display: grid; flex: 1; min-width: 0; }
 .lk-trash-title { overflow: hidden; color: var(--lk-ink); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .lk-trash-detail { overflow: hidden; color: var(--lk-faint); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
