@@ -1,15 +1,20 @@
 import { archiveHref } from "@/lib/archive";
 import type { TaxonomyItem } from "@/lib/content";
 import { fullDay } from "@/lib/date-format";
+import type { TocEntry } from "@/lib/toc";
+import { ArticleToc } from "./article-toc";
 import { IntentLink } from "./links";
 import { Prose } from "./prose";
 import { ReadingReturn } from "./reading-links";
 
 // The title opens the page; one muted line of date, category and tags follows. The way back to the
-// list sits at the end of the article, where a reader who has finished needs it.
-export function ArticleFrame({ title, html, publishedAt, updatedAt, category, tags, preview = false, header, update }: {
+// list sits at the end of the article, where a reader who has finished needs it. Articles with at
+// least two h2 sections also get a contents rail (wide screens) or a collapsed list above the title.
+export function ArticleFrame({ title, html, publishedAt, updatedAt, category, tags, preview = false, header, update, toc = [] }: {
   title: string; slug?: string; html: string; publishedAt: string | null; updatedAt?: string | null;
   category: TaxonomyItem | null; tags: TaxonomyItem[]; preview?: boolean;
+  /** Section headings collected while rendering the article. */
+  toc?: TocEntry[];
   /** The editor's preview view puts its editable title and properties here. */
   header?: React.ReactNode;
   update?: (element: HTMLDivElement, html: string) => void;
@@ -17,6 +22,7 @@ export function ArticleFrame({ title, html, publishedAt, updatedAt, category, ta
   const publishedDay = publishedAt && fullDay(publishedAt);
   const updatedDay = updatedAt && fullDay(updatedAt);
   return <article className="reader">
+    {!preview && toc.length > 1 && <ArticleToc items={toc} />}
     {header ?? <header className="article-header">
       <h1 className="article-title">{title || (preview ? "未填写标题" : "")}</h1>
       <p className="article-meta">

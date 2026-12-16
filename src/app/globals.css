@@ -67,6 +67,9 @@ a { color: var(--color-link); text-decoration: none; text-underline-offset: 5px;
 a:visited { color: var(--color-link); }
 a:hover { color: var(--color-link-hover); text-decoration: underline; }
 a:focus-visible { outline: 2px solid var(--color-link); outline-offset: 4px; }
+/* Colour changes ease in and out over 150ms; nothing geometric moves. */
+a, button, .tag-chip, .text-button, .btn { transition: color .15s ease, background-color .15s ease, border-color .15s ease; }
+.prose a { transition: color .15s ease, text-decoration-color .15s ease; }
 /* Line icons (components/icon.tsx): the text's size and colour, nudged onto the Chinese text's middle. */
 .icon { display: inline-block; flex: none; width: 1em; height: 1em; vertical-align: -.125em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* A link that opens in a new tab, inside text: the icon after the words, smaller and fainter. */
@@ -303,8 +306,44 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 /* The way back sits after the text, separated by a hairline like the end of a printed article. */
 .article-end { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--color-line); font-size: var(--fs-sm); }
 
+/* Contents. Wide screens keep a rail in the grey margin beside the paper (the same line-and-dot
+   language as the moments timeline); narrower ones fold it into a block above the title. */
+.toc-side { display: none; }
+.toc-title { margin: 0 0 8px; padding-left: 18px; color: var(--color-muted-strong); font: 12px/1.5 var(--font-sans); }
+.toc-list { position: relative; --toc-track: color-mix(in srgb, var(--color-placeholder) 45%, var(--color-surround)); }
+.toc-list ol { margin: 0; padding: 0; list-style: none; }
+.toc-list li { position: relative; padding: 7px 0 7px 18px; overflow-wrap: anywhere; }
+.toc-dot { position: absolute; left: 0; top: 50%; z-index: 1; width: 7px; height: 7px; margin-top: -3.5px; border: 1px solid var(--color-placeholder); border-radius: 50%; background: var(--color-surround); transition: background-color .2s ease, border-color .2s ease; }
+.toc-list li[data-state="passed"] .toc-dot { border-color: var(--color-placeholder); background: var(--color-placeholder); }
+.toc-list li[data-state="current"] .toc-dot { border-color: var(--color-link); background: var(--color-link); }
+.toc-rail { position: absolute; left: 3px; top: var(--rail-top, 15px); bottom: var(--rail-bottom, 15px); width: 1px; background: var(--toc-track); }
+.toc-progress { position: absolute; left: 0; top: 0; width: 1px; height: var(--toc-progress, 0px); background: var(--color-link); transition: height .25s cubic-bezier(.2, 0, 0, 1); }
+.toc-side a { color: var(--color-muted-strong); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.toc-side a:hover { color: var(--color-link); text-decoration-color: currentColor; }
+.toc-side a:focus-visible { outline: none; color: var(--color-link); text-decoration-color: currentColor; text-decoration-style: dotted; }
+.toc-side li[data-state="current"] a { color: var(--color-ink); }
+.toc-side li[data-state="current"] a:hover { color: var(--color-link); }
+.toc-inline { margin: 0 0 22px; font: 13px/1.6 var(--font-sans); }
+.toc-inline summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-sm); color: var(--color-muted); cursor: pointer; list-style: none; }
+.toc-inline summary::-webkit-details-marker { display: none; }
+.toc-inline summary:hover { color: var(--color-link); }
+.toc-inline summary:focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; text-underline-offset: 4px; }
+.toc-chevron { flex: none; display: inline-block; width: 6px; height: 6px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .2s ease; }
+.toc-inline[open] .toc-chevron { transform: rotate(45deg); margin-top: 2px; }
+.toc-inline ol { margin: 4px 0 0; padding: 0 0 0 18px; list-style: none; }
+.toc-inline li { padding: 3px 0; overflow-wrap: anywhere; }
+.toc-inline a { color: var(--color-muted); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.toc-inline a:hover { color: var(--color-link); text-decoration-color: currentColor; }
+.toc-inline a:focus-visible { outline: none; color: var(--color-link); text-decoration-color: currentColor; text-decoration-style: dotted; }
+.toc-inline a[aria-current="location"] { color: var(--color-ink); }
+.toc-inline a[aria-current="location"]:hover { color: var(--color-link); }
+@media (min-width: 1280px) {
+  .toc-side { display: block; position: fixed; top: calc(var(--page-gap) + var(--header-height) + 30px); left: calc(50% + 410px + 24px); z-index: 15; width: 176px; max-height: calc(100vh - var(--page-gap) - var(--header-height) - 60px); overflow-y: auto; font: 13px/1.5 var(--font-sans); }
+  .toc-inline { display: none; }
+}
+
 .article-comments { margin-top: 36px; font: var(--fs-base)/1.8 var(--font-sans); overflow-wrap: anywhere; }
-.article-comments h2 { margin-bottom: 14px; font: 600 var(--fs-lg)/1.5 var(--font-serif); }
+.article-comments h2 { margin-bottom: 14px; font: 600 var(--fs-lg)/1.5 var(--font-sans); }
 .article-comments h2 span { margin-left: 10px; color: var(--color-muted); font: var(--fs-xs) var(--font-mono); }
 .article-comments form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
 .article-comments input:not([type=checkbox]) { width: min(16rem, 100%); }
@@ -344,29 +383,68 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 :is(.post-title, .prose a, figcaption a):focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; text-decoration-color: currentColor; text-underline-offset: 4px; }
 .not-found p { margin-bottom: 20px; color: var(--color-muted); font-size: var(--fs-base); }
 
-/* Body 16px. Headings step down from the 26px title so an h2 never reads as a second title. */
-.prose { font: 16px/1.9 var(--font-serif); overflow-wrap: anywhere; }
+/* Body 16px sans; only the title and section headings (h1–h3) keep the serif. h4 and below stay sans
+   so small headings sit in the running text. Headings step down from the 26px title so an h2 never
+   reads as a second title. */
+.prose { font: 16px/1.9 var(--font-sans); overflow-wrap: anywhere; }
 .prose p { margin-bottom: 21px; }
 .prose h1, .prose h2 { margin: 40px 0 14px; font: 500 19px/1.6 var(--font-serif); }
+.prose h2 { padding-bottom: 10px; border-bottom: 1px solid var(--color-hairline); }
 .prose h3 { margin: 32px 0 12px; font: 500 17px/1.6 var(--font-serif); }
-.prose h4, .prose h5, .prose h6 { margin: 28px 0 10px; font: 500 16px/1.7 var(--font-serif); }
+.prose h4, .prose h5, .prose h6 { margin: 28px 0 10px; font: 600 16px/1.7 var(--font-sans); }
 .prose > :first-child { margin-top: 0; }
 .prose ul, .prose ol { margin-bottom: 21px; padding-left: 24px; list-style: revert; }
 .prose li { margin-bottom: 9px; }
 .prose li > p { margin: 0; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-link) 45%, transparent); }
 .prose a:hover { text-decoration-color: currentColor; }
-.prose code { padding: 2px 5px; background: var(--color-wash); font: .85em var(--font-mono); }
+.prose code { padding: 2px 5px; background: var(--color-wash); font: 14px var(--font-mono); }
 .prose blockquote { margin: 24px 0; padding-left: 18px; border-left: 2px solid var(--color-line); color: var(--color-muted); }
+.prose blockquote p:last-child { margin-bottom: 0; }
 .prose table { display: block; width: max-content; max-width: 100%; margin: 24px 0; border-collapse: collapse; overflow-x: auto; font-size: 14px; }
 .prose th, .prose td { padding: 8px 12px; border: 1px solid var(--color-line); text-align: left; }
 .prose th { background: var(--color-wash); font-weight: 500; }
-.code-block { min-width: 0; margin: 28px 0; border: 1px solid var(--color-line); background: var(--color-wash); }
-.code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--color-line); color: var(--color-muted-strong); font: 12px var(--font-mono); }
-/* "复制" is a quiet text button (it is rendered into the article HTML, so it is styled here by place). */
-.code-toolbar button { display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0; color: var(--color-muted-strong); font: var(--fs-xs) var(--font-sans); white-space: nowrap; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.code-toolbar button:hover { color: var(--color-link); text-decoration: underline; }
-.code-toolbar button:focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; }
+/* Footnotes: a small muted block closed by a hairline; jumping to or from a note flashes its target. */
+.prose sup { font-size: 12px; line-height: 0; vertical-align: super; }
+.prose sup.is-target { background: color-mix(in srgb, var(--color-link) 14%, transparent); border-radius: var(--radius); }
+.prose sup, .prose .footnotes li { transition: background-color .3s ease; }
+.prose :is(.footnote-ref, a[data-footnote-ref]) { padding: 0 2px; font-size: inherit; vertical-align: baseline; text-decoration: none; }
+.prose :is(.footnote-ref, a[data-footnote-ref]):hover { color: var(--color-link-hover); text-decoration: underline; text-underline-offset: 2px; }
+.prose :is(.footnote-ref, a[data-footnote-ref]):focus-visible { outline: none; color: var(--color-link-hover); text-decoration: underline dotted; text-underline-offset: 2px; }
+.prose .footnotes { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--color-hairline); color: var(--color-muted); font: 13px/1.8 var(--font-sans); }
+.prose .footnotes > h2 { display: none; }
+.prose .footnotes ol { margin: 0; padding-left: 1.6em; }
+.prose .footnotes li { margin: 0 0 4px -6px; padding: 2px 6px; border-radius: var(--radius); }
+.prose .footnotes p { margin: 0; }
+.prose .footnotes li.is-target { background: color-mix(in srgb, var(--color-link) 10%, transparent); }
+.prose .footnotes code { font-size: 12px; }
+.prose .footnotes :is(.footnote-backref, a[data-footnote-backref]) { margin-left: 4px; color: var(--color-muted); font-size: 12px; text-decoration: none; }
+.prose .footnotes :is(.footnote-backref, a[data-footnote-backref]):hover { color: var(--color-link); text-decoration: underline; text-underline-offset: 4px; }
+.prose .footnotes :is(.footnote-backref, a[data-footnote-backref]):focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; text-underline-offset: 4px; }
+.code-block { position: relative; min-width: 0; margin: 28px 0; border: 1px solid var(--color-line); background: var(--color-wash); }
+.code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 0 12px; border-bottom: 1px solid var(--color-line); color: var(--color-muted-strong); font: 12px var(--font-mono); }
+.code-lang { white-space: nowrap; text-transform: lowercase; }
+/* Blocks without a language (or marked text) hide the bar; the copy button floats over the code. */
+.code-block[data-lang="text"] .code-toolbar { position: absolute; top: 4px; right: 4px; z-index: 2; min-height: 0; padding: 0; border: 0; background: transparent; }
+.code-block[data-lang="text"] .code-lang { display: none; }
+.code-block[data-lang="text"] pre { padding-right: 64px; }
+/* "复制" is a quiet text button (it is rendered into the article HTML, so it is styled here by place):
+   hover turns it blue with an underline, a copy slides "已复制" and a check icon in from below. */
+.code-copy { display: inline-flex; align-items: center; gap: 4px; min-height: var(--control-sm); padding: 0; color: var(--color-muted-strong); font: var(--fs-xs)/1.4 var(--font-sans); white-space: nowrap; }
+.code-copy:hover, .code-copy:focus-visible { color: var(--color-link); }
+.code-copy:focus-visible { outline: none; }
+.copy-line { display: block; height: 1.6em; line-height: 1.6em; white-space: nowrap; }
+.code-copy:hover .copy-line { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.code-copy:focus-visible .copy-line { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.copy-icon { display: inline-flex; flex: none; width: 13px; height: 13px; }
+.copy-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.copy-icon .icon-check { display: none; }
+.copy-text { display: inline-block; height: 1.6em; line-height: 1.6; overflow: hidden; }
+.copy-lines { display: flex; flex-direction: column; transition: transform .3s cubic-bezier(.4, 0, .2, 1); }
+.code-copy[data-copied] { color: var(--color-ink); }
+.code-copy[data-copied] .copy-lines { transform: translateY(-1.6em); }
+.code-copy[data-copied] .icon-copy { display: none; }
+.code-copy[data-copied] .icon-check { display: block; }
 .prose pre { max-width: 100%; margin: 0; padding: 19px 20px; overflow-x: auto; background: var(--color-wash) !important; font: 14px/1.8 var(--font-mono); white-space: pre; overflow-wrap: normal; }
 .prose pre code { padding: 0; background: none; font: inherit; }
 .prose .katex-display { max-width: 100%; margin: 26px 0; padding: 20px 12px; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); overflow-x: auto; overflow-y: hidden; }
@@ -448,6 +526,7 @@ html:root:has(.image-viewer[open]) { overflow: hidden; background-color: #121210
   .post-title { font-size: 16px; line-height: 1.8; }
   .post-heading .post-title { display: inline; padding: 9px 0; box-decoration-break: clone; }
   .article-title { font-size: 25px; }
+  .toc-inline summary { min-height: 44px; }
   .prose pre { padding: 15px; font-size: 13px; }
   .reading-return { display: inline-flex; align-items: center; min-height: 44px; }
   /* Category and tags: 44px-high touch targets like every other control, from a pseudo-element, so the
@@ -464,4 +543,7 @@ html:root:has(.image-viewer[open]) { overflow: hidden; background-color: #121210
   .image-viewer-nav.previous { left: 4px; }
   .image-viewer-nav.next { right: 4px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+  a, button, .tag-chip, .text-button, .btn, .prose a, .toc-dot, .toc-progress, .toc-chevron, .copy-lines, .prose sup, .prose .footnotes li { transition: none !important; }
+}

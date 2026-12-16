@@ -202,7 +202,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     const strict = page.locator("#writing").getByRole("switch", { name: "严格换行", exact: true });
     await expect(strict).toBeVisible();
     await expect(strict).not.toBeChecked();
-    await expect(strict).toHaveAccessibleDescription(/单个换行视为空格/);
+    await expect(strict).toHaveAccessibleDescription(/单个换行直接分段/);
     await expect(page.locator(".mini-home, .home-sentence, .settings-about-preview")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");

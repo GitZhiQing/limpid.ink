@@ -8,8 +8,9 @@ import rehypeStringify from "rehype-stringify";
 import { createHighlighter } from "shiki";
 import { visit, SKIP } from "unist-util-visit";
 import { toString as mdastToString } from "mdast-util-to-string";
-import type { Element, Root } from "hast";
-import type { Parent as MarkdownParent, Root as MarkdownRoot } from "mdast";
+import type { Element, ElementContent, Root } from "hast";
+import type { BlockContent, Paragraph, Parent as MarkdownParent, PhrasingContent, Root as MarkdownRoot, RootContent } from "mdast";
+import type { TocEntry } from "@/lib/toc";
 import { defaultSettings, type LineBreaks } from "@/lib/management";
 import { AppError } from "./errors";
 import { markdownParser, validateImageSyntax, documentMediaIds, directiveAttributes, localMediaId } from "./image-syntax";
@@ -47,6 +48,37 @@ function getHighlighter() {
   return highlighter;
 }
 
+function textOf(node: Element): string {
+  let text = "";
+  for (const child of node.children) {
+    if (child.type === "text") text += child.value;
+    else if (child.type === "element") text += textOf(child);
+  }
+  return text;
+}
+
+/** Give every top-level h2 a stable, safe id (`sec-…`) and collect the contents entries. Runs while
+ *  headings still hold only the source text: KaTeX later repeats glyphs inside its MathML. */
+function headingPlugin(toc: TocEntry[]) {
+  return () => (tree: Root) => {
+    const used = new Set<string>();
+    for (const node of tree.children) {
+      if (node.type !== "element" || node.tagName !== "h2") continue;
+      const text = textOf(node).replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const slug = Array.from(text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "")).slice(0, 48).join("") || "section";
+      let id = `sec-${slug}`, duplicate = 2;
+      while (used.has(id)) id = `sec-${slug}-${duplicate++}`;
+      used.add(id);
+      node.properties = { ...node.properties, id };
+      toc.push({ id, text });
+    }
+  };
+}
+
+const codeElement = (tagName: string, properties: Element["properties"], children: ElementContent[] = []): Element => ({ type: "element", tagName, properties, children });
+const codeIcon = (className: string, d: string) => codeElement("svg", { className: [className], viewBox: "0 0 24 24" }, [codeElement("path", { d })]);
+
 function codePlugin() {
   return async (tree: Root) => {
     const highlight = await getHighlighter();
@@ -59,7 +91,9 @@ function codePlugin() {
       // remark-math represents display formulas as code nodes; leave them for KaTeX.
       if (classes.some(name => name === "language-math" || name.startsWith("math-"))) return SKIP;
       if (++blocks > 100) throw new AppError(413, "TOO_MANY_CODE_BLOCKS", "代码块数量超出限制。");
-      const label = (classes.find(name => name.startsWith("language-"))?.slice(9) ?? "text").slice(0, 50);
+      const info = classes.find(name => name.startsWith("language-"))?.slice(9) ?? "";
+      const label = (info || "text").slice(0, 50);
+      const bare = !info || info.toLowerCase() === "text";
       const language = highlight.getLoadedLanguages().includes(label) ? label : "text";
       const text = code.children.map(child => child.type === "text" ? child.value : "").join("").replace(/\n$/, "");
       const highlighted = highlight.codeToHast(text, { lang: language, theme: "github-light" });
@@ -71,13 +105,23 @@ function codePlugin() {
         }
       });
       const pre = highlighted.children.find(child => child.type === "element" && child.tagName === "pre") as Element;
-      const toolbar: Element = {
-        type: "element", tagName: "div", properties: { className: ["code-toolbar"] }, children: [
-          { type: "element", tagName: "span", properties: {}, children: [{ type: "text", value: label }] },
-          { type: "element", tagName: "button", properties: { type: "button", dataCodeCopy: "", ariaLabel: "复制代码" }, children: [{ type: "text", value: "复制" }] }
-        ]
-      };
-      parent.children[index] = { type: "element", tagName: "div", properties: { className: ["code-block"], ...line(node) }, children: [toolbar, pre] };
+      const toolbar = codeElement("div", { className: ["code-toolbar"] }, [
+        codeElement("span", { className: ["code-lang"] }, [{ type: "text", value: label }]),
+        codeElement("button", { type: "button", className: ["code-copy"], dataCodeCopy: "", ariaLabel: "复制代码" }, [
+          codeElement("span", { className: ["copy-icon"], ariaHidden: "true" }, [
+            codeIcon("icon-copy", "M9 9h11v11H9z"),
+            codeIcon("icon-copy", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"),
+            codeIcon("icon-check", "M5 12.5l4.5 4.5L19 7.5")
+          ]),
+          codeElement("span", { className: ["copy-text"] }, [
+            codeElement("span", { className: ["copy-lines"] }, [
+              codeElement("span", { className: ["copy-line"] }, [{ type: "text", value: "复制" }]),
+              codeElement("span", { className: ["copy-line"] }, [{ type: "text", value: "已复制" }])
+            ])
+          ])
+        ])
+      ]);
+      parent.children[index] = codeElement("div", { className: ["code-block"], ...line(node), dataLang: bare ? "text" : label }, [toolbar, pre]);
       return SKIP;
     });
   };
@@ -128,10 +172,15 @@ const line = (node: Element) => node.properties.dataLine === undefined ? {} : { 
 const mathTags = ["math", "mrow", "mi", "mo", "mn", "msup", "msub", "mfrac", "mover", "munder", "munderover", "msubsup", "mroot", "msqrt", "mtext", "mtable", "mtr", "mtd", "semantics", "annotation", "mpadded", "mspace", "mstyle", "menclose", "mphantom", "mmultiscripts", "mprescripts", "none", "svg", "path"];
 const sanitizeSchema: typeof defaultSchema = {
   ...defaultSchema,
+  // Raw HTML never reaches the tree, so ids come only from remark-rehype (already prefixed with
+  // `user-content-`) and our own `sec-` headings. Double prefixing would break footnote links.
+  clobber: [],
+  clobberPrefix: "",
   tagNames: [...(defaultSchema.tagNames ?? []), ...mathTags, "button", "figure", "figcaption"],
   attributes: {
     ...defaultSchema.attributes,
     "*": [...(defaultSchema.attributes?.["*"] ?? []), "className", "ariaHidden", "ariaLabel"],
+    div: [...(defaultSchema.attributes?.div ?? []), "dataLang"],
     span: ["className", "style", "ariaHidden"],
     pre: ["className", "style", "tabIndex"],
     code: ["className"],
@@ -154,10 +203,52 @@ const sanitizeSchema: typeof defaultSchema = {
 // The preview's schema allows one more attribute: the source line. Public pages never carry it.
 const previewSchema: typeof defaultSchema = { ...sanitizeSchema, attributes: { ...sanitizeSchema.attributes, "*": [...(sanitizeSchema.attributes?.["*"] ?? []), "dataLine"] } };
 
-/** Only soft breaks in prose become hard breaks. Work before the HTML conversion so that
- * formatting whitespace, explicit breaks, code and math literals are left alone. */
+/** Default line-break mode: a single newline starts a new paragraph, just like a blank line. Explicit
+ *  hard breaks (two trailing spaces or a backslash) stay inside their paragraph as `<br>`. Paragraphs
+ *  are split at the mdast level so each piece gets its own source start line for the editor preview. */
+function splitParagraph(paragraph: Paragraph): Paragraph[] {
+  if (!paragraph.children.some(child => child.type === "text" && /[\r\n]/.test(child.value))) return [paragraph];
+  const segments: PhrasingContent[][] = [[]];
+  const starts: number[] = [paragraph.position?.start.line ?? 1];
+  for (const child of paragraph.children) {
+    if (child.type !== "text" || !/[\r\n]/.test(child.value)) { segments[segments.length - 1].push(child); continue; }
+    const lines = child.value.split(/\r\n?|\n/);
+    lines.forEach((value, index) => {
+      if (index) {
+        segments.push([]);
+        starts.push((child.position?.start.line ?? starts[starts.length - 1]) + index);
+      }
+      if (value) segments[segments.length - 1].push({ type: "text", value });
+    });
+  }
+  const parts = segments.map((children, index) => ({ children, start: starts[index] })).filter(part => part.children.length > 0);
+  if (parts.length < 2) return [paragraph];
+  return parts.map((part, index) => ({
+    type: "paragraph",
+    children: part.children,
+    position: {
+      start: { line: part.start, column: 1, offset: 0 },
+      end: { line: index + 1 < parts.length ? parts[index + 1].start - 1 : paragraph.position?.end.line ?? part.start, column: 1, offset: 0 }
+    }
+  }));
+}
+
+type SplitNode = RootContent | BlockContent;
+function splitBlockNodes(nodes: SplitNode[]): SplitNode[] {
+  const output: SplitNode[] = [];
+  for (const node of nodes) {
+    if (node.type === "paragraph") { output.push(...splitParagraph(node)); continue; }
+    if (node.type === "blockquote") node.children = splitBlockNodes(node.children) as BlockContent[];
+    output.push(node);
+  }
+  return output;
+}
+
 function preserveLineBreaks() {
   return (tree: MarkdownRoot) => {
+    tree.children = splitBlockNodes(tree.children) as RootContent[];
+    // Newlines still left (list items, footnotes, headings, or inside emphasis and links) keep the old
+    // behavior: a line break within the same block, without paragraph spacing.
     visit(tree, node => {
       if (!("children" in node)) return;
       const parent: MarkdownParent = node;
@@ -236,8 +327,8 @@ function releaseSlot() { activeRenders--; renderQueue.shift()?.(); }
 // HTML varies with the source, line-break mode, preview markers and referenced images. Include all
 // four when sharing a running render or serving a cached result.
 const CACHE_CHARACTERS = 16 * 1024 * 1024, CACHE_ENTRIES = 500;
-type Rendered = { ids: string[]; records: string; html: string };
-const globalRenders = globalThis as typeof globalThis & { limpidRenders?: { cache: Map<string, Rendered>; size: number; running: Map<string, Promise<string>> } };
+type Rendered = { ids: string[]; records: string; html: string; toc: TocEntry[] };
+const globalRenders = globalThis as typeof globalThis & { limpidRenders?: { cache: Map<string, Rendered>; size: number; running: Map<string, Promise<{ html: string; toc: TocEntry[] }>> } };
 const renders = globalRenders.limpidRenders ??= { cache: new Map(), size: 0, running: new Map() };
 function remember(hash: string, entry: Rendered) {
   forget(hash);
@@ -258,10 +349,10 @@ function forget(hash: string) {
  *  their source line, for the editor's preview. */
 export async function renderMarkdown(source: string, context?: DatabaseContext, { wait = false, lines = false, lineBreaks = defaultSettings.lineBreaks }: {
   wait?: boolean; lines?: boolean; lineBreaks?: LineBreaks;
-} = {}) {
+} = {}): Promise<{ html: string; toc: TocEntry[]; sourceHash: string }> {
   const hash = sourceHash(source);
   // Version the grammar separately from the source hash: development reloads retain this cache.
-  const publicKey = `md2:${hash}:${lineBreaks}`;
+  const publicKey = `md4:${hash}:${lineBreaks}`;
   const cacheKey = lines ? `${publicKey}:lines` : publicKey;
   // Share one validated tree between media discovery and rendering. Never cache the
   // mutable tree across requests; a cache hit only needs to recheck image records.
@@ -277,7 +368,7 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
   const cached = renders.cache.get(cacheKey);
   if (cached && cached.records === recordKey) {
     renders.cache.delete(cacheKey); renders.cache.set(cacheKey, cached);
-    return { html: cached.html, sourceHash: hash };
+    return { html: cached.html, toc: cached.toc, sourceHash: hash };
   }
   const running = renders.running.get(key) ?? start();
   function start() {
@@ -287,26 +378,31 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
       try { return await renderHtml(parsed(), source, records, lines, lineBreaks); } finally { releaseSlot(); }
     })();
     renders.running.set(key, task);
-    void task.then(html => remember(cacheKey, { ids, records: recordKey, html }), () => undefined).finally(() => renders.running.delete(key));
+    void task.then(result => remember(cacheKey, { ids, records: recordKey, html: result.html, toc: result.toc }), () => undefined).finally(() => renders.running.delete(key));
     return task;
   }
-  return { html: await running, sourceHash: hash };
+  const result = await running;
+  return { html: result.html, toc: result.toc, sourceHash: hash };
 }
 
 async function renderHtml(tree: MarkdownRoot, source: string, records: ReturnType<typeof imageRecordMap>, lines: boolean, lineBreaks: LineBreaks) {
   const start = performance.now();
+  const toc: TocEntry[] = [];
   // Raw HTML/JSX is never parsed into elements. Only the renderer creates styles and math nodes.
   const renderer = unified()
     .use(mediaPlugin(records))
     .use(lineBreaks === "preserve" ? preserveLineBreaks : () => undefined)
-    .use(remarkRehype, { allowDangerousHtml: false })
+    // Footnote ids already carry `user-content-`; the sanitizer must not prefix them a second time,
+    // or references and back-references stop matching their targets.
+    .use(remarkRehype, { allowDangerousHtml: false, clobberPrefix: "" })
     .use(lines ? linePlugin : () => undefined)
     .use(codePlugin)
+    .use(headingPlugin(toc))
     .use(rehypeKatex, { trust: false, strict: "ignore", maxExpand: 1000, maxSize: 10, output: "htmlAndMathml" })
     .use(figurePlugin)
     .use(rehypeSanitize, lines ? previewSchema : sanitizeSchema)
     .use(rehypeStringify);
   const html = renderer.stringify(await renderer.run(tree, source));
   if (performance.now() - start > 5000) throw new AppError(413, "RENDER_BUDGET_EXCEEDED", "正文渲染耗时超限，请简化内容后重试。");
-  return html;
+  return { html, toc };
 }

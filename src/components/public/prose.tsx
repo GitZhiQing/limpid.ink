@@ -3,6 +3,24 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ImageViewer, imageGroup, type ImageViewerHandle } from "./image-viewer";
 
+const copyTimers = new WeakMap<HTMLButtonElement, number>();
+const flashTimers = new WeakMap<Element, number>();
+
+/** "已复制" sits on the second line and slides in through data-copied; a refused copy writes the
+ *  fallback into the first line instead. Both return to "复制" after two seconds. */
+function copyFeedback(button: HTMLButtonElement, copied: boolean, fallback: string) {
+  const line = button.querySelector(".copy-line");
+  window.clearTimeout(copyTimers.get(button));
+  button.removeAttribute("data-copied");
+  if (line) line.textContent = copied ? "复制" : fallback;
+  if (copied) button.setAttribute("data-copied", "");
+  copyTimers.set(button, window.setTimeout(() => {
+    button.removeAttribute("data-copied");
+    if (line) line.textContent = "复制";
+    copyTimers.delete(button);
+  }, 2000));
+}
+
 /** The article body. `update` (the editor's preview) takes over writing the HTML into the element, so
  *  it can change only the blocks that changed; public pages leave it to React. */
 export function Prose({ html, update }: { html: string; update?: (element: HTMLDivElement, html: string) => void }) {
@@ -24,9 +42,22 @@ export function Prose({ html, update }: { html: string; update?: (element: HTMLD
           area.select(); const ok = document.execCommand("copy"); area.remove(); copy.focus();
           if (!ok) throw new Error("copy");
         }
-        copy.textContent = "已复制"; setMessage("代码已复制。");
-      } catch { copy.textContent = "请选中复制"; setMessage("浏览器未允许复制，请选中代码后手动复制。"); }
-      window.setTimeout(() => { if (copy.isConnected) copy.textContent = "复制"; }, 2000);
+        copyFeedback(copy, true, ""); setMessage("代码已复制。");
+      } catch { copyFeedback(copy, false, "请选中复制"); setMessage("浏览器未允许复制，请选中代码后手动复制。"); }
+      return;
+    }
+    const footnote = element.closest<HTMLAnchorElement>("a[data-footnote-ref], a[data-footnote-backref]");
+    if (footnote) {
+      const id = decodeURIComponent(footnote.hash.replace(/^#/, ""));
+      const target = id ? document.getElementById(id) : null;
+      const mark = target?.closest(".footnotes li") ?? target?.closest("sup") ?? target;
+      if (mark) {
+        window.clearTimeout(flashTimers.get(mark));
+        mark.classList.remove("is-target");
+        void (mark as HTMLElement).offsetWidth;
+        mark.classList.add("is-target");
+        flashTimers.set(mark, window.setTimeout(() => { mark.classList.remove("is-target"); flashTimers.delete(mark); }, 1600));
+      }
       return;
     }
     const view = element.closest<HTMLButtonElement>("button[data-image-view]");

@@ -118,7 +118,7 @@ describe("安全 Markdown 与真实渲染", () => {
     const preview = (await renderMarkdown(source, undefined, { lines: true })).html;
     const lines = (pattern: RegExp) => [...preview.matchAll(pattern)].map(match => Number(match[1]));
     expect(lines(/<h1 data-line="(\d+)"/g)).toEqual([1]);
-    expect(lines(/<p data-line="(\d+)"/g)).toEqual([3, 27]);
+    expect(lines(/<p data-line="(\d+)"/g)).toEqual([3, 4, 27]);
     expect(lines(/<ul data-line="(\d+)"/g)).toEqual([6]);
     expect(lines(/<li data-line="(\d+)"/g)).toEqual([6, 7]);
     expect(lines(/<blockquote data-line="(\d+)"/g)).toEqual([9]);
@@ -134,32 +134,72 @@ describe("安全 Markdown 与真实渲染", () => {
     expect(page).not.toContain("math-block");
     expect((await renderMarkdown(source, undefined, { lines: true })).html).toBe(preview);
   });
-  it("保留单换行只影响正文，预览、公开版和两种模式各自缓存，不改源码哈希", async () => {
+  it("默认模式把单换行拆成有段距的段落，显式硬换行仍是段内换行，预览行号与公开版一致", async () => {
     const source = "测试文本\r\n**第二行**\n第三行\n\n下一段  \n强制换行\\\n末尾";
     const [standard, preserved] = await Promise.all([
       renderMarkdown(source, undefined, { lineBreaks: "strict" }), renderMarkdown(source, undefined, { lineBreaks: "preserve" })
     ]);
     expect(preserved.sourceHash).toBe(standard.sourceHash);
     expect(standard.html.match(/<br>/g)).toHaveLength(2);
-    expect(preserved.html.match(/<br>/g)).toHaveLength(4);
-    expect(preserved.html).toMatch(/测试文本<br>\s*<strong>第二行<\/strong><br>\s*第三行/);
-    expect(preserved.html.match(/<p>/g)).toHaveLength(2);
+    expect(standard.html.match(/<p>/g)).toHaveLength(2);
+    expect(preserved.html.match(/<br>/g)).toHaveLength(2);
+    expect(preserved.html.match(/<p>/g)).toHaveLength(4);
+    expect(preserved.html).not.toMatch(/测试文本<br>/);
+    expect(preserved.html).toMatch(/<p>测试文本<\/p>\s*<p><strong>第二行<\/strong><\/p>\s*<p>第三行<\/p>/);
+    expect(preserved.html).toMatch(/<p>下一段<br>\s*强制换行<br>\s*末尾<\/p>/);
     expect(preserved.html).not.toContain("data-line");
     const preview = await renderMarkdown(source, undefined, { lineBreaks: "preserve", lines: true });
-    expect(preview.html).toContain('data-line="5"');
+    expect(preview.html).toContain('<p data-line="1">测试文本</p>');
+    expect(preview.html).toContain('<p data-line="2"><strong>第二行</strong></p>');
+    expect(preview.html).toContain('<p data-line="3">第三行</p>');
+    expect(preview.html).toContain('<p data-line="5">下一段');
     expect(preview.html.replace(/ data-line="\d+"/g, "")).toEqual(preserved.html);
     expect((await renderMarkdown(source, undefined, { lineBreaks: "strict", lines: true })).html.match(/<br>/g)).toHaveLength(2);
     expect(await renderMarkdown(source)).toEqual(preserved);
   });
-  it("单换行模式保留引用与列表项内换行，不修改代码、表格、数学公式或图组", async () => {
+  it("默认模式只拆正文段落：引用内同样分段，列表项与脚注保持块内换行，代码、表格、公式和图组不受影响", async () => {
     const blocks = ["```txt\nline 1\nline 2\n```", "`code\nspan`", "| 一 | 二 |\n| --- | --- |\n| 甲 | 乙 |", "$$\na +\nb\n$$", ':::gallery{columns="2"}\n::image{src="https://example.test/a.jpg"}\n\n::image{src="https://example.test/b.jpg"}\n:::'].join("\n\n");
     expect((await renderMarkdown(blocks, undefined, { lineBreaks: "strict" })).html).toBe((await renderMarkdown(blocks)).html);
     const prose = (await renderMarkdown("> 甲\n> 乙\n\n- 一\n  二\n- 三", undefined, { lineBreaks: "preserve" })).html;
-    expect(prose.match(/<br>/g)).toHaveLength(2);
+    expect(prose).toMatch(/<blockquote>\s*<p>甲<\/p>\s*<p>乙<\/p>\s*<\/blockquote>/);
+    expect(prose.match(/<br>/g)).toHaveLength(1);
     expect(prose.match(/<li>/g)).toHaveLength(2);
+    const footnote = (await renderMarkdown("正文[^1]\n\n[^1]: 脚注一\n    脚注二")).html;
+    expect(footnote).toContain("脚注一<br>");
+    expect(footnote.match(/<p>脚注一/g)).toHaveLength(1);
+    const nested = (await renderMarkdown("普通**加粗\n跨行**继续\n下一段")).html;
+    expect(nested).toMatch(/<p>普通<strong>加粗<br>\s*跨行<\/strong>继续<\/p>\s*<p>下一段<\/p>/);
   });
   it("正文和公式超限明确失败，而不是假成功", async () => {
     await expect(renderMarkdown("中".repeat(100000))).rejects.toMatchObject({ status: 413 });
     await expect(renderMarkdown(`$${"x".repeat(11000)}$`)).rejects.toMatchObject({ status: 413 });
+  });
+  it("为顶层 h2 生成稳定、去重且带安全前缀的锚点并收集目录，脚注链接与回跳目标对得上", async () => {
+    const source = "## 为什么 LIKE 撑到最后\n\n正文[^1]。\n\n[^1]: 脚注里的 `code`。\n\n## 重复\n\n## 重复\n\n## Why Mixed-Case?\n\n## <b>不执行</b> 原始 HTML";
+    const { html, toc } = await renderMarkdown(source);
+    expect(toc.map(item => item.text)).toEqual(["为什么 LIKE 撑到最后", "重复", "重复", "Why Mixed-Case?", "不执行 原始 HTML"]);
+    expect(toc.map(item => item.id)).toEqual(["sec-为什么-like-撑到最后", "sec-重复", "sec-重复-2", "sec-why-mixed-case", "sec-不执行-原始-html"]);
+    for (const item of toc) expect(html).toContain(`<h2 id="${item.id}">`);
+    expect(html).toContain('<a href="#fn-1" id="fnref-1" data-footnote-ref');
+    expect(html).toContain('<li id="fn-1">');
+    expect(html).toContain('href="#fnref-1"');
+    expect(html).not.toContain("user-content");
+    expect(html).not.toContain("<b>");
+    expect(toc.some(item => item.text === "Footnotes")).toBe(false);
+    // Preview keeps the ids and lines apart, and the same source always yields the same toc.
+    const preview = await renderMarkdown(source, undefined, { lines: true });
+    expect(preview.toc).toEqual(toc);
+    expect(preview.html).toMatch(/<h2 data-line="1" id="sec-为什么-like-撑到最后">/);
+    expect((await renderMarkdown(source)).toc).toEqual(toc);
+  });
+  it("代码块标出语言：无语言与 text 块为 text，复制按钮带复制/对勾图标和两行反馈文字", async () => {
+    const { html } = await renderMarkdown("```\nplain\n```\n\n```TypeScript\nconst a = 1;\n```");
+    expect(html).toContain('<div class="code-block" data-lang="text">');
+    expect(html).toContain('<span class="code-lang">text</span>');
+    expect(html).toContain('<div class="code-block" data-lang="TypeScript">');
+    expect(html).toContain('<button type="button" class="code-copy" data-code-copy="" aria-label="复制代码">');
+    expect(html).toContain('class="icon-copy"');
+    expect(html).toContain('class="icon-check"');
+    expect(html).toContain('<span class="copy-line">复制</span><span class="copy-line">已复制</span>');
   });
 });

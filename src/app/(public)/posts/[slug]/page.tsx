@@ -21,7 +21,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const { lineBreaks, commentsEnabled } = readSettings().values;
   const rendered = await renderMarkdown(post.markdown, undefined, { wait: true, lineBreaks });
   return <>
-    <ArticleFrame {...post} html={rendered.html} />
+    <ArticleFrame {...post} html={rendered.html} toc={rendered.toc} />
     {commentsEnabled && result.commentsEnabled && <ArticleComments key={post.slug} slug={post.slug} />}
   </>;
 }
