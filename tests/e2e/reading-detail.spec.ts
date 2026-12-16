@@ -115,8 +115,11 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
   const inline = page.locator(".toc-inline");
   await expect(inline).toBeVisible();
   await expect(inline.locator("summary")).toContainText("目录");
+  const closedInline = (await inline.locator("summary").boundingBox())!;
   await inline.locator("summary").click();
   await expect(inline).toHaveAttribute("open", "");
+  const openInline = (await inline.locator("summary").boundingBox())!;
+  expect(Math.abs(openInline.y - closedInline.y)).toBeLessThanOrEqual(0.5);
   await expect(inline.locator("li")).toHaveCount(4);
   await inline.locator("a").nth(1).click();
   await expect.poll(async () => inline.evaluate(element => (element as HTMLDetailsElement).open)).toBe(false);

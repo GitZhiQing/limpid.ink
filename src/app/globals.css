@@ -334,7 +334,7 @@ a.moment-time:focus-visible { outline: none; color: var(--color-link); text-deco
 .toc-inline summary:hover { color: var(--color-link); }
 .toc-inline summary:focus-visible { outline: none; color: var(--color-link); text-decoration: underline dotted; text-underline-offset: 4px; }
 .disclosure-chevron { flex: none; display: inline-block; width: 6px; height: 6px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .2s ease; }
-.toc-inline[open] .disclosure-chevron, .archive-more[open] .disclosure-chevron { transform: rotate(45deg); margin-top: 2px; }
+.toc-inline[open] .disclosure-chevron, .archive-more[open] .disclosure-chevron { transform: translateY(1px) rotate(45deg); }
 .toc-inline ol { margin: 4px 0 0; padding: 0 0 0 18px; list-style: none; }
 .toc-inline li { padding: 3px 0; overflow-wrap: anywhere; }
 .toc-inline a { color: var(--color-muted); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; }

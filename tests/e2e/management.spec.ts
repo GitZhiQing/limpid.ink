@@ -63,8 +63,12 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(reader.locator(".archive-more")).not.toHaveAttribute("open", "");
     await expect(reader.locator(".archive-more select[name=order]")).toBeHidden();
     await expect(reader.getByRole("searchbox")).toBeVisible();
-    await reader.locator(".archive-more > summary").click();
+    const summaryToggle = reader.locator(".archive-more > summary");
+    const closedToggle = (await summaryToggle.boundingBox())!;
+    await summaryToggle.click();
     await expect(reader.locator(".archive-more select[name=order]")).toBeVisible();
+    const openToggle = (await summaryToggle.boundingBox())!;
+    expect(Math.abs(openToggle.y - closedToggle.y)).toBeLessThanOrEqual(0.5);
     await expect(reader.locator('.archive-filters label').filter({ hasText: "排序" })).toHaveCount(1);
     await expect(reader.locator('.archive-filters label').filter({ hasText: "发布时间排序" })).toHaveCount(0);
     expect(await reader.locator(".archive-more select[name=order] option").allTextContents()).toEqual(["从新到旧", "从旧到新"]);
