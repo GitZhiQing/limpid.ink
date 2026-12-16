@@ -15,7 +15,7 @@ Limpid.Ink 的品牌不另起一套视觉语言：它就是站点本身的样子
 </tr>
 </table>
 
-- **字体**：Gelasio Regular（SIL OFL 1.1）。它与站点标题使用的 Georgia 字形度量一致，因此字标和网页上的站名是同一种气质；所有文字已转为路径，任何环境下显示一致。
+- **字体**：Gelasio Regular（SIL OFL 1.1）。它与 Georgia 的字形度量一致，与站点标题的衬线气质相通；所有文字已转为路径，任何环境下显示一致。
 - **墨滴**：替换原本的句点，坐在基线上，左右与字母的间距相等。墨滴始终是链接蓝，字母始终是墨色。
 - **字距**：整体收紧 1.2%，与站点 `letter-spacing: -.35px` 一致。
 - **写法**：文字中始终写作 `Limpid.Ink`——大写 L 与 I，中间是英文句点，不加空格。不写作 Limpid Ink、LimpidInk、limpid.ink（域名除外）。
@@ -56,8 +56,9 @@ Limpid.Ink 的品牌不另起一套视觉语言：它就是站点本身的样子
 | 用途 | 字体 |
 | --- | --- |
 | 字标 | Gelasio（已转为路径） |
-| 站名、页面与文章标题、中文衬线标题 | Georgia → Noto Serif SC |
-| 正文、界面、导航、说明 | Arial → Noto Sans SC |
+| 博客标题（页头站名、后台侧栏与登录页站名） | Noto Serif SC（常规 400，页头 18px） |
+| 栏目标题（首页、归档、小记、关于）与文章页文章标题（含编辑器分栏与预览标题） | Georgia → Noto Serif SC |
+| 首页与归档列表标题、正文与小标题、界面、导航、说明 | Arial → Noto Sans SC |
 | 代码、日期 | Noto Sans Mono |
 
 站点自托管的 Noto 字体子集位于 `public/fonts/`，均为 SIL OFL 1.1。

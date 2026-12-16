@@ -19,7 +19,7 @@ import { DataManagement } from "./data-management";
 
 const homeOrders: { value: HomeOrder; label: string }[] = [{ value: "updated", label: "更新时间" }, { value: "published", label: "发布时间" }];
 
-type Field = "title" | "subtitle" | "description" | "homeRecentCount";
+type Field = "title" | "description" | "homeRecentCount";
 const length = (text: string) => [...text].length;
 
 export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; pinned: Pinned[] }) {
@@ -77,9 +77,6 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
       <div className="settings-fields">
         <FormField label="站名" htmlFor="settings-title" help="显示在每页左上角、浏览器标签和 RSS 频道名。" error={errors.title?.message}>
           <input {...field("title")} maxLength={40} />
-        </FormField>
-        <FormField label="副标题" htmlFor="settings-subtitle" help="跟在站名后面的一句话，也出现在首页的浏览器标签里。手机上隐藏，读屏软件仍会读出。" error={errors.subtitle?.message}>
-          <input {...field("subtitle")} maxLength={60} />
         </FormField>
         <FormField label="站点描述" htmlFor="settings-description" error={errors.description?.message}
           help={`页面上看不到，用于搜索结果和 RSS。${characters > 80 ? `现在 ${characters} 字，搜索结果通常只显示前 80 字左右。` : ""}`}>

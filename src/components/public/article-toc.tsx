@@ -57,7 +57,7 @@ export function ArticleToc({ items }: { items: TocEntry[] }) {
 
   return <>
     <details className="toc-inline" ref={inline}>
-      <summary><span className="toc-chevron" aria-hidden="true" />目录</summary>
+      <summary><span className="disclosure-chevron" aria-hidden="true" />目录</summary>
       <ol>
         {items.map((item, index) => <li key={item.id}>
           <a href={`#${item.id}`} aria-current={index === active ? "location" : undefined} onClick={() => { if (inline.current) inline.current.open = false; }}>{item.text}</a>

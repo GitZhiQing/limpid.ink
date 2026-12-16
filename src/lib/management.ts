@@ -6,7 +6,6 @@ export type AboutData = { version: number; markdown: string; changed: boolean };
 
 export const settingsSchema = z.object({
   title: z.string().trim().min(1, "请填写站名。").max(40),
-  subtitle: z.string().trim().max(60),
   description: z.string().trim().max(200),
   aboutMarkdown: aboutMarkdownSchema,
   lineBreaks: z.enum(["strict", "preserve"]),
@@ -24,7 +23,7 @@ export type LineBreaks = SettingsValues["lineBreaks"];
 export type SettingsData = { values: SettingsValues; version: number; updatedAt: string | null };
 
 export const defaultSettings: SettingsValues = {
-  title: "Limpid.Ink", subtitle: "至清的博客",
+  title: "Limpid.Ink",
   description: "Limpid.Ink，至清的博客。问渠那得清如许？为有源头活水来。",
   aboutMarkdown: "这里是 Limpid.Ink，至清的博客。\n\n> 问渠那得清如许？为有源头活水来。\n> ——朱熹《观书有感》\n\n首页只列出值得先读的几篇，其他内容在归档里慢慢找。",
   lineBreaks: "preserve", pageViews: false, commentsEnabled: false, homeOrder: "updated", homeRecentCount: 5, homePinnedOrder: "updated", homePinnedIds: []

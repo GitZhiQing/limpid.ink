@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import { PostList } from "@/components/public/post-list";
 import { articleService } from "@/server/articles";
 import { readSettings } from "@/server/settings";
 import { shownDate } from "@/lib/home";
 import { RestoreReadingScroll } from "@/components/public/reading-links";
 
-export const metadata = { alternates: { canonical: "/" } };
+// The home tab carries the site name alone; inner pages use the "页面 · 站名" template.
+export function generateMetadata(): Metadata {
+  return { title: { absolute: readSettings().values.title }, alternates: { canonical: "/" } };
+}
 export default function HomePage() {
   const { values } = readSettings();
   const { pinned, recent } = articleService().homePosts({ recentLimit: values.homeRecentCount, order: values.homeOrder, pinnedOrder: values.homePinnedOrder, pinnedIds: values.homePinnedIds });

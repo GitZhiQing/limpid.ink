@@ -205,7 +205,7 @@
 .lk-heading { padding: 28px var(--source-pad) 12px; }
 .lk-heading .lk-about-title { display: block; margin: 0; }
 .lk-title-field { display: flex; align-items: baseline; gap: 6px; }
-.lk-title { flex: 1; width: 100%; min-height: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--lk-ink); font: 500 26px/1.45 var(--font-serif); resize: none; field-sizing: content; }
+.lk-title { flex: 1; width: 100%; min-height: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--lk-ink); font: 500 var(--fs-2xl)/1.45 var(--font-serif); resize: none; field-sizing: content; }
 .lk-title:focus { outline: none; }
 .lk-title::placeholder { color: var(--color-placeholder); }
 /* The row adapts to the actual column, including narrow split panes. */

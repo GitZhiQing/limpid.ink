@@ -30,8 +30,8 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/posts/${slug}`);
 
-  // Serif is kept for titles only: brand, article title and section headings. Running text, meta,
-  // table of contents and h4 and below are sans, matching the editor source.
+  // Serif appears only on the blog title, the four section page headings and the article title;
+  // headings inside the article, running text, meta and table of contents are all sans.
   const families = await page.evaluate(() => {
     const family = (selector: string) => getComputedStyle(document.querySelector(selector)!).fontFamily;
     return {
@@ -40,12 +40,12 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
       h4Weight: getComputedStyle(document.querySelector(".prose > h4")!).fontWeight
     };
   });
-  for (const serif of [families.brand, families.articleTitle, families.section]) expect(serif).toContain("Limpid Serif SC");
-  for (const sans of [families.body, families.meta, families.h4, families.toc]) {
+  for (const serif of [families.brand, families.articleTitle]) expect(serif).toContain("Limpid Serif SC");
+  for (const sans of [families.section, families.body, families.meta, families.h4, families.toc]) {
     expect(sans).toContain("Limpid Sans SC");
     expect(sans).not.toContain("Limpid Serif SC");
   }
-  expect(families.h4Weight).toBe("600");
+  expect(families.h4Weight).toBe("500");
 
   // Wide screens: rail beside the paper; the inline block is hidden. Each h2 has a `sec-` id.
   const side = page.locator(".toc-side");

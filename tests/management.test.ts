@@ -33,13 +33,14 @@ describe("站点设置与分类标签", () => {
     expect(() => saveSettings(before.values, 0, actor, context)).toThrow("另一个窗口更新");
     expect(readSettings(context).values.title).toBe("真实站点");
     expect(() => saveSettings({ ...before.values, homeRecentCount: 999 }, result.version, actor, context)).toThrow();
-    // The pinned count is no longer a setting: a save that names it is refused, and settings stored
-    // with it still load.
+    // The pinned count and the subtitle are no longer settings: a save naming them is refused, and
+    // settings stored with them still load.
     expect(() => saveSettings({ ...result.values, homePinnedCount: 2 }, result.version, actor, context)).toThrow();
+    expect(() => saveSettings({ ...result.values, subtitle: "旧副标题" }, result.version, actor, context)).toThrow();
     const stored = context.sqlite.prepare("SELECT value FROM site_settings WHERE singleton = 1").get() as { value: string };
     // Settings from before the home orders existed: the count is ignored, the orders take their defaults.
     const { homeOrder: _order, homePinnedOrder: _pinnedOrder, homePinnedIds: _ids, lineBreaks: _breaks, pageViews: _pageViews, commentsEnabled: _commentsEnabled, ...older } = JSON.parse(stored.value);
-    context.sqlite.prepare("UPDATE site_settings SET value = ? WHERE singleton = 1").run(JSON.stringify({ ...older, homePinnedCount: 1 }));
+    context.sqlite.prepare("UPDATE site_settings SET value = ? WHERE singleton = 1").run(JSON.stringify({ ...older, homePinnedCount: 1, subtitle: "旧副标题" }));
     expect(readSettings(context).values).toEqual({ ...result.values, homeOrder: "updated", homePinnedOrder: "updated", homePinnedIds: [] });
     expect(() => saveSettings({ ...result.values, homePinnedOrder: "random" }, result.version, actor, context)).toThrow();
     expect(() => saveSettings({ ...result.values, homePinnedIds: ["not-an-id"] }, result.version, actor, context)).toThrow();
@@ -64,7 +65,7 @@ describe("站点设置与分类标签", () => {
     expect(() => saveAboutDraft("另一个窗口", page.version, actor, context)).toThrow("另一个窗口");
     expect(() => publishAbout(page.version, actor, context)).toThrow("另一个窗口");
     expect(() => saveSettings({ ...before.values, aboutMarkdown: "旧客户端" }, before.version, actor, context)).toThrow("未发布");
-    const changed = saveSettings({ ...before.values, subtitle: "新副标题" }, before.version, actor, context);
+    const changed = saveSettings({ ...before.values, description: "新的站点描述" }, before.version, actor, context);
     expect(readAbout(context)).toEqual(draft);
     expect(() => publishAbout(draft.version, randomUUID(), context)).toThrow();
     const published = publishAbout(draft.version, actor, context);

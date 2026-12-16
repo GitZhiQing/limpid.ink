@@ -22,8 +22,9 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
         const sheet = document.querySelector(".sheet")!;
         const heading = document.querySelector(".page-heading")!.getBoundingClientRect();
         const header = document.querySelector(".site-header")!;
-        return { sheetWidth: sheet.getBoundingClientRect().width, background: getComputedStyle(sheet).backgroundColor, headerPosition: getComputedStyle(header).position, headingX: heading.x, overflow: document.documentElement.scrollWidth - innerWidth, brandSize: getComputedStyle(document.querySelector(".brand-name")!).fontSize, navSize: getComputedStyle(document.querySelector(".navigation")!).fontSize, navY: document.querySelector(".navigation")!.getBoundingClientRect().y };
+        return { sheetWidth: sheet.getBoundingClientRect().width, background: getComputedStyle(sheet).backgroundColor, headerPosition: getComputedStyle(header).position, headingX: heading.x, overflow: document.documentElement.scrollWidth - innerWidth, brandSize: getComputedStyle(document.querySelector(".brand-name")!).fontSize, headingFamily: getComputedStyle(document.querySelector(".page-heading")!).fontFamily, navSize: getComputedStyle(document.querySelector(".navigation")!).fontSize, navY: document.querySelector(".navigation")!.getBoundingClientRect().y };
       });
+      expect(geometry.headingFamily, `${route} page heading serif`).toContain("Limpid Serif SC");
       expect(geometry.sheetWidth).toBeLessThanOrEqual(820);
       // Desktop: the paper reaches its full 820px (spec §2); narrower windows leave the grey margin.
       if (width === 1280) expect(geometry.sheetWidth, `${route} paper width`).toBe(820);
@@ -36,7 +37,7 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
     await page.goto(`/posts/${slug}`);
     await expect(page.locator(".prose")).toContainText("版式验证内容由真实接口写入 SQLite");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    expect(await page.locator(".article-title").evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(width <= 640 ? 25 : 26);
+    expect(await page.locator(".article-title").evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(width <= 640 ? 22 : 24);
     // Article body 16px at every width (spec §2).
     expect(await page.locator(".prose").evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
     await page.screenshot({ path: artifact(`reading-${width}.png`), fullPage: true });

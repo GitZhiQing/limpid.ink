@@ -20,7 +20,8 @@ type Site = { settings: SettingsData; editor: z.infer<typeof editorSchema> };
 function readSite(context: DatabaseContext): Site {
   const row = context.db.select().from(siteSettings).where(eq(siteSettings.singleton, 1)).get();
   if (!row) return { settings: { values: { ...defaultSettings }, version: 0, updatedAt: null }, editor: { version: 1 } };
-  const { homePinnedCount: _, aboutEditor, ...saved } = JSON.parse(row.value);
+  // Legacy keys that are no longer settings are dropped when reading; a later save writes none of them.
+  const { homePinnedCount: _, aboutEditor, subtitle: _subtitle, ...saved } = JSON.parse(row.value);
   const { homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled } = defaultSettings;
   const values = settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled, ...saved });
   return {
