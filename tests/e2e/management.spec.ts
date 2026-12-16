@@ -59,6 +59,15 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
 
     await reader.goto(`${origin}/archive?category=essay-${suffix}`);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(3);
+    // Time, category, order and tag filters start collapsed; the search box and the summary stay visible.
+    await expect(reader.locator(".archive-more")).not.toHaveAttribute("open", "");
+    await expect(reader.locator(".archive-more select[name=order]")).toBeHidden();
+    await expect(reader.getByRole("searchbox")).toBeVisible();
+    await reader.locator(".archive-more > summary").click();
+    await expect(reader.locator(".archive-more select[name=order]")).toBeVisible();
+    await expect(reader.locator('.archive-filters label').filter({ hasText: "排序" })).toHaveCount(1);
+    await expect(reader.locator('.archive-filters label').filter({ hasText: "发布时间排序" })).toHaveCount(0);
+    expect(await reader.locator(".archive-more select[name=order] option").allTextContents()).toEqual(["从新到旧", "从旧到新"]);
     await reader.getByRole("button", { name: "文字测试", exact: true }).click();
     await reader.getByRole("button", { name: "排版测试", exact: true }).click();
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(1);
@@ -89,7 +98,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(reader).toHaveURL(/q=/);
     await reader.goto(filtered);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(1);
-    await reader.setViewportSize({ width: 390, height: 420 });
+    await reader.setViewportSize({ width: 390, height: 300 });
     await reader.locator("#archive-list .post-title").scrollIntoViewIfNeeded();
     const listY = await reader.evaluate(() => window.scrollY);
     expect(listY).toBeGreaterThan(0);
@@ -101,6 +110,8 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect.poll(async () => Math.abs((await reader.evaluate(() => window.scrollY)) - listY)).toBeLessThanOrEqual(2);
     await reader.setViewportSize({ width: 1280, height: 900 });
     await reader.reload();
+    await expect(reader.locator(".archive-more")).not.toHaveAttribute("open", "");
+    await reader.locator(".archive-more > summary").click();
     await expect(reader.getByRole("button", { name: "排版测试", exact: true })).toHaveAttribute("aria-pressed", "true");
     await reader.goto(`${origin}/archive?category=unrecorded-${suffix}`);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(0);
@@ -187,6 +198,9 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
       expect(secondIds.some(id => visibleIds.slice(0, 6).includes(id))).toBe(false);
       await staticPage.goto(filtered);
       await expect(staticPage.locator(".post-row")).toHaveCount(1);
+      await expect(staticPage.locator(".archive-more select[name=order]")).toBeHidden();
+      await staticPage.locator(".archive-more > summary").click();
+      await expect(staticPage.locator(".archive-more select[name=order]")).toBeVisible();
       await expect(staticPage.getByRole("button", { name: "应用筛选", exact: true })).toBeVisible();
     } finally { await noJS.close(); }
 
@@ -202,7 +216,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     const strict = page.locator("#writing").getByRole("switch", { name: "严格换行", exact: true });
     await expect(strict).toBeVisible();
     await expect(strict).not.toBeChecked();
-    await expect(strict).toHaveAccessibleDescription(/单个换行直接分段/);
+    await expect(strict).toHaveAccessibleDescription(/单个换行视为空格/);
     await expect(page.locator(".mini-home, .home-sentence, .settings-about-preview")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");
