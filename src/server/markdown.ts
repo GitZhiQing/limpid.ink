@@ -9,7 +9,7 @@ import { createHighlighter } from "shiki";
 import { visit, SKIP } from "unist-util-visit";
 import { toString as mdastToString } from "mdast-util-to-string";
 import type { Element, ElementContent, Root } from "hast";
-import type { BlockContent, Paragraph, Parent as MarkdownParent, PhrasingContent, Root as MarkdownRoot, RootContent } from "mdast";
+import type { Parent as MarkdownParent, Root as MarkdownRoot } from "mdast";
 import type { TocEntry } from "@/lib/toc";
 import { defaultSettings, type LineBreaks } from "@/lib/management";
 import { AppError } from "./errors";
@@ -203,52 +203,10 @@ const sanitizeSchema: typeof defaultSchema = {
 // The preview's schema allows one more attribute: the source line. Public pages never carry it.
 const previewSchema: typeof defaultSchema = { ...sanitizeSchema, attributes: { ...sanitizeSchema.attributes, "*": [...(sanitizeSchema.attributes?.["*"] ?? []), "dataLine"] } };
 
-/** Default line-break mode: a single newline starts a new paragraph, just like a blank line. Explicit
- *  hard breaks (two trailing spaces or a backslash) stay inside their paragraph as `<br>`. Paragraphs
- *  are split at the mdast level so each piece gets its own source start line for the editor preview. */
-function splitParagraph(paragraph: Paragraph): Paragraph[] {
-  if (!paragraph.children.some(child => child.type === "text" && /[\r\n]/.test(child.value))) return [paragraph];
-  const segments: PhrasingContent[][] = [[]];
-  const starts: number[] = [paragraph.position?.start.line ?? 1];
-  for (const child of paragraph.children) {
-    if (child.type !== "text" || !/[\r\n]/.test(child.value)) { segments[segments.length - 1].push(child); continue; }
-    const lines = child.value.split(/\r\n?|\n/);
-    lines.forEach((value, index) => {
-      if (index) {
-        segments.push([]);
-        starts.push((child.position?.start.line ?? starts[starts.length - 1]) + index);
-      }
-      if (value) segments[segments.length - 1].push({ type: "text", value });
-    });
-  }
-  const parts = segments.map((children, index) => ({ children, start: starts[index] })).filter(part => part.children.length > 0);
-  if (parts.length < 2) return [paragraph];
-  return parts.map((part, index) => ({
-    type: "paragraph",
-    children: part.children,
-    position: {
-      start: { line: part.start, column: 1, offset: 0 },
-      end: { line: index + 1 < parts.length ? parts[index + 1].start - 1 : paragraph.position?.end.line ?? part.start, column: 1, offset: 0 }
-    }
-  }));
-}
-
-type SplitNode = RootContent | BlockContent;
-function splitBlockNodes(nodes: SplitNode[]): SplitNode[] {
-  const output: SplitNode[] = [];
-  for (const node of nodes) {
-    if (node.type === "paragraph") { output.push(...splitParagraph(node)); continue; }
-    if (node.type === "blockquote") node.children = splitBlockNodes(node.children) as BlockContent[];
-    output.push(node);
-  }
-  return output;
-}
-
+/** Only soft breaks in prose become hard breaks. Work before the HTML conversion so that
+ * formatting whitespace, explicit breaks, code and math literals are left alone. */
 function preserveLineBreaks() {
   return (tree: MarkdownRoot) => {
-    tree.children = splitBlockNodes(tree.children) as RootContent[];
-    // Newlines still left (list items, footnotes, headings, or inside emphasis and links) keep the old
-    // behavior: a line break within the same block, without paragraph spacing.
     visit(tree, node => {
       if (!("children" in node)) return;
       const parent: MarkdownParent = node;
@@ -352,7 +310,7 @@ export async function renderMarkdown(source: string, context?: DatabaseContext, 
 } = {}): Promise<{ html: string; toc: TocEntry[]; sourceHash: string }> {
   const hash = sourceHash(source);
   // Version the grammar separately from the source hash: development reloads retain this cache.
-  const publicKey = `md4:${hash}:${lineBreaks}`;
+  const publicKey = `md5:${hash}:${lineBreaks}`;
   const cacheKey = lines ? `${publicKey}:lines` : publicKey;
   // Share one validated tree between media discovery and rendering. Never cache the
   // mutable tree across requests; a cache hit only needs to recheck image records.

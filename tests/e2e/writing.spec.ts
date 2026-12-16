@@ -19,17 +19,15 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/admin/posts/${article.id}`);
     await page.getByRole("button", { name: "分栏", exact: true }).click();
-    await expect(preview.locator("p")).toHaveCount(3);
-    await expect(preview.locator("br")).toHaveCount(0);
+    await expect(preview.locator("p")).toHaveCount(2);
+    await expect(preview.locator("br")).toHaveCount(1);
     const html = await api(), rss = await (await request.get("/rss.xml")).text();
-    expect(html).toContain(`<p>${first}</p>`);
-    expect(html).toContain("<p>第二行</p>");
+    expect(html).toContain(first + "<br>");
     expect(html).toContain("读<strong>《小王子》</strong>时");
-    expect(rss).toContain(`&lt;p&gt;${first}&lt;/p&gt;`);
+    expect(rss).toContain(first + "&lt;br&gt;");
     expect(rss).toContain("读&lt;strong&gt;《小王子》&lt;/strong&gt;时");
     await reader.goto(`/posts/${article.slug}`);
-    await expect(reader.locator(".prose p")).toHaveCount(3);
-    await expect(reader.locator(".prose p br")).toHaveCount(0);
+    await expect(reader.locator(".prose p br")).toHaveCount(1);
     await expect(reader.locator(".prose strong")).toHaveText("《小王子》");
     const toggle = page.getByRole("switch", { name: "严格换行", exact: true });
     const chooseStrict = async () => {
@@ -38,14 +36,12 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
       await expect(menuItem).toContainText("已关闭");
       await menuItem.click();
       await expect(toggle).not.toBeChecked();
-      await expect(toggle).toHaveAccessibleDescription(/单个换行直接分段/);
-      await toggle.check();
       await expect(toggle).toHaveAccessibleDescription(/单个换行视为空格/);
+      await toggle.check();
     };
     await chooseStrict();
     await page.getByRole("button", { name: "取消", exact: true }).click();
-    await expect(preview.locator("p")).toHaveCount(3);
-    await expect(preview.locator("br")).toHaveCount(0);
+    await expect(preview.locator("br")).toHaveCount(1);
     await chooseStrict();
     await page.getByRole("button", { name: "应用到全站" }).click();
     await expect(preview.locator("br")).toHaveCount(0);
@@ -53,7 +49,6 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     expect(await saved()).toMatchObject({ markdown, id: article.draft.id });
     await reader.reload();
     await expect(reader.locator(".prose p br")).toHaveCount(0);
-    await expect(reader.locator(".prose p")).toHaveCount(2);
     expect(await api()).not.toContain("<br>");
     expect(await (await request.get("/rss.xml")).text()).not.toContain(first + "&lt;br&gt;");
     await page.getByRole("button", { name: "编辑", exact: true }).click();
@@ -75,11 +70,8 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page.locator(".management-save-status")).toContainText("已保存");
     await reader.reload();
-    // The reader sees the last published revision; draft edits ("另起一段") appear in the preview only.
-    await expect(reader.locator(".prose p")).toHaveCount(3);
-    await expect(reader.locator(".prose p br")).toHaveCount(0);
-    expect(await api()).toContain(`<p>${first}</p>`);
-    expect(await api()).not.toContain("<br>");
+    await expect(reader.locator(".prose p br")).toHaveCount(1);
+    expect(await api()).toContain(first + "<br>");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/admin/posts/${article.id}`);
     const edited = markdown + "\n\n另起一段";
@@ -91,8 +83,7 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(async () => (await saved()).markdown).toBe(edited + "\n另起一行");
     await page.getByRole("button", { name: "分栏", exact: true }).click();
-    await expect(preview.locator("p")).toHaveCount(5);
-    await expect(preview.locator("br")).toHaveCount(0);
+    await expect(preview.locator("br")).toHaveCount(2);
     await page.locator(".cm-line").last().click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
@@ -101,8 +92,8 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     await page.keyboard.insertText("强制换行");
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(async () => (await saved()).markdown).toBe(edited + "\n另起一行\n分栏换行  \n强制换行");
-    await expect(preview.locator("br")).toHaveCount(1);
-    await expect(preview.locator("p")).toHaveCount(6);
+    await expect(preview.locator("br")).toHaveCount(4);
+    await expect(preview.locator("p")).toHaveCount(3);
   } finally {
     await reader.close();
     const current = await (await request.get("/api/admin/settings")).json();
@@ -120,7 +111,7 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
   const posts = async () => (await (await request.get("/api/admin/posts?status=all")).json()).items.map((item: { id: string }) => item.id);
   const ids = await posts();
   const tag = `我的介绍${randomUUID().slice(0, 8)}`;
-  const markdown = `**${tag}**:关于我\n单换行第二段\n\n## 写作缘起\n\n这种情况下，**人类如何自处？**在 AI 那里寻找答案。`;
+  const markdown = `**${tag}**:关于我\n\n## 写作缘起\n\n这种情况下，**人类如何自处？**在 AI 那里寻找答案。`;
   const body = page.locator(".cm-content");
   const update = page.getByRole("button", { name: "更新公开版", exact: true });
   try {
@@ -168,8 +159,7 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
     await update.click();
     await expect(page.getByRole("button", { name: "已发布", exact: true })).toBeDisabled();
     const published = await (await reader.get("/about")).text();
-    expect(published).toContain(`<p><strong>${tag}</strong>:关于我</p>`);
-    expect(published).toContain("<p>单换行第二段</p>");
+    expect(published).toContain(`<strong>${tag}</strong>:关于我`);
     expect(published).toContain("这种情况下，<strong>人类如何自处？</strong>在 AI 那里寻找答案。");
     for (const path of ["/", "/archive", "/rss.xml"]) expect(await (await reader.get(path)).text()).not.toContain(tag);
     expect(await posts()).toEqual(ids);
