@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { AdminMomentPage, MomentData, MomentVisibility } from "@/lib/management";
+import type { AdminMomentPage, MomentData, MomentFilter, MomentSummary, MomentVisibility } from "@/lib/management";
 import type { ArticleData } from "@/lib/content";
 import type { WithUndo } from "@/lib/undo";
 import { pastedImages } from "@/lib/media-upload";
@@ -21,8 +21,10 @@ import { MomentComposer, type ComposerValue } from "./moments/composer";
    What is typed and not posted stays in this browser (that replaces drafts). */
 
 const momentsKey = ["admin-moments"] as const;
+const summaryKey = ["admin-moments-summary"] as const;
 const LOCAL_KEY = "limpid:moment-draft";
 const empty: ComposerValue = { text: "", images: [], visibility: "public" };
+const filters = [["all", "全部"], ["private", "仅自己可见"], ["images", "有图"]] as const;
 type Pages = InfiniteData<AdminMomentPage, string>;
 type Patch = Partial<{ text: string; images: ComposerValue["images"]; visibility: MomentVisibility; postedAt: string }>;
 
@@ -36,7 +38,7 @@ function readLocal(): ComposerValue | null {
   } catch { return null; }
 }
 
-export function MomentsWorkspace({ initial, focusId }: { initial: AdminMomentPage; focusId: string | null }) {
+export function MomentsWorkspace({ initial, summary, focusId }: { initial: AdminMomentPage; summary: MomentSummary; focusId: string | null }) {
   const client = useQueryClient();
   const toast = useToast();
   const router = useRouter();
@@ -44,15 +46,24 @@ export function MomentsWorkspace({ initial, focusId }: { initial: AdminMomentPag
   const [posting, setPosting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState<MomentFilter>("all");
   const pastedRef = useRef<((files: File[]) => void) | null>(null);
   const restored = useRef(false);
+  // The unfiltered timeline comes from the server with the page; a filter asks the server for its own pages.
+  const key = [...momentsKey, filter] as const;
   const query = useInfiniteQuery({
-    queryKey: momentsKey, initialPageParam: "",
-    queryFn: ({ pageParam }) => apiRequest<AdminMomentPage>(`/api/admin/moments?cursor=${encodeURIComponent(pageParam)}`),
+    queryKey: key, initialPageParam: "",
+    queryFn: ({ pageParam }) => apiRequest<AdminMomentPage>(`/api/admin/moments?cursor=${encodeURIComponent(pageParam)}&filter=${filter}`),
     getNextPageParam: page => page.nextCursor ?? undefined,
-    initialData: { pages: [initial], pageParams: [""] }, staleTime: 5_000
+    initialData: filter === "all" ? { pages: [initial], pageParams: [""] } : undefined, staleTime: 5_000
   });
-  const items = useMemo(() => query.data.pages.flatMap(page => page.items), [query.data]);
+  const pages = query.data?.pages ?? [];
+  const items = useMemo(() => pages.flatMap(page => page.items), [pages]);
+  const counts = useQuery({
+    queryKey: [...summaryKey, filter],
+    queryFn: () => apiRequest<MomentSummary>(`/api/admin/moments/summary?filter=${filter}`),
+    initialData: filter === "all" ? summary : undefined, staleTime: 5_000
+  });
 
   // What was typed last time, back in the box.
   useEffect(() => {
@@ -90,21 +101,23 @@ export function MomentsWorkspace({ initial, focusId }: { initial: AdminMomentPag
     return () => window.clearTimeout(timer);
   }, [focusId]);
 
-  const refresh = async () => { await Promise.all([client.invalidateQueries({ queryKey: momentsKey }), client.invalidateQueries({ queryKey: overviewKey }), client.invalidateQueries({ queryKey: ["trash"] })]); };
-  /** Put a moment into the cached timeline (or take it out), in time order. */
+  const refresh = async () => { await Promise.all([client.invalidateQueries({ queryKey: momentsKey }), client.invalidateQueries({ queryKey: summaryKey }), client.invalidateQueries({ queryKey: overviewKey }), client.invalidateQueries({ queryKey: ["trash"] })]); };
+  /** Put a moment into the cached timeline (or take it out), in time order. A filter only takes what it keeps. */
   function place(moment: MomentData) {
-    client.setQueryData<Pages>(momentsKey, data => {
+    const keeps = filter === "all" || (filter === "private" && moment.visibility === "private") || (filter === "images" && moment.images.length > 0);
+    client.setQueryData<Pages>(key, data => {
       if (!data) return data;
       const pages = data.pages.map(page => ({ ...page, items: page.items.filter(item => item.id !== moment.id) }));
-      if (!moment.deletedAt) {
+      if (!moment.deletedAt && keeps) {
         const order = (item: MomentData) => `${item.postedAt} ${item.id}`;
-        const key = order(moment);
-        const page = pages.find(entry => entry.items.some(item => order(item) < key)) ?? pages.at(-1)!;
-        const index = page.items.findIndex(item => order(item) < key);
+        const at = order(moment);
+        const page = pages.find(entry => entry.items.some(item => order(item) < at)) ?? pages.at(-1)!;
+        const index = page.items.findIndex(item => order(item) < at);
         page.items.splice(index < 0 ? page.items.length : index, 0, moment);
       }
       return { ...data, pages };
     });
+    void client.invalidateQueries({ queryKey: summaryKey });
     void client.invalidateQueries({ queryKey: overviewKey });
   }
   function failed(failure: unknown, fallback: string) {
@@ -157,20 +170,46 @@ export function MomentsWorkspace({ initial, focusId }: { initial: AdminMomentPag
   }
 
   return <section className="lk-page lk-moments" aria-labelledby="moments-title">
-    <h1 id="moments-title" className="sr-only">小记</h1>
-    <div className="lk-moments-column">
-      <MomentComposer initial={draft} submitLabel="发出" busy={posting} autoFocus={!focusId} keepsText pastedRef={pastedRef} onSubmit={post}
-        onChange={value => { keepLocal(value); if (error) setError(""); }} />
-      {error && <p className="lk-composer-error" role="alert">{error}</p>}
-      {items.length > 0 && <ol className="moment-feed lk-timeline">
-        {items.map(moment => <TimelineItem key={moment.id} moment={moment} editing={editing === moment.id} setEditing={value => setEditing(value ? moment.id : null)}
-          save={async value => { const ok = await change(moment, { text: value.text, images: value.images, visibility: value.visibility }, "已保存修改"); if (ok) setEditing(null); return ok; }}
-          visibility={value => void change(moment, { visibility: value }, value === "private" ? "已设为仅自己可见" : "已设为公开")}
-          time={value => void change(moment, { postedAt: value }, "已修改时间")}
-          remove={() => void remove(moment)} expand={() => void expand(moment)} copy={() => void copyLink(moment)} />)}
-      </ol>}
-      {!items.length && <p className="lk-moments-empty">还没有小记。在上面写一句，Ctrl/⌘ Enter 发出。</p>}
-      {query.hasNextPage && <p className="lk-moments-more"><button type="button" className="lk-link-button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "正在加载…" : "更早的小记"}</button></p>}
+    <div className="lk-moments-layout">
+      <div className="lk-moments-column">
+        <MomentComposer initial={draft} submitLabel="发出" busy={posting} autoFocus={!focusId} keepsText pastedRef={pastedRef} onSubmit={post}
+          onChange={value => { keepLocal(value); if (error) setError(""); }} />
+        {error && <p className="lk-composer-error" role="alert">{error}</p>}
+        {query.isPending && <p className="lk-moments-empty">正在加载…</p>}
+        {!query.isPending && items.length > 0 && <ol className="moment-feed lk-timeline">
+          {items.map(moment => <TimelineItem key={moment.id} moment={moment} editing={editing === moment.id} setEditing={value => setEditing(value ? moment.id : null)}
+            save={async value => { const ok = await change(moment, { text: value.text, images: value.images, visibility: value.visibility }, "已保存修改"); if (ok) setEditing(null); return ok; }}
+            visibility={value => void change(moment, { visibility: value }, value === "private" ? "已设为仅自己可见" : "已设为公开")}
+            time={value => void change(moment, { postedAt: value }, "已修改时间")}
+            remove={() => void remove(moment)} expand={() => void expand(moment)} copy={() => void copyLink(moment)} />)}
+        </ol>}
+        {!query.isPending && !items.length && <p className="lk-moments-empty">{filter === "all" ? "还没有小记。在上面写一句，Ctrl/⌘ Enter 发出。" : "没有符合筛选的小记。"}</p>}
+        {query.hasNextPage && <p className="lk-moments-more"><button type="button" className="lk-link-button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "正在加载…" : "更早的小记"}</button></p>}
+      </div>
+      <aside className="lk-moments-info" aria-label="小记信息">
+        <h1 id="moments-title" className="lk-moments-title">小记</h1>
+        <p className="lk-moments-count">{counts.data ? `共 ${counts.data.total} 条${filter === "all" ? "" : ` · 当前筛选 ${counts.data.matched} 条`}` : "正在统计…"}</p>
+        <section>
+          <h2 className="lk-moments-label">统计</h2>
+          <dl className="lk-moments-stats">
+            <div><dt>全部</dt><dd>{counts.data?.total ?? "–"}</dd></div>
+            <div><dt>公开</dt><dd>{counts.data?.public ?? "–"}</dd></div>
+            <div><dt>仅自己可见</dt><dd>{counts.data?.private ?? "–"}</dd></div>
+            <div><dt>本月</dt><dd>{counts.data?.month ?? "–"}</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h2 className="lk-moments-label">筛选</h2>
+          <div className="lk-moments-filters" role="group" aria-label="筛选小记">
+            {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+          </div>
+        </section>
+        <section className="lk-moments-hints">
+          <h2 className="lk-moments-label">快捷键</h2>
+          <p><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发出</p>
+          <p>双击正文编辑，<kbd>Esc</kbd> 放弃</p>
+        </section>
+      </aside>
     </div>
   </section>;
 }

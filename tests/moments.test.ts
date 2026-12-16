@@ -209,6 +209,28 @@ describe("时间线与展开成文章", () => {
     expect(service().listAdmin({ limit: 5, through: last }).items.map(item => item.id)).toContain(last);
     expect(() => parseMomentCursor("not-a-cursor")).toThrow("游标无效");
   });
+  it("后台时间线可按仅自己可见、有图筛选；统计给出全部、公开、私密、本月和筛选结果", () => {
+    const plain = post("没有图的公开小记");
+    post("只给自己看的", { visibility: "private" });
+    const pictured = post("带图的公开小记", { images: [use(image)] });
+    post("带图的私密小记", { images: [use(other)], visibility: "private" });
+    const binned = post("已删除的带图小记", { images: [use(image)] });
+    service().remove(binned.id, binned.version, owner);
+    const texts = (filter: "all" | "private" | "images") => service().listAdmin({ filter }).items.map(item => item.text).sort();
+    expect(texts("all")).toEqual(["只给自己看的", "带图的公开小记", "带图的私密小记", "没有图的公开小记"].sort());
+    expect(texts("private")).toEqual(["只给自己看的", "带图的私密小记"].sort());
+    expect(texts("images")).toEqual(["带图的公开小记", "带图的私密小记"].sort());
+    // A filtered timeline pages like the whole one, and never reaches outside its filter.
+    const first = service().listAdmin({ filter: "private", limit: 1 });
+    const second = service().listAdmin({ filter: "private", cursor: first.nextCursor!, limit: 1 });
+    expect([...first.items, ...second.items].map(item => item.text).sort()).toEqual(texts("private"));
+    expect(service().listAdmin({ filter: "private", through: pictured.id }).items.some(item => item.id === pictured.id)).toBe(false);
+    // The month follows the site's time zone: a moment moved to last year leaves it.
+    service().update(plain.id, { expectedVersion: plain.version, postedAt: "2020-01-01T00:00:00.000Z" }, owner);
+    expect(service().summary()).toEqual({ total: 4, public: 2, private: 2, month: 3, matched: 4 });
+    expect(service().summary({ filter: "private" })).toMatchObject({ matched: 2 });
+    expect(service().summary({ filter: "images" })).toMatchObject({ matched: 2 });
+  });
   it("展开成文章：文字逐行成段，行首记号转义，图片成图组；小记不变", () => {
     expect(momentMarkdown("# 不是标题\n\n- 不是列表\n1. 不是序号\n> 不是引用\n普通一行", [])).toBe("\\# 不是标题\n\n\\- 不是列表\n\n\\1. 不是序号\n\n\\> 不是引用\n\n普通一行");
     const item = post("第一行\n第二行", { images: [use(image), use(other)] });

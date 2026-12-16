@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, gt, isNull, lt, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, gte, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
-import { createMomentSchema, updateMomentSchema, type AdminMomentPage, type MomentData, type MomentImage, type MomentPage, type PublicMoment } from "@/lib/management";
+import { createMomentSchema, updateMomentSchema, type AdminMomentPage, type MomentData, type MomentFilter, type MomentImage, type MomentPage, type MomentSummary, type PublicMoment } from "@/lib/management";
 import { galleryColumns, imagesMarkdown, mediaUsesSchema, type MediaUse } from "@/lib/media";
+import { localDay } from "@/lib/date-format";
 import type { WithUndo } from "@/lib/undo";
 import { draftValues } from "@/lib/content";
 import { getDatabase, type DatabaseContext } from "./db";
@@ -183,10 +184,11 @@ export function momentService(context: DatabaseContext = getDatabase()) {
   }
 
   /** The admin timeline: everything not in the recycle bin, newest first. `through` (a moment's id)
-   *  makes the first page reach at least that far, for links that point at one. */
-  function listAdmin({ cursor = "", limit = 30, through }: { cursor?: string; limit?: number; through?: string } = {}): AdminMomentPage {
+   *  makes the first page reach at least that far, for links that point at one. `filter` narrows it to
+   *  private moments or to moments with pictures, still newest first. */
+  function listAdmin({ cursor = "", limit = 30, through, filter = "all" }: { cursor?: string; limit?: number; through?: string; filter?: MomentFilter } = {}): AdminMomentPage {
     let size = Math.min(100, Math.max(1, Math.trunc(limit)));
-    if (through && !cursor && z.uuid().safeParse(through).success) {
+    if (through && !cursor && filter === "all" && z.uuid().safeParse(through).success) {
       const target = db.select().from(moments).where(and(eq(moments.id, through), isNull(moments.deletedAt))).get();
       if (target) {
         const newer = db.select({ n: count() }).from(moments).where(and(isNull(moments.deletedAt), or(gt(moments.postedAt, target.postedAt), and(eq(moments.postedAt, target.postedAt), gt(moments.id, target.id))))).get()?.n ?? 0;
@@ -194,10 +196,32 @@ export function momentService(context: DatabaseContext = getDatabase()) {
       }
     }
     const after = cursor ? parseMomentCursor(cursor) : null;
-    const rows = db.select().from(moments).where(and(isNull(moments.deletedAt), after ? olderThan(after) : undefined))
+    const rows = db.select().from(moments).where(and(isNull(moments.deletedAt), narrowedBy(filter), after ? olderThan(after) : undefined))
       .orderBy(desc(moments.postedAt), desc(moments.id)).limit(size + 1).all();
     const page = rows.slice(0, size);
     return { items: page.map(output), nextCursor: rows.length > size && page.length ? cursorFor(page.at(-1)!) : null };
+  }
+
+  /** What a filter keeps. A picture is any row in moment_media, whatever state the image is in. */
+  function narrowedBy(filter: MomentFilter) {
+    if (filter === "private") return eq(moments.visibility, "private");
+    if (filter === "images") return exists(db.select({ id: momentMedia.momentId }).from(momentMedia).where(eq(momentMedia.momentId, moments.id)));
+    return undefined;
+  }
+
+  /** Counts for the moments page: all moments outside the recycle bin, by visibility and for the
+   *  current month in the site's time zone, plus how many the filter matches. */
+  function summary({ filter = "all" }: { filter?: MomentFilter } = {}): MomentSummary {
+    const alive = isNull(moments.deletedAt);
+    const tally = (where: ReturnType<typeof and>) => db.select({ n: count() }).from(moments).where(where).get()?.n ?? 0;
+    const monthStart = new Date(`${localDay(new Date()).slice(0, 7)}-01T00:00:00+08:00`);
+    return {
+      total: tally(alive),
+      public: tally(and(alive, eq(moments.visibility, "public"))),
+      private: tally(and(alive, eq(moments.visibility, "private"))),
+      month: tally(and(alive, gte(moments.postedAt, monthStart))),
+      matched: tally(and(alive, narrowedBy(filter)))
+    };
   }
 
   function listPublic(cursor = "", requestedLimit = 6): MomentPage {
@@ -219,5 +243,5 @@ export function momentService(context: DatabaseContext = getDatabase()) {
     if (!row) throw missing("小记不存在或未公开。");
     return publicOutput(row);
   }
-  return { create, update, remove, restore, toArticle, listAdmin, listPublic, getPublic, get: (id: string) => output(read(id)) };
+  return { create, update, remove, restore, toArticle, listAdmin, summary, listPublic, getPublic, get: (id: string) => output(read(id)) };
 }

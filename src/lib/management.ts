@@ -52,6 +52,11 @@ export type MomentData = { id: string; text: string; images: MomentImage[]; visi
 export type PublicMoment = { id: string; text: string; publishedAt: string; images: MomentImage[] };
 /** The admin timeline, newest first, a page at a time. */
 export type AdminMomentPage = { items: MomentData[]; nextCursor: string | null };
+/** The admin timeline's filter: everything, only what is private, or only what has pictures. */
+export const momentFilterSchema = z.enum(["all", "private", "images"]);
+export type MomentFilter = z.infer<typeof momentFilterSchema>;
+/** Counts for the moments page: all of them (public, private, this month) and how many a filter matches. */
+export type MomentSummary = { total: number; public: number; private: number; month: number; matched: number };
 export type MomentPage = { items: PublicMoment[]; nextCursor: string | null; hasMore: boolean };
 export type ManagedTaxonomyItem = { id: string; name: string; slug: string; version: number; references: number; publishedReferences: number };
 export type ManagedTaxonomy = { categories: ManagedTaxonomyItem[]; tags: ManagedTaxonomyItem[] };

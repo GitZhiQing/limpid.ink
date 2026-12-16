@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { artifact } from "../support/scratch";
-import { origin, sameOrigin, session } from "./support";
+import { origin, sameOrigin, session, uploadImage } from "./support";
 import { auditFocus } from "./control-audit";
 
 // The moments page: a box on top of the timeline. Writing posts at once, every change takes
@@ -154,27 +155,57 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   expect(await mine("中文")).toBeUndefined();
   await box.fill("");
 
-  // Measure against the entire workspace, not the capped page inside it.
-  const expectCentered = async () => {
+  // The information rail: title, counts from the server, and a filter the server pages on.
+  const picture = await uploadImage(context.request, `小记配图-${suffix}.png`, await sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 80, g: 120, b: 160 } } }).png().toBuffer());
+  const pictured = await (await context.request.post("/api/admin/moments", { headers: sameOrigin, data: { id: randomUUID(), text: `有图的一条 ${suffix}`, images: [{ mediaId: picture.id, alt: "", caption: "", source: "" }] } })).json();
+  await page.reload();
+  const rail = page.locator(".lk-moments-info");
+  const summary = async (filter = "all") => (await (await context.request.get(`/api/admin/moments/summary?filter=${filter}`)).json()) as { total: number; public: number; private: number; month: number; matched: number };
+  const all = await summary();
+  await expect(rail.getByRole("heading", { level: 1, name: "小记" })).toBeVisible();
+  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条`);
+  await expect(rail.locator(".lk-moments-stats dd")).toHaveText([String(all.total), String(all.public), String(all.private), String(all.month)]);
+  await rail.getByRole("button", { name: "仅自己可见", exact: true }).click();
+  await expect(page.locator(`#moment-${hidden.id}`)).toBeVisible();
+  await expect(page.locator(".lk-timeline .lk-moment:not([data-private])")).toHaveCount(0);
+  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条 · 当前筛选 ${(await summary("private")).matched} 条`);
+  await rail.getByRole("button", { name: "有图", exact: true }).click();
+  await expect(page.locator(`#moment-${pictured.id}`)).toBeVisible();
+  await expect(page.locator(".lk-timeline .lk-moment:not(:has(.moment-single, .image-grid))")).toHaveCount(0);
+  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条 · 当前筛选 ${(await summary("images")).matched} 条`);
+  await rail.getByRole("button", { name: "全部", exact: true }).click();
+  await expect(page.locator(`#moment-${open.id}`)).toBeVisible();
+  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条`);
+
+  // Layout: the page frame is the shared one; inside it a 760px column sits beside a 380px rail once
+  // the window holds both, otherwise the rail is a short block above the column.
+  const expectLayout = async () => {
+    const width = page.viewportSize()!.width;
     const main = (await page.locator(".lk-main").boundingBox())!;
-    const gutter = page.viewportSize()!.width <= 900 ? 16 : 32;
-    for (const part of [page.locator(".lk-composer").first(), page.locator(".lk-timeline")]) {
-      const rect = (await part.boundingBox())!;
-      const left = rect.x - main.x, right = main.x + main.width - rect.x - rect.width;
-      expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
-      expect(rect.width).toBe(Math.min(640, main.width - 2 * gutter));
+    const gutter = width <= 900 ? 16 : 32;
+    const column = (await page.locator(".lk-moments-column").boundingBox())!;
+    const info = (await page.locator(".lk-moments-info").boundingBox())!;
+    expect(Math.abs(column.x - main.x - gutter)).toBeLessThanOrEqual(1);
+    expect(Math.abs(column.width - Math.min(760, main.width - 2 * gutter))).toBeLessThanOrEqual(1);
+    expect((await page.locator(".lk-composer-text").first().boundingBox())!.height).toBeGreaterThanOrEqual(100);
+    if (width >= 1446) {
+      expect(Math.abs(info.x - (column.x + column.width + 32))).toBeLessThanOrEqual(1);
+      expect(Math.abs(info.width - 380)).toBeLessThanOrEqual(1);
+      expect(await rail.evaluate(element => getComputedStyle(element).position)).toBe("sticky");
+    } else {
+      expect(info.y + info.height).toBeLessThanOrEqual(column.y + 1);
     }
   };
-  await expectCentered();
+  await expectLayout();
   await page.screenshot({ path: artifact("moments-1280.png"), fullPage: true });
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expectCentered();
+  await expectLayout();
   await page.getByRole("button", { name: "收起侧栏" }).click();
   await expect(page.locator(".lk-side")).toHaveAttribute("data-compact");
-  await expectCentered();
+  await expectLayout();
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
-    await expectCentered();
+    await expectLayout();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: artifact(`moments-${width}.png`), fullPage: true });
   }

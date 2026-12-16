@@ -424,10 +424,45 @@
 }
 
 /* ---------- Moments ----------
-   The public timeline, 640px wide like the public page, with the composer on top. Times and actions
-   share the first line of each moment; the actions appear on hover or focus. */
-.lk-moments, .lk-moments-column { margin-inline: auto; }
-.lk-moments-column { max-width: 640px; }
+   The page frame is the shared one (same left edge, content up to 1240px). Inside it the composer and
+   the timeline share a 760px column, beside a 380px rail with the title, counts, a filter and the
+   shortcuts once the window holds both (210px sidebar + 64px gutters + 760 + 32 + 380); narrower
+   windows put a short version of the rail above the column. Times and actions share the first line
+   of each moment; the actions appear on hover or focus. */
+.lk-moments-layout { display: flex; flex-direction: column; }
+.lk-moments-column { min-width: 0; max-width: 760px; }
+.lk-moments-info { order: -1; margin-bottom: 20px; }
+@media (min-width: 1446px) {
+  .lk-moments-layout { display: grid; grid-template-columns: minmax(0, 760px) 380px; column-gap: 32px; align-items: start; }
+  .lk-moments-info { order: 0; position: sticky; top: 24px; margin-bottom: 0; padding-left: 32px; border-left: 1px solid var(--lk-line); }
+}
+.lk-moments-title { margin: 0; font: 600 20px/1.4 var(--font-sans); }
+.lk-moments-count { margin: 2px 0 0; color: var(--lk-muted); font-size: 13px; }
+.lk-moments-info section { margin-top: 22px; }
+.lk-moments-label { margin: 0 0 8px; color: var(--lk-faint); font: 600 12px/1.5 var(--font-sans); letter-spacing: .04em; }
+.lk-moments-stats { display: grid; gap: 6px; margin: 0; font-size: 14px; }
+.lk-moments-stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--lk-ink-2); }
+.lk-moments-stats dd { margin: 0; color: var(--lk-ink); font-variant-numeric: tabular-nums; }
+.lk-moments-filters { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.lk-moments-filters button { min-height: 28px; color: var(--lk-ink-2); font-size: 14px; }
+.lk-moments-filters button:hover { color: var(--lk-ink); }
+.lk-moments-filters button[aria-pressed="true"] { color: var(--lk-link); font-weight: 500; }
+.lk-moments-filters button:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 2px; }
+.lk-moments-hints p { margin: 0 0 6px; color: var(--lk-muted); font-size: 13px; }
+.lk-moments-hints kbd { padding: 1px 5px; border: 1px solid var(--lk-line-2); border-radius: 3px; background: var(--lk-field); color: var(--lk-ink-2); font: 11px/1.4 var(--font-mono); }
+@media (max-width: 1445px) {
+  .lk-moments-info section { margin-top: 14px; }
+  .lk-moments-hints { display: none; }
+  .lk-moments-stats { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+  .lk-moments-stats > div { justify-content: flex-start; gap: 6px; }
+}
+/* The admin column is wider than the public one: pictures may be larger here, and the single-image
+   hint follows that width so the browser picks a big enough file. */
+.lk-moments .moment-single { max-width: 560px; }
+.lk-moments .moment-gallery { max-width: 640px; }
+.lk-moments .moment-gallery.four { max-width: calc(min(100%, 640px) * 2 / 3); }
+.lk-moments .moment-single img { sizes: 560px; }
+@media (max-width: 900px) { .lk-moments .moment-single img { sizes: calc(100vw - 64px); } }
 .lk-moments .lk-timeline { margin: 32px 0 0; padding-top: 0; list-style: none; }
 .lk-moments-empty { margin: 32px 0 0; color: var(--lk-faint); font-size: 14px; }
 .lk-moments-more { margin: 24px 0 0 var(--moment-rail, 26px); }
@@ -450,7 +485,7 @@
    text has focus (the buttons in it show their own outline), with no glow. */
 .lk-composer { position: relative; padding: 11px 13px 9px; border: 2px solid transparent; border-radius: var(--radius); background: var(--lk-field); }
 .lk-composer:has(.lk-composer-text:focus) { border-color: var(--lk-link); }
-.lk-composer-text { width: 100%; min-height: 58px; max-height: 60vh; padding: 0 !important; overflow-y: auto; border: 0 !important; background: transparent !important; color: var(--lk-ink); font: 16px/1.85 var(--font-sans) !important; resize: none; box-shadow: none !important; }
+.lk-composer-text { width: 100%; min-height: 100px; max-height: 60vh; padding: 0 !important; overflow-y: auto; border: 0 !important; background: transparent !important; color: var(--lk-ink); font: 16px/1.85 var(--font-sans) !important; resize: none; box-shadow: none !important; }
 .lk-composer-text:focus { outline: none; }
 .lk-composer-text::placeholder { color: var(--color-placeholder); }
 .lk-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; padding: 0; list-style: none; }
