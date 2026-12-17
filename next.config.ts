@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   typescript: process.env.LIMPID_TSCONFIG ? { tsconfigPath: process.env.LIMPID_TSCONFIG } : undefined,
   serverExternalPackages: ["better-sqlite3", "drizzle-orm", "sharp"],
   output: process.env.LIMPID_DOCKER === "1" ? "standalone" : undefined,
-  // The optional city database belongs to the runtime volume, not the application bundle.
+  // The city database lives in the runtime data directory, not the application bundle.
   outputFileTracingExcludes: { "/*": ["./data/dbip-city-lite.mmdb"], "next-server": ["./data/dbip-city-lite.mmdb"] },
   poweredByHeader: false,
   env: { LIMPID_FONTS_VERSION: fontsVersion },

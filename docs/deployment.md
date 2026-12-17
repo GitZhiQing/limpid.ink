@@ -22,7 +22,7 @@
 
 | 场景 | 内存 | 说明 |
 | --- | --- | --- |
-| 运行，空闲 | 约 90 MB | 单个 Node 进程 |
+| 运行，空闲 | 约 90 MB | 单个 Node 进程；加载 IP 属地库后另占约 120 MiB |
 | 运行，处理图片时 | 约 200 MB，峰值约 400 MB | 上传接近上限（4000 万像素）的照片并生成多种尺寸时。应用同时最多处理两张图片，一次粘贴再多张，峰值也不会跟着涨。峰值取自容器的 cgroup 记录，包含可回收的文件缓存 |
 | 在服务器上构建镜像 | 至少 1 GB | 只有自己构建时才需要。8 核机器上，1 GB 上限能完成构建，768 MB 时构建进程被系统杀掉 |
 
@@ -47,6 +47,8 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 ```
 
 目录要先建好并交给 uid 1000：不存在的目录会被 Docker 以 root 身份创建，应用写不进去，启动时会提示无法打开数据目录锁。不要对数据卷执行 `docker compose down -v` 或 `prune`。
+
+数据卷根目录默认由应用自动保存登录设备用的离线 IP 属地库 `dbip-city-lite.mmdb`（见[登录设备的 IP 属地](#登录设备的-ip-属地)）。它不随仓库、镜像或博客备份分发；升级镜像不会删除它，迁移到新的数据卷或宿主机目录时会自动重新下载，不能联网时需手动放置。
 
 ## 4. 首次启动
 
@@ -85,6 +87,7 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 
 5. 浏览器打开 `/admin`，创建唯一的作者账号。这个页面先到先得，启动后请立即完成；账号创建后页面关闭，以后从登录页进入。
 6. 把 `LIMPID_INITIALIZE_DATABASE` 改回 `0`。它只用于第一次在空数据卷上建库；数据卷挂错时，应用会拒绝启动，而不是建一个空站点。
+7. 登录设备的 IP 属地默认开启：应用启动后会把 DB-IP 城市库自动下载到数据卷根目录 `/app/data/dbip-city-lite.mmdb`，缺失或过期时自动补齐，并按月更新，无需手动安装。服务器不能访问 `download.db-ip.com` 时，可设 `LIMPID_AUTO_IP_DATABASE=0` 并按[登录设备的 IP 属地](#登录设备的-ip-属地)手动放置；自动化部署无需额外安装步骤，但应确认容器可联网或文件已就位。
 
 忘记密码时在服务器上重设，同时让所有设备退出登录：
 
@@ -113,20 +116,38 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 - **IP 为空**：密钥没对上，或 Caddy 没带这两个头。此时应用把所有请求当作来源不明：登录限流全站共用一个计数，会话不记录 IP。核对 Caddy 环境变量里的值和 proxy-secret 文件内容是否一致（注意不要多出换行）。
 - **显示的是 CDN 的地址**：前面还有 CDN（例如 Cloudflare 代理）时，Caddy 直接看到的是 CDN。在 Caddy 全局配置的 `servers` 里用 `trusted_proxies` 列出 CDN 的地址段（Cloudflare 再加 `client_ip_headers CF-Connecting-IP`），`{client_ip}` 就会变成访客的地址。写法见 `deploy/Caddyfile.example` 开头的注释。应用这边不用改。
 
-### 登录设备的 IP 属地（可选）
+### 登录设备的 IP 属地
 
-登录设备只根据会话已有的 IP 显示网络出口属地，不是设备实时位置。没有公网 IP、使用代理或移动网络时，可能无法识别或与实际所在城市不同。不会查询在线服务，网站访问统计也不用这个库。
+**默认开启，无需手动安装。** 仓库、镜像和博客备份不带这个库；应用会把 DB-IP City Lite 城市库自动下载到数据卷根目录 `/app/data/dbip-city-lite.mmdb`（从源码运行时是项目根目录的 `data/`），并在跨月后自动更新。升级镜像不会删除数据卷里的文件；更换数据卷或宿主机目录后会自动重新下载。
+
+登录设备只根据会话已有的 IP 显示网络出口属地，不是设备实时位置。没有公网 IP、使用代理或移动网络时，可能无法识别或与实际所在城市不同。属地匹配完全在本机进行，不会把 IP 发给第三方；自动下载只会匿名获取 `https://download.db-ip.com/free/dbip-city-lite-YYYY-MM.mmdb.gz` 这个静态数据库文件，不携带站点或访客信息。
+
+文件位置固定如下，**不要放进 `current/`**：
+
+```text
+/app/data/                       数据卷根目录（命名卷 blog_data 或 LIMPID_DATA_VOLUME）
+├── dbip-city-lite.mmdb          自动下载或手动放置的 IP 属地库
+└── current/
+    └── blog.sqlite              博客数据库在这里，IP 库不放在这里
+```
+
+- **自动下载**：应用启动后若缺少库会在后台下载；首次打开「账号 → 登录设备」且存在公网登录 IP 时如仍未完成会再等待最多 15 秒。下载约 60 MB，解压后约 120 MiB，加载后按需占用约 120 MiB 内存；下载未完成会继续在后台进行，完成后刷新页面即可。服务端读库缓存 60 秒。库内发布日期进入新月份后，后续查询会在后台下载新月版本。下载或校验失败时继续使用旧库或只显示原 IP，10 分钟后重试，不影响设备退出等操作。下载的文件写在数据目录，容器保持只读根文件系统也能工作。
+- **关闭自动下载或服务器不能联网**：在 `deploy/compose.env` 设置 `LIMPID_AUTO_IP_DATABASE=0`，再手动放置文件。也能在开启自动下载时手动放库：当月文件不会被覆盖，过期后由应用更新。
+
+手动安装或更新时：
 
 1. 在 [DB-IP City Lite 下载页](https://db-ip.com/db/download/ip-to-city-lite) 选择 **MMDB** 版本，解压 `.mmdb.gz`，按下载页核对解压后文件的 SHA1。不要使用 CSV、压缩包或其他类型的库。
-2. 将解压文件命名为 `dbip-city-lite.mmdb`。从源码运行时放在项目根目录的 `data/` 下；用 Docker 时放在数据卷根目录 `/app/data/` 下（不是 `current/`）。文件需对运行用户可读。使用命名卷时，首次安装可在项目根目录执行：
+2. 将解压文件命名为 `dbip-city-lite.mmdb`，放到数据卷根目录 `/app/data/dbip-city-lite.mmdb`，文件需对运行用户（uid 1000）可读。使用命名卷时在项目根目录执行并核对：
 
    ```bash
    docker compose --env-file deploy/compose.env -f compose.yaml cp ./data/dbip-city-lite.mmdb app:/app/data/dbip-city-lite.mmdb
+   docker compose --env-file deploy/compose.env -f compose.yaml exec app ls -l /app/data/dbip-city-lite.mmdb
    ```
 
-3. 打开「账号 → 登录设备」。公网首次查询时才加载文件，按需占用约一个解压文件大小的内存（约 120 MiB，随版本变化），服务端读库缓存 60 秒。缺失、损坏或无匹配时保留原 IP，不影响设备退出等操作。更新时先校验新文件，再完整替换，等缓存失效后刷新页面即可。数据库按月发布，应用不会自行联网更新。
+   使用宿主机目录挂载（设置了 `LIMPID_DATA_VOLUME`）时，直接把文件放到宿主机数据根目录，例如 `/srv/limpid/data/dbip-city-lite.mmdb`。上面的 `ls -l` 应能列出文件且其他用户有读权限；没有时执行 `docker compose --env-file deploy/compose.env -f compose.yaml exec -u 0 app chmod 644 /app/data/dbip-city-lite.mmdb`。
+3. 打开「账号 → 登录设备」，公网 IP 前应显示属地（如 `中国香港 103.151.172.34`），表格下方出现“IP 属地仅供参考。数据来自 DB-IP”。更新库时先校验新文件，再完整替换，最多等 60 秒（读库缓存）或重启应用后刷新页面。缺失、损坏、路径放错或无匹配时只保留原 IP，不影响设备退出等操作。数据库按月发布。
 
-数据来自 [DB-IP](https://db-ip.com/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。应用只在展示时做地名中文匹配，不修改原库；使用结果的页面需保留来源链接。离线文件不随仓库、镜像或博客备份分发，迁移到新环境时可重新安装。
+数据来自 [DB-IP](https://db-ip.com/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。应用只在展示时做地名中文匹配，不修改原库；使用结果的页面需保留来源链接。离线文件不随仓库、镜像或博客备份分发。
 
 ## 6. 升级与迁移
 
@@ -142,6 +163,8 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
    ```
 
 旧镜像会留在本机，回滚时把版本号改回去、恢复配套的数据即可；镜像和数据要配套，不要混用。
+
+4. 升级后核对登录设备的 IP 属地：打开「账号」确认显示属地和 DB-IP 来源。默认自动下载的库保存在数据卷根目录 `/app/data/dbip-city-lite.mmdb`（**不是** `/app/data/current/`），正常升级不会删除；缺失或过期时应用会自动下载，最多等 15 秒后刷新。若关闭了自动下载（`LIMPID_AUTO_IP_DATABASE=0`），按[登录设备的 IP 属地](#登录设备的-ip-属地)手动放置。自动化部署无需额外安装步骤，但应确认容器能访问 `download.db-ip.com` 或文件已就位。
 
 新版本需要迁移数据库时，应用会拒绝启动并说明原因，不会悄悄改表。两种迁移方式任选：
 

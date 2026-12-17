@@ -57,7 +57,7 @@ export default async function globalSetup() {
     env: {
       ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", LIMPID_DIST_DIR: directory,
       APP_URL: origin, DATABASE_PATH: databasePath, AUTH_SECRET: secrets.E2E_AUTH_SECRET,
-      BACKUP_ROOT: path.join(run, "backups"), RESTORE_ROOT: path.join(run, "restore-checks")
+      BACKUP_ROOT: path.join(run, "backups"), RESTORE_ROOT: path.join(run, "restore-checks"), LIMPID_AUTO_IP_DATABASE: "0"
     },
     stdio: ["ignore", output, output]
   });

@@ -1,8 +1,9 @@
 /// <reference types="vitest/globals" />
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import type { SessionList } from "../src/lib/maintenance";
-import { readCityDatabase, regionLabel, withSessionRegions } from "../src/server/session-region";
+import { cityDatabaseMonths, cityDatabaseStale, cityDatabaseUrl, downloadCityDatabase, readCityDatabase, regionLabel, withSessionRegions } from "../src/server/session-region";
 import { scratch } from "./support/scratch";
 
 const china = (province: string, city: string) => ({
@@ -66,4 +67,37 @@ it("缺少或损坏的可选库不影响读取原 IP", async () => {
   const devices = await withSessionRegions(list("8.8.8.8", "127.0.0.1"), load);
   expect(devices.items[0]).toMatchObject({ ipAddress: "8.8.8.8", ipRegion: null, current: true });
   expect(devices.items[1].ipRegion?.label).toBe("本机");
+});
+
+it("按 UTC 月份生成 DB-IP 月度地址，跨年回退上个月", () => {
+  const now = new Date("2026-12-17T12:00:00Z");
+  expect(cityDatabaseMonths(now, false)).toEqual(["2026-12"]);
+  expect(cityDatabaseMonths(now, true)).toEqual(["2026-12", "2026-11"]);
+  expect(cityDatabaseMonths(new Date("2027-01-01T00:00:00Z"), true)).toEqual(["2027-01", "2026-12"]);
+  expect(cityDatabaseUrl("2026-12")).toBe("https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz");
+  expect(cityDatabaseStale(new Date("2026-11-01T00:00:00Z"), now)).toBe(true);
+  expect(cityDatabaseStale(new Date("2026-12-01T00:00:00Z"), now)).toBe(false);
+  expect(cityDatabaseStale(undefined, now)).toBe(false);
+});
+
+it("自动下载解压校验后原子替换属地库，404 不写文件，失败不破坏旧库", async () => {
+  const directory = path.join(scratch("session-region-download"), "data");
+  const file = path.join(directory, "dbip-city-lite.mmdb");
+  const body = gzipSync(Buffer.from("dbip-city-lite-data"));
+  const requested: string[] = [];
+  const fetchImpl = (async (input: string | URL | Request) => {
+    requested.push(String(input));
+    return String(input).includes("2026-12") ? new Response(null, { status: 404 }) : new Response(new Uint8Array(body), { status: 200 });
+  }) as typeof fetch;
+  const validate = async (filename: string) => readFileSync(filename, "utf8") === "dbip-city-lite-data" ? () => null : null;
+  expect(await downloadCityDatabase({ file, month: "2026-12", fetchImpl, validate })).toBe(false);
+  expect(requested[0]).toBe("https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz");
+  expect(existsSync(file)).toBe(false);
+  expect(await downloadCityDatabase({ file, month: "2026-11", fetchImpl, validate })).toBe(true);
+  expect(readFileSync(file, "utf8")).toBe("dbip-city-lite-data");
+  writeFileSync(file, "old-db");
+  const broken = (async () => new Response(new Uint8Array(gzipSync(Buffer.from("broken"))), { status: 200 })) as typeof fetch;
+  await expect(downloadCityDatabase({ file, month: "2026-12", fetchImpl: broken, validate })).rejects.toThrow("不是有效的");
+  expect(readFileSync(file, "utf8")).toBe("old-db");
+  expect(readdirSync(directory)).toEqual(["dbip-city-lite.mmdb"]);
 });

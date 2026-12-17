@@ -11,6 +11,7 @@ const schema = z.object({
   LIMPID_LOCAL_DEVELOPMENT: z.enum(["0", "1"]).default("0"),
   // 0 keeps search engines out: robots.txt disallows everything and public pages say noindex.
   LIMPID_ALLOW_INDEXING: z.enum(["0", "1"]).default("1"),
+  LIMPID_AUTO_IP_DATABASE: z.enum(["0", "1"]).default("1"),
   MEDIA_QUOTA_BYTES: z.coerce.number().int().positive().max(100 * 1024 ** 3).default(2 * 1024 ** 3),
   BACKUP_ROOT: z.string().min(1).default("data/backups"),
   RESTORE_ROOT: z.string().min(1).optional()
@@ -60,6 +61,7 @@ export function readConfig(environment: Record<string, string | undefined> = pro
     trustProxy,
     proxySecret: parsed.data.PROXY_SECRET,
     allowIndexing: parsed.data.LIMPID_ALLOW_INDEXING === "1",
+    autoIpDatabase: parsed.data.LIMPID_AUTO_IP_DATABASE === "1",
     mediaQuotaBytes: parsed.data.MEDIA_QUOTA_BYTES,
     backupRoot: path.resolve(parsed.data.BACKUP_ROOT),
     restoreRoot: path.resolve(parsed.data.RESTORE_ROOT ?? (localDevelopment ? "data/development/restore-checks" : "data/restore-checks"))
