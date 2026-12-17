@@ -262,9 +262,11 @@ export const pageViewPeriods = sqliteTable("page_view_periods", {
 
 export const pageViewsDaily = sqliteTable("page_views_daily", {
   day: text("day").notNull(), pageType: text("page_type").notNull(), pageId: text("page_id").notNull(),
+  visitor: text("visitor", { enum: ["reader", "owner"] }).notNull(),
   views: integer("views").notNull()
 }, table => [
-  primaryKey({ columns: [table.day, table.pageType, table.pageId] }),
+  primaryKey({ columns: [table.day, table.pageType, table.pageId, table.visitor] }),
+  check("visitor_valid", sql`${table.visitor} IN ('reader', 'owner')`),
   check("page_type_valid", sql`${table.pageType} IN ('home', 'archive', 'about', 'moments', 'moment', 'article')`),
   check("views_positive", sql`${table.views} > 0`)
 ]);

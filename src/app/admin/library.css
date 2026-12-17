@@ -67,6 +67,8 @@
 .lk-visit-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0; color: var(--lk-ink-2); font-size: 13px; }
 .lk-visit-totals > div + div { border-left: 1px solid var(--lk-line); padding-left: clamp(8px, 2vw, 40px); }
 .lk-visit-totals dd { color: var(--lk-ink); margin: 4px 0 0; font: 600 clamp(20px, 3vw, 26px)/1.35 var(--font-sans); overflow-wrap: anywhere; }
+.lk-visit-owner { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: -6px 0 18px; color: var(--lk-ink-2); font-size: 13px; }
+.lk-visit-owner strong { margin-left: auto; color: var(--lk-ink); font-weight: 600; white-space: nowrap; }
 .lk-visit-scroll { overflow-x: auto; scrollbar-width: thin; margin: 8px -3px 16px; padding: 3px; }
 .lk-visit-bars { display: flex; width: 100%; padding-bottom: 24px; }
 .lk-visit-bars button { position: relative; display: flex; align-items: end; justify-content: center; flex: 1 0 22px; padding: 0; height: 112px; border-bottom: 1px solid var(--lk-line); }

@@ -22,6 +22,11 @@ test("网站访问：只记录读者可见的页面，可查看单日热门文�
     await navigate();
     expect((await response).status()).toBe(204);
   };
+  const ownerVisit = async (navigate: () => Promise<unknown>) => {
+    const response = page.waitForResponse(`${origin}/api/views`);
+    await navigate();
+    expect((await response).status()).toBe(204);
+  };
   const report = { headers: sameOrigin, data: { type: "home" } };
   try {
     await page.goto("/admin/data");
@@ -34,8 +39,9 @@ test("网站访问：只记录读者可见的页面，可查看单日热门文�
     await toggle.check(); await save();
     expect((await request.post("/api/views", { data: report.data })).status()).toBe(403);
     expect((await request.post("/api/views", { headers: sameOrigin, data: { type: "home", views: 10 } })).status()).toBe(400);
+    expect((await admin.post("/api/views", { headers: sameOrigin, data: { type: "home", visitor: "owner" } })).status()).toBe(400);
     expect((await admin.post("/api/views", report)).status()).toBe(204);
-    await page.goto(`/posts/${slug}`);
+    await ownerVisit(() => page.goto(`/posts/${slug}`));
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await visit(() => reader.goto(`${origin}/`));
     await visit(() => reader.getByRole("link", { name: "归档", exact: true }).click());
@@ -49,10 +55,16 @@ test("网站访问：只记录读者可见的页面，可查看单日热门文�
     expect(views).toEqual([{ type: "home" }, { type: "archive" }, { type: "article", slug }, { type: "article", slug }, { type: "about" }]);
     await page.goto("/admin/data");
     await expect(stats.locator("dd")).toHaveText(["5", "2", "5"]);
+    const ownerVisits = stats.locator(".lk-visit-owner");
+    await expect(ownerVisits).toContainText("作者访问");
+    await expect(ownerVisits).not.toContainText("不计入上方统计");
+    await expect(ownerVisits).toHaveAttribute("title", "作者登录后的访问，不计入上方统计");
+    await expect(ownerVisits).toContainText("2 次");
     await expect(stats.locator(".lk-visit-bars button")).toHaveCount(30);
     await stats.getByRole("button", { name: "近 7 天" }).click();
     const bars = stats.locator(".lk-visit-bars button");
     await expect(bars).toHaveCount(7);
+    await expect(ownerVisits).toContainText("2 次");
     await bars.last().click();
     await expect(stats.getByRole("link", { name: title })).toHaveAttribute("href", `/posts/${slug}`);
     await expect(stats.getByRole("listitem")).toContainText("2 次");
@@ -70,6 +82,7 @@ test("网站访问：只记录读者可见的页面，可查看单日热门文�
     await page.goto("/admin/data");
     await expect(stats).toContainText("统计已关闭");
     await expect(stats.locator("dd")).toHaveText(["5", "2", "5"]);
+    await expect(ownerVisits).toContainText("2 次");
   } finally {
     await reader.close();
     const current = await (await admin.get("/api/admin/settings")).json();

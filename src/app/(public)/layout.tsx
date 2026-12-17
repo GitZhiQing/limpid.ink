@@ -21,6 +21,6 @@ export default async function PublicLayout({ children }: { children: React.React
     <div className="brand"><Link href="/" prefetch className="brand-name">{values.title}</Link></div>
     <Navigation />
   </div></header><main className="reader-main" id="main-content">{children}</main>
-    {values.pageViews && !owner && <PageViewTracker />}
+    {values.pageViews && <PageViewTracker />}
   </div>;
 }
