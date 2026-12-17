@@ -10,7 +10,7 @@ export function LineBreakOptions({ value, onChange, disabled }: {
 }) {
   const helpId = useId();
   return <label className="lk-break-options">
-    <span>{lineBreakLabel}<small id={helpId}>开启后，单个换行视为空格，空行分段。</small></span>
+    <span>{lineBreakLabel}<small id={helpId}>单个换行视为空格，空行分段。</small></span>
     <input type="checkbox" role="switch" className="lk-switch" aria-label={lineBreakLabel} aria-describedby={helpId}
       checked={value === "strict"} disabled={disabled} onChange={event => onChange(event.target.checked ? "strict" : "preserve")} />
   </label>;

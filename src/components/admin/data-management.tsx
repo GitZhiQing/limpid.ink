@@ -35,10 +35,9 @@ export function DataManagement({ unsaved }: { unsaved: boolean }) {
     <div className="lk-data-action">
       <div>
         <h3>导出内容</h3>
-        <p className="settings-help">下载文章草稿、公开版及配图，含回收站文章，不含小记。</p>
         {download.error && <p className="error" role="alert">{download.error.message}</p>}
       </div>
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => download.mutate()}>{download.isPending ? "正在打包…" : "导出 Markdown"}</button>
+      <button type="button" className="btn btn-secondary" disabled={busy} title="下载文章草稿、公开版及配图；含回收站文章，不含小记" onClick={() => download.mutate()}>{download.isPending ? "正在打包…" : "导出 Markdown"}</button>
     </div>
     <div className="lk-data-action">
       <div>

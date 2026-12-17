@@ -173,9 +173,8 @@
 .home-pinned-row[data-dragging] .home-pinned-handle { cursor: grabbing; }
 .home-pinned-empty { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; }
 .settings-field > :is(input:not(.w-num), textarea, select) { width: 100%; }
-.settings-help, .settings-lead { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; }
-.settings-lead { font-size: var(--fs-sm); }
-:is(.settings-help, .settings-lead) code { font-family: var(--font-mono); }
+.settings-help { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; }
+.settings-help code { font-family: var(--font-mono); }
 .settings-field > .form-error { margin: 0; }
 .checklist { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; color: var(--admin-text-2); font-size: var(--fs-xs); list-style: none; }
 .checklist li::before { content: "○"; display: inline-block; width: 16px; color: var(--color-placeholder); }
@@ -225,7 +224,7 @@
 .account-forms :is(.admin-notice, .management-error) { margin: 0; padding: 0; border: none; background: none; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .account-forms .management-error { color: var(--lk-danger); }
 .account-signout { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--lk-line); }
-.account-signout h2 { margin: 0 0 4px; font: 600 15px/1.5 var(--font-sans); }
+.account-signout h2 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
 .account-workspace :is(input, button, summary) { scroll-margin-block: 68px 80px; }
 
 

@@ -70,7 +70,7 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
   const emailBusy = emailForm.formState.isSubmitting, passwordBusy = passwordForm.formState.isSubmitting;
   const characters = [...(password ?? "")].length;
   return <section className="management-workspace account-workspace">
-    <PageHeading title="账号" summary="修改邮箱或密码后，当前设备保持登录，其他设备需要重新登录。" />
+    <PageHeading title="账号" />
     <div className="account-forms">
       <form onSubmit={changeEmail} noValidate aria-labelledby="account-email-title" onChange={() => { if (feedback?.form === "email") setFeedback(null); }}>
         <Card title={<span id="account-email-title">登录邮箱</span>}>
@@ -85,7 +85,6 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
             <Field id="account-email-password" label="当前密码" error={emailErrors.currentPassword?.message}>
               <input type="password" autoComplete="current-password" {...emailForm.register("currentPassword")} disabled={emailBusy} />
             </Field>
-            <p className="settings-help">邮箱仅用于登录后台，不会公开。</p>
             <div className="account-actions"><button className="btn btn-secondary" type="submit" disabled={emailBusy}>{emailBusy ? "修改中…" : "修改邮箱"}</button></div>
             {message("email")}
           </div>
@@ -116,7 +115,7 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
     </div>
     <SettingsSessions />
     <section className="account-signout">
-      <div><h2>当前设备</h2><p className="settings-lead">退出后，其他设备仍保持登录。</p></div>
+      <h2>当前设备</h2>
       <LogoutButton />
     </section>
   </section>;

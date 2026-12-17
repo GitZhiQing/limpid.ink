@@ -14,9 +14,9 @@ export default async function DataPage() {
     <header className="lk-page-head"><h1>数据</h1><time>{days.at(-1)?.day.replaceAll("-", ".")}</time></header>
     <div className="lk-totals">
       <Link href="/admin/posts">全部文章<Icon name="next" /><strong>{articles.all}</strong><small>{articles.published + articles.changed} 篇已发布 · {articles.draft} 篇草稿</small></Link>
-      <div>累计字数<strong>{characters.toLocaleString("zh-CN")}</strong><small>按当前文章正文统计</small></div>
-      <Link href="/admin/moments">小记<Icon name="next" /><strong>{moments}</strong><small>包含仅自己可见的小记</small></Link>
-      <Link href="/admin/media">素材<Icon name="next" /><strong>{media}</strong><small>不含回收站中的图片</small></Link>
+      <div title="按当前文章正文统计">累计字数<strong>{characters.toLocaleString("zh-CN")}</strong></div>
+      <Link href="/admin/moments" title="包含仅自己可见的小记">小记<Icon name="next" /><strong>{moments}</strong></Link>
+      <Link href="/admin/media" title="不含回收站中的图片">素材<Icon name="next" /><strong>{media}</strong></Link>
     </div>
     <WritingCalendar days={days} />
     <WebsiteVisits stats={visitStats()} />

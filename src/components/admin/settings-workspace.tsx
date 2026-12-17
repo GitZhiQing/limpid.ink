@@ -64,10 +64,11 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
     catch (failure) { setError(failure instanceof Error ? failure.message : "加载失败。"); }
   }
   const errors = form.formState.errors;
-  // Each control is described by its help line, and by its error while there is one.
-  const field = (name: Field) => {
+  // A control is described by its help line (when it has one) and by its error while there is one.
+  const field = (name: Field, help = true) => {
     const id = `settings-${name}`;
-    return { ...form.register(name, name === "homeRecentCount" ? { valueAsNumber: true } : undefined), id, disabled: save.isPending, "aria-invalid": !!errors[name] || undefined, "aria-describedby": `${id}-help${errors[name] ? ` ${id}-error` : ""}` };
+    const described = [help && `${id}-help`, errors[name] && `${id}-error`].filter(Boolean).join(" ");
+    return { ...form.register(name, name === "homeRecentCount" ? { valueAsNumber: true } : undefined), id, disabled: save.isPending, "aria-invalid": !!errors[name] || undefined, "aria-describedby": described || undefined };
   };
   const characters = length(description);
 
@@ -75,8 +76,8 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
     <PageHeading title="设置" />
     <Card title="基本信息">
       <div className="settings-fields">
-        <FormField label="站名" htmlFor="settings-title" help="显示在每页左上角、浏览器标签和 RSS 频道名。" error={errors.title?.message}>
-          <input {...field("title")} maxLength={40} />
+        <FormField label="站名" htmlFor="settings-title" error={errors.title?.message}>
+          <input {...field("title", false)} maxLength={40} />
         </FormField>
         <FormField label="站点描述" htmlFor="settings-description" error={errors.description?.message}
           help={`页面上看不到，用于搜索结果和 RSS。${characters > 80 ? `现在 ${characters} 字，搜索结果通常只显示前 80 字左右。` : ""}`}>
@@ -84,12 +85,12 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
         </FormField>
         <div id="writing"><LineBreakOptions value={lineBreaks} onChange={value => choose("lineBreaks", value)} disabled={save.isPending} /></div>
         <label id="comments" className="lk-break-options">
-          <span>全站评论<small id="comments-help">开启后，默认允许访客在已发布的文章下评论。可在文章编辑器的“更多操作”中单独关闭。关闭全站评论会收起评论区，保留已有评论和单篇设置。</small></span>
+          <span>全站评论<small id="comments-help">访客可在已发布文章下评论；关闭后保留已有评论和单篇设置。</small></span>
           <input type="checkbox" role="switch" className="lk-switch" aria-label="全站评论" aria-describedby="comments-help"
             {...form.register("commentsEnabled")} disabled={save.isPending} />
         </label>
         <label id="views" className="lk-break-options">
-          <span>网站访问统计<small id="views-help">只统计公开页面的浏览次数，不识别读者，不计入已登录的博主。关闭后保留历史数据。</small></span>
+          <span>网站访问统计<small id="views-help">只统计公开页面，不识别读者；关闭后保留历史数据。</small></span>
           <input type="checkbox" role="switch" className="lk-switch" aria-label="网站访问统计" aria-describedby="views-help"
             {...form.register("pageViews")} disabled={save.isPending} />
         </label>
@@ -98,17 +99,16 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
     <Card title="首页" id="home">
       <div className="settings-fields">
         {/* How the rest are ordered and how many, read as one line: "按 [更新时间|发布时间] 列 [5] 篇". */}
-        <div className="settings-field" role="group" aria-labelledby="settings-rest-label" aria-describedby="settings-homeRecentCount-help">
+        <div className="settings-field" role="group" aria-labelledby="settings-rest-label">
           <span className="settings-label" id="settings-rest-label">其余文章</span>
           <div className="settings-inline">
             <span aria-hidden="true">按</span>
             <FilterChips<HomeOrder> label="文章排序" value={homeOrder ?? "updated"} options={homeOrders} onChange={value => { if (!save.isPending) choose("homeOrder", value); }} />
             <span aria-hidden="true">从新到旧，列</span>
             <label className="sr-only" htmlFor="settings-homeRecentCount">文章数量</label>
-            <input className="w-num" type="number" min={1} max={30} {...field("homeRecentCount")} />
+            <input className="w-num" type="number" min={1} max={30} {...field("homeRecentCount", false)} />
             <span aria-hidden="true">篇</span>
           </div>
-          <p className="settings-help" id="settings-homeRecentCount-help">排在置顶文章之后，可列 1–30 篇，首页显示所选的日期。</p>
           {errors.homeRecentCount && <p className="form-error" id="settings-homeRecentCount-error">{errors.homeRecentCount.message}</p>}
         </div>
         <div className="settings-field" role="group" aria-labelledby="settings-pinned-label">
