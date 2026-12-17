@@ -71,7 +71,7 @@ describe("后台搜索", () => {
     for (const list of [result.articles, result.moments, result.categories, result.tags, result.media]) expect(list.length).toBeLessThanOrEqual(SEARCH_LIMIT);
     expect(searchAdmin("字".repeat(500), owner, context).query.length).toBe(100);
   });
-  it("不是博主时拒绝", () => {
+  it("不是作者时拒绝", () => {
     expect(() => searchAdmin("备份", "someone-else", context)).toThrow(expect.objectContaining({ status: 403 }));
   });
 });

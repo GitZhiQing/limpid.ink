@@ -50,7 +50,7 @@ describe("后台账号页修改邮箱和密码", () => {
     expect((await signIn(email, replacement)).status).toBe(200);
     expect(context.sqlite.prepare("SELECT password FROM accounts").get()).not.toEqual({ password: replacement });
   });
-  it("当前密码错误、邮箱未变、规则不符或非博主时不修改任何东西", async () => {
+  it("当前密码错误、邮箱未变、规则不符或非作者时不修改任何东西", async () => {
     const service = accountService(context);
     await expect(service.change({ action: "email", email: "new@example.test", currentPassword: "wrong-password" }, ownerId, "s")).rejects.toMatchObject({ status: 403, code: "WRONG_PASSWORD" });
     await expect(service.change({ action: "email", email: "OWNER@example.test", currentPassword: password }, ownerId, "s")).rejects.toMatchObject({ status: 400, code: "EMAIL_UNCHANGED" });

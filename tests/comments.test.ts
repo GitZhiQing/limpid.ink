@@ -81,10 +81,10 @@ it("全站开关优先，保留单篇选择；文章撤回、彻底删除与评�
 
 it("评论和引用按当前权限读取，名字相同不能代替作者身份，跨文章不允许回复", () => {
   toggle(true); publish("first"); publish("second");
-  const { id } = comments.create("first", { name: "某位读者", markdown: "只给博主", visibility: "private" }, a);
+  const { id } = comments.create("first", { name: "某位读者", markdown: "只给作者", visibility: "private" }, a);
   expect(comments.list("first", a).items[0]).toMatchObject({ mine: true, visibility: "private" });
   expect(comments.list("first", b)).toMatchObject({ total: 0, items: [] });
-  expect(comments.manage(owner, "private").items[0].markdown).toBe("只给博主");
+  expect(comments.manage(owner, "private").items[0].markdown).toBe("只给作者");
   expect(() => comments.moderate({ id, action: "pin" }, owner)).toThrow("只能置顶");
   const reply = { name: "同学", markdown: "我也认为", parentId: id };
   expect(() => comments.create("first", reply, b)).toThrow("不可用");
@@ -93,13 +93,13 @@ it("评论和引用按当前权限读取，名字相同不能代替作者身份�
   expect(() => comments.create("second", reply, b)).toThrow("不可用");
   expect(() => comments.setVisibility("second", { id, visibility: "private" }, a)).toThrow("归属");
   const child = comments.create("first", reply, b);
-  expect(comments.list("first", b).items.find(item => item.id === child.id)?.replyTo).toEqual({ name: "某位读者", excerpt: "只给博主" });
+  expect(comments.list("first", b).items.find(item => item.id === child.id)?.replyTo).toEqual({ name: "某位读者", excerpt: "只给作者" });
   comments.moderate({ id, action: "pin" }, owner);
   expect(comments.list("first", b).items[0]).toMatchObject({ id, mine: false, pinned: true });
   comments.setVisibility("first", { id, visibility: "private" }, a);
   const reader = comments.list("first", b);
   expect(reader).toMatchObject({ total: 1, items: [{ id: child.id, visibility: "public", replyTo: null }] });
-  expect(JSON.stringify(reader)).not.toMatch(/某位读者|只给博主|authorHash|visitor-a|visitor-b/);
+  expect(JSON.stringify(reader)).not.toMatch(/某位读者|只给作者|authorHash|visitor-a|visitor-b/);
   expect(comments.manage(owner).counts).toEqual({ all: 2, public: 1, private: 1, hidden: 0, pinned: 0 });
   expect(JSON.stringify(comments.manage(owner))).not.toContain("authorHash");
 });

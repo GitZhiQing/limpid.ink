@@ -11,7 +11,7 @@ import { FilterChips, PageHeading, Toolbar } from "./admin-page";
 import { Pager } from "./pager";
 import { useToast } from "./ui/toast";
 
-const filters: [CommentFilter, string][] = [["all", "全部"], ["public", "公开"], ["private", "仅博主可见"], ["hidden", "已隐藏"], ["pinned", "已置顶"]];
+const filters: [CommentFilter, string][] = [["all", "全部"], ["public", "公开"], ["private", "仅作者可见"], ["hidden", "已隐藏"], ["pinned", "已置顶"]];
 const actions = { hide: "隐藏", show: "取消隐藏", pin: "置顶", unpin: "取消置顶", delete: "删除" };
 
 export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
@@ -34,9 +34,7 @@ export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
   const { data } = query;
   const busy = update.isPending;
   return <section className="lk-page lk-comments">
-    <PageHeading title="评论" summary={<>
-      <Link href="/admin/settings/site#comments">全站评论{(data ?? initial).enabled ? "已开启" : "已关闭"}</Link> · 可在文章编辑器的“更多操作”中单独开关。
-    </>} />
+    <PageHeading title="评论" summary={<Link href="/admin/settings/site#comments">全站评论{(data ?? initial).enabled ? "已开启" : "已关闭"}</Link>} />
     <Toolbar label="评论工具">
       <FilterChips<CommentFilter> label="筛选评论" value={filter} onChange={value => { setFilter(value); setPage(1); }}
         options={filters.map(([value, label]) => ({ value, label, count: data?.counts[value] }))} />
@@ -50,7 +48,7 @@ export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
       return <article key={item.id} className="lk-comment">
         <header>
           <strong>{item.name}</strong><time dateTime={item.createdAt}>{fullDateTime(item.createdAt)}</time>
-          <span>{item.visibility === "private" ? "仅博主可见" : "公开"}</span>
+          <span>{item.visibility === "private" ? "仅作者可见" : "公开"}</span>
           {item.hidden && <span>已隐藏</span>}{item.pinned && <span>已置顶</span>}
           <Link href={`/admin/posts/${item.articleId}`}>{item.title}</Link>
         </header>

@@ -26,7 +26,7 @@ async function createAdministrator(context: DatabaseContext, parsed: z.infer<typ
   const now = new Date();
   context.db.transaction(tx => {
     if (tx.select().from(adminOwner).get() || tx.select({ id: user.id }).from(user).get()) {
-      throw conflict("博主账号已经创建，不会重复创建或覆盖。请直接登录。");
+      throw conflict("作者账号已经创建，不会重复创建或覆盖。请直接登录。");
     }
     tx.insert(user).values({ id, name: parsed.name, email: parsed.email, emailVerified: true, createdAt: now, updatedAt: now }).run();
     tx.insert(account).values({

@@ -94,7 +94,7 @@ try {
   compose(["up", "--detach", "--force-recreate", "--no-build", "--wait", "--wait-timeout", "90"]);
   assert.equal((await request("/api/admin/session")).status, 200); assert.equal((await success(`/api/admin/posts/${post.id}`)).draft.markdown, "容器中的私人草稿");
   assert.equal(sha(Buffer.from(await (await request(`/media/${media.id}`)).arrayBuffer())), sha(original));
-  passed("首次启动网页创建博主账号后注册页关闭、公开注册关闭、匿名边界、Markdown发布与配图；重建容器后账号、会话、草稿和原图保留");
+  passed("首次启动网页创建作者账号后注册页关闭、公开注册关闭、匿名边界、Markdown发布与配图；重建容器后账号、会话、草稿和原图保留");
   const backup = await success("/api/admin/backups", "POST", { action: "create" }); assert.equal(backup.verified, true);
   const verifying = compose(["exec", "-T", "app", "node", "ops/backup.mjs", "verify", "--id", backup.item.id]); assert.equal(JSON.parse(verifying).report.database, "ok");
   assert.ok(!("root" in backup));

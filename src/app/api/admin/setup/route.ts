@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     checkWriteOrigin(request);
     const context = getDatabase();
-    if (hasAdministrator(context)) throw conflict("博主账号已经创建，请直接登录。");
+    if (hasAdministrator(context)) throw conflict("作者账号已经创建，请直接登录。");
     limitRequest(context, "admin:setup", 10, 60 * 1000);
     const input = setupSchema.parse(await readJson(request, 8 * 1024));
     await setupAdministrator(context, readConfig(), input);

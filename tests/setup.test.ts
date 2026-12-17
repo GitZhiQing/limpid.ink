@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => context.sqlite.close());
 
-describe("首次启动在网页上创建博主账号", () => {
+describe("首次启动在网页上创建作者账号", () => {
   it("空站点可以创建唯一账号，之后即可正常登录", async () => {
     const password = randomBytes(24).toString("base64url");
     expect(hasAdministrator(context)).toBe(false);

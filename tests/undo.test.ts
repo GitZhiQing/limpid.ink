@@ -160,7 +160,7 @@ describe("撤销的边界", () => {
     expect(after.status).toBe("draft"); expect(after.draft.markdown).toBe("撤销期间又写了一句");
   });
 
-  it("不存在、格式错误或不是博主时拒绝", async () => {
+  it("不存在、格式错误或不是作者时拒绝", async () => {
     const published = publish(written("权限", `owner-${randomUUID().slice(0, 8)}`));
     const undo = undoService(context);
     expect(() => undo.apply(randomUUID(), owner)).toThrow(expect.objectContaining({ status: 404 }));

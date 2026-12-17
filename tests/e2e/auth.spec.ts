@@ -39,7 +39,7 @@ test("精简登录页排版、聚焦尺寸、按需帮助与键盘登录", async
     await page.setViewportSize({ width, height });
     await page.goto("/admin/login");
     await expect(page.locator(".login-help")).toHaveJSProperty("open", false);
-    await expect(page.locator(".login-frame")).not.toContainText("仅博主可登录");
+    await expect(page.locator(".login-frame")).not.toContainText("仅作者可登录");
     await expect(page.locator(".login-help p")).not.toBeVisible();
     await expect(page.getByRole("button", { name: "登录", exact: true })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);

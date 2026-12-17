@@ -29,10 +29,10 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     await content.fill("![图片](/media/test)"); await submit.click();
     await expect(reader.locator("#comments").getByRole("alert")).toContainText("不支持图片");
     await content.fill(`**${message}**`);
-    await reader.getByLabel("仅博主可见").check(); await submit.click();
+    await reader.getByLabel("仅作者可见").check(); await submit.click();
     await expect(first.locator(".comment-content strong")).toHaveText(message);
     await reader.reload();
-    await expect(first).toContainText("仅博主可见");
+    await expect(first).toContainText("仅作者可见");
     expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await other.goto(url);
     await expect(other.getByRole("textbox", { name: "评论内容" })).toBeVisible();
@@ -41,10 +41,10 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     expect(anonymous.headers()["cache-control"]).toContain("no-store");
     expect(await anonymous.json()).toMatchObject({ total: 0, items: [] });
     await page.goto("/admin/comments");
-    await expect(row).toContainText("仅博主可见");
+    await expect(row).toContainText("仅作者可见");
     await expect(row.getByRole("button", { name: "置顶" })).toHaveCount(0);
     await first.getByRole("button", { name: "设为所有人可见" }).click();
-    await expect(first.getByRole("button", { name: "设为仅博主可见" })).toBeVisible();
+    await expect(first.getByRole("button", { name: "设为仅作者可见" })).toBeVisible();
     await other.reload();
     await other.getByRole("button", { name: "回复", exact: true }).click();
     await other.getByRole("textbox", { name: "评论内容" }).fill("多谢分享");
@@ -60,7 +60,7 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     await expect(original.getByRole("button", { name: "取消置顶" })).toBeVisible();
     await reader.reload();
     await expect(reader.locator(".reader-comment").first()).toContainText("[置顶]");
-    await first.filter({ hasNotText: "多谢分享" }).getByRole("button", { name: "设为仅博主可见" }).click();
+    await first.filter({ hasNotText: "多谢分享" }).getByRole("button", { name: "设为仅作者可见" }).click();
     await expect(first.getByRole("button", { name: "设为所有人可见" })).toBeVisible();
     expect(await (await other.request.get(api)).text()).not.toContain(message);
     await page.reload();

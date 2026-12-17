@@ -46,7 +46,7 @@ export function ArticleComments({ slug }: { slug: string }) {
     try {
       await apiRequest(url, { method: item ? "PATCH" : "POST", body: JSON.stringify(body) });
       if (!item) { setMarkdown(""); setReply(null); setPrivateOnly(false); }
-      setNotice(`${item ? "已修改" : "已发表"}，${visibility === "public" ? "所有人可见" : "仅博主和你可见"}。`);
+      setNotice(`${item ? "已修改" : "已发表"}，${visibility === "public" ? "所有人可见" : "仅作者和你可见"}。`);
       setRequest({ page: item ? data?.page ?? 1 : 1 });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "评论未保存，请重试。");
@@ -68,13 +68,12 @@ export function ArticleComments({ slug }: { slug: string }) {
         value={markdown} disabled={saving} onChange={event => setMarkdown(event.target.value)}
         onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); setError("不支持粘贴图片或文件。"); } }}
         onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); setError("不支持拖入图片或文件。"); } }} />
-      <p className="comment-help" id="comment-help">支持 Markdown 加粗、斜体、引用、列表和代码，不支持图片、文件或链接。</p>
+      <p className="comment-help" id="comment-help">支持 Markdown；不支持图片、文件或链接。</p>
       <div className="comment-row comment-submit">
-        <label><input type="checkbox" checked={privateOnly} disabled={saving} onChange={event => setPrivateOnly(event.target.checked)} />仅博主可见</label>
+        <label title="仅作者和你可见；发表后可在此浏览器修改，清除本站 Cookie 后将无法修改。"><input type="checkbox" checked={privateOnly} disabled={saving} onChange={event => setPrivateOnly(event.target.checked)} />仅作者可见</label>
         <span>{markdown.length} / {COMMENT_LIMIT}</span>
         <button type="submit" className="text-button quiet" disabled={busy || !markdown.trim() || !data}>{reply ? "发表回复" : "发表评论"}</button>
       </div>
-      <p className="comment-help">默认公开。发表后可在此浏览器修改可见性，清除本站 Cookie 后将无法修改。</p>
     </form>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <p className="comment-help" role="status">{notice || (loading ? "正在加载评论…" : "")}</p>
@@ -84,7 +83,7 @@ export function ArticleComments({ slug }: { slug: string }) {
         <header className="comment-row">
           {item.pinned && <span>[置顶]</span>}<strong>{item.name}</strong>{item.mine && <span>你</span>}
           <time dateTime={item.createdAt}>{fullDateTime(item.createdAt)}</time>
-          {item.visibility === "private" && <span>仅博主可见</span>}
+          {item.visibility === "private" && <span>仅作者可见</span>}
         </header>
         {item.replyTo && <p className="comment-quote">回复 {item.replyTo.name}：{item.replyTo.excerpt}</p>}
         <div className="comment-content" dangerouslySetInnerHTML={{ __html: item.html }} />
@@ -93,7 +92,7 @@ export function ArticleComments({ slug }: { slug: string }) {
             setReply(item); setNotice(""); setError(""); input.current?.focus(); input.current?.scrollIntoView({ block: "center" });
           }}>回复</button>}
           {item.mine && <button type="button" className="text-button quiet" disabled={busy} onClick={() => void save(item)}>
-            {item.visibility === "public" ? "设为仅博主可见" : "设为所有人可见"}
+            {item.visibility === "public" ? "设为仅作者可见" : "设为所有人可见"}
           </button>}
         </div>
       </article>)}

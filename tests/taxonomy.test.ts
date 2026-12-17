@@ -49,7 +49,7 @@ describe("新建", () => {
     expect(() => service().create({ kind: "category", name: "排版", slug: "design" }, owner)).toThrow("已被别的分类使用");
   });
 
-  it("新分类排在最后；不是博主不能新建", () => {
+  it("新分类排在最后；不是作者不能新建", () => {
     const a = service().create({ kind: "category", name: "乙" }, owner);
     const b = service().create({ kind: "category", name: "甲" }, owner);
     expect(listTaxonomy(context).categories.map(item => item.id)).toEqual([a.id, b.id]);

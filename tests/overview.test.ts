@@ -73,7 +73,7 @@ describe("侧栏计数", () => {
     expect(overview.tagTotal).toBe(SIDEBAR_TAGS + 2);
   });
 
-  it("不是博主时拒绝", () => {
+  it("不是作者时拒绝", () => {
     expect(() => adminOverview("someone-else", context)).toThrow(expect.objectContaining({ status: 403 }));
     expect(() => listTrash("someone-else", context)).toThrow(expect.objectContaining({ status: 403 }));
   });

@@ -44,7 +44,7 @@ it("批量回收遇到在用图片时整批回滚；一次撤销恢复整批，�
   expect(bin()).toHaveLength(2);
 });
 
-it("只接受已确认且版本一致的回收站项目，拒绝空列表、重复、未回收、已恢复和非博主请求", async () => {
+it("只接受已确认且版本一致的回收站项目，拒绝空列表、重复、未回收、已恢复和非作者请求", async () => {
   const svc = mediaService(db), a = await upload(), live = await upload();
   svc.recycle(a.id, a.version, owner);
   const [target] = bin();

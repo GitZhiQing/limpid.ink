@@ -114,7 +114,7 @@ async function main() {
   const mode = process.argv[2];
   if (mode === "dev") return runLocalDevelopment();
   // The owner account is created in the browser on first start (/admin/setup); only recovery stays here.
-  if (mode === "init") throw new AppError(400, "INIT_MOVED", "博主账号改为在网页上创建：启动站点后访问 /admin，首次进入会要求注册。");
+  if (mode === "init") throw new AppError(400, "INIT_MOVED", "作者账号改为在网页上创建：启动站点后访问 /admin，首次进入会要求注册。");
   if (mode !== "reset") throw new AppError(400, "INVALID_COMMAND", "请使用 npm run admin:reset（忘记密码时重设）或 npm run admin:dev。");
   const email = (process.env.ADMIN_EMAIL ?? await prompt("管理员邮箱：")).trim().toLowerCase();
   const passwordFile = process.env.ADMIN_PASSWORD_FILE;

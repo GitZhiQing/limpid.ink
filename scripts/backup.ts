@@ -87,7 +87,7 @@ async function main() {
     if (action === "retention") result = planBackupRetention(await service.allSummaries());
     if (action === "audit" && context) {
       const owner = context.db.select().from(adminOwner).get();
-      if (!owner || owner.developmentOnly !== config.localDevelopment) throw new AppError(403, "ACCOUNT_ENVIRONMENT_MISMATCH", "没有匹配当前环境的博主账号。");
+      if (!owner || owner.developmentOnly !== config.localDevelopment) throw new AppError(403, "ACCOUNT_ENVIRONMENT_MISMATCH", "没有匹配当前环境的作者账号。");
       const { items, page, pages, total } = maintenanceService(context).audits({ page: values.page }, owner.userId);
       result = { page, pages, total, items: items.map(({ createdAt, action, subject }) => ({ createdAt, action: auditLabel(action), subject })) };
     }
