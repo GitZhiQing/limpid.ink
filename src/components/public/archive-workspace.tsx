@@ -19,11 +19,12 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   const [result, setResult] = useState({ href: initialHref, value: initial });
   const [keyword, setKeyword] = useState(filters.q);
   const [hydrated, setHydrated] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const searchSession = useRef(false);
   const composing = useRef(false);
-  const summary = useRef<HTMLParagraphElement>(null);
+  const filterToggle = useRef<HTMLButtonElement>(null);
   const sequence = useRef(0);
   // The server rendered this exact list (and its page number held), so the first effect need not fetch it again.
   const rendered = useRef(initial.page === initialFilters.page);
@@ -77,35 +78,51 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   const shownCategories = [...taxonomy.categories, ...(filters.category && !taxonomy.categories.some(item => item.slug === filters.category) ? [{ id: "unknown", slug: filters.category, name: `未收录：${filters.category}` }] : [])];
   const shownTags = [...taxonomy.tags, ...filters.tags.filter(slug => !taxonomy.tags.some(item => item.slug === slug)).map(slug => ({ id: slug, name: `未收录：${slug}`, slug }))];
   const months = [...new Set([...taxonomy.months, ...(filters.month ? [filters.month] : [])])].sort().reverse();
-  const conditions = [];
-  if (filters.month) conditions.push(`时间：${filters.month}`);
-  if (filters.category) conditions.push(`分类：${shownCategories.find(item => item.slug === filters.category)?.name ?? filters.category}`);
-  if (filters.tags.length) conditions.push(`标签：${filters.tags.map(slug => `#${shownTags.find(item => item.slug === slug)?.name ?? slug}`).join(" ")}`);
-  if (filters.q) conditions.push(`关键词：“${filters.q}”`);
-  const status = [conditions.length ? conditions.join("，") : "未筛选", filters.order === "asc" ? "从旧到新" : "从新到旧", current ? `${current.matched} / ${current.total} 篇` : error ? "读取失败" : "筛选中…"].join("，");
-  useEffect(() => {
-    const element = summary.current;
-    if (!element) return;
-    const resize = () => { element.tabIndex = element.scrollWidth > element.clientWidth + 1 ? 0 : -1; };
-    resize(); const observer = new ResizeObserver(resize); observer.observe(element);
-    return () => observer.disconnect();
-  }, [status]);
+  const active = Boolean(filters.month || filters.category || filters.tags.length || filters.q || filters.order === "asc");
+  const status = current ? `${current.matched} / ${current.total} 篇` : error ? "读取失败" : "筛选中…";
+  function clearFilters() {
+    composing.current = false;
+    setFiltersOpen(false);
+    filterToggle.current?.focus();
+    setKeyword("");
+    navigate({ category: "", tags: [], month: "", q: "", order: "desc", page: 1 });
+  }
+  const filterPanel = <div className="archive-panel" id="archive-panel" onKeyDown={event => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    setFiltersOpen(false);
+    filterToggle.current?.focus();
+  }}>
+    <div className="archive-filters">
+      <label className="form-field">时间<select name="month" value={filters.month} onChange={event => navigate({ month: event.target.value })}><option value="">全部时间</option>{months.map(month => <option key={month} value={month}>{month.replace("-", " 年 ")} 月</option>)}</select></label>
+      <label className="form-field">分类<select name="category" value={filters.category} onChange={event => navigate({ category: event.target.value })}><option value="">全部分类</option>{shownCategories.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+      <label className="form-field">排序<select name="order" value={filters.order} onChange={event => navigate({ order: event.target.value as "asc" | "desc" })}><option value="desc">从新到旧</option><option value="asc">从旧到新</option></select></label>
+    </div>
+    <fieldset className="archive-tags" aria-describedby="archive-tag-help"><legend>标签</legend><p className="sr-only" id="archive-tag-help">可多选，文章须同时包含全部所选标签。再次点击取消，不选表示不限。</p><div className="tag-list">{shownTags.map(tag => hydrated ? <span key={tag.slug}><button type="button" className="tag-chip" aria-pressed={filters.tags.includes(tag.slug)} aria-label={tag.name} onClick={() => navigate({ tags: filters.tags.includes(tag.slug) ? filters.tags.filter(slug => slug !== tag.slug) : [...filters.tags, tag.slug] })}><span className="tag-text"><span className="tag-prefix" aria-hidden="true">#</span>{tag.name}</span></button>{filters.tags.includes(tag.slug) && <input type="hidden" name="tag" value={tag.slug} />}</span> : <label className="tag-chip" key={tag.slug}><input type="checkbox" className="sr-only" name="tag" value={tag.slug} defaultChecked={filters.tags.includes(tag.slug)} /><span className="tag-text"><span className="tag-prefix" aria-hidden="true">#</span>{tag.name}</span></label>)}</div></fieldset>
+    {!hydrated && <div className="archive-submit"><button type="submit" className="text-button quiet">应用筛选</button></div>}
+  </div>;
   return <section><h1 className="page-heading">归档</h1>
     <form action="/archive" method="get" className="archive-form" onSubmit={event => { event.preventDefault(); navigate({ q: keyword }); }}>
       <label className="archive-search form-field">关键词 · 标题与正文<input type="search" enterKeyHint="search" name="q" value={keyword} onChange={event => { setKeyword(event.target.value); if (!composing.current && !(event.nativeEvent as InputEvent).isComposing) navigate({ q: event.target.value }, true); }} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={event => { composing.current = false; setKeyword(event.currentTarget.value); navigate({ q: event.currentTarget.value }, true); }} onBlur={() => { searchSession.current = false; }} onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); navigate({ q: keyword }, true); searchSession.current = false; } }} placeholder="找一篇文章……" autoComplete="off" aria-controls="archive-list" /></label>
-      <details className="archive-more">
-        <summary><span className="disclosure-chevron" aria-hidden="true" />筛选</summary>
-        <div className="archive-panel">
-          <div className="archive-filters">
-            <label className="form-field">时间<select name="month" value={filters.month} onChange={event => navigate({ month: event.target.value })}><option value="">全部时间</option>{months.map(month => <option key={month} value={month}>{month.replace("-", " 年 ")} 月</option>)}</select></label>
-            <label className="form-field">分类<select name="category" value={filters.category} onChange={event => navigate({ category: event.target.value })}><option value="">全部分类</option>{shownCategories.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-            <label className="form-field">排序<select name="order" value={filters.order} onChange={event => navigate({ order: event.target.value as "asc" | "desc" })}><option value="desc">从新到旧</option><option value="asc">从旧到新</option></select></label>
+      {hydrated ? <>
+        <div className="results-toolbar">
+          <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>
+          <div className="archive-actions">
+            <button ref={filterToggle} type="button" className="archive-filter-toggle" aria-expanded={filtersOpen} aria-controls="archive-panel" onClick={() => setFiltersOpen(value => !value)}><span className="disclosure-chevron" aria-hidden="true" />筛选</button>
+            {active && <button type="button" className="text-button quiet" onClick={clearFilters}>清除筛选</button>}
           </div>
-      <fieldset className="archive-tags" aria-describedby="archive-tag-help"><legend>标签（同时匹配）</legend><p className="sr-only" id="archive-tag-help">可多选，文章须同时包含全部所选标签。再次点击取消，不选表示不限。</p><div className="tag-list">{shownTags.map(tag => hydrated ? <span key={tag.slug}><button type="button" className="tag-chip" aria-pressed={filters.tags.includes(tag.slug)} aria-label={tag.name} onClick={() => navigate({ tags: filters.tags.includes(tag.slug) ? filters.tags.filter(slug => slug !== tag.slug) : [...filters.tags, tag.slug] })}><span className="tag-text"><span className="tag-prefix" aria-hidden="true">#</span>{tag.name}</span></button>{filters.tags.includes(tag.slug) && <input type="hidden" name="tag" value={tag.slug} />}</span> : <label className="tag-chip" key={tag.slug}><input type="checkbox" className="sr-only" name="tag" value={tag.slug} defaultChecked={filters.tags.includes(tag.slug)} /><span className="tag-text"><span className="tag-prefix" aria-hidden="true">#</span>{tag.name}</span></label>)}</div></fieldset>
-          {!hydrated && <div className="archive-submit"><button type="submit" className="text-button quiet">应用筛选</button></div>}
         </div>
-      </details>
-      <div className="results-toolbar"><p ref={summary} className="archive-summary" role="status" aria-live="polite" aria-label="当前筛选条件" title={status} onKeyDown={event => { const steps: Record<string, number> = { ArrowLeft: -80, ArrowRight: 80, Home: -event.currentTarget.scrollWidth, End: event.currentTarget.scrollWidth }; if (event.key in steps && !event.ctrlKey && !event.metaKey) { event.preventDefault(); event.currentTarget.scrollLeft += steps[event.key]; } }}>{status}</p>{hydrated ? <button type="button" className="text-button quiet" onClick={() => { composing.current = false; setKeyword(""); navigate({ category: "", tags: [], month: "", q: "", order: "desc", page: 1 }); }}>清除筛选</button> : <Link href="/archive" className="text-button quiet">清除筛选</Link>}</div>
+        {filtersOpen && filterPanel}
+      </> : <>
+        <details className="archive-more">
+          <summary><span className="disclosure-chevron" aria-hidden="true" />筛选</summary>
+          {filterPanel}
+        </details>
+        <div className="results-toolbar">
+          <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>
+          {active && <Link href="/archive" className="text-button quiet">清除筛选</Link>}
+        </div>
+      </>}
     </form>
     {error && <p className="error" role="alert">{error} <button className="text-button quiet" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
     <div id="archive-list" aria-busy={!current && !error}>{current && <PostList items={current.items} label="归档文章" />}</div>
