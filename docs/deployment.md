@@ -83,7 +83,7 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
    docker compose --env-file deploy/compose.env -f compose.yaml up -d
    ```
 
-5. 浏览器打开 `/admin`，创建唯一的博主账号。这个页面先到先得，启动后请立即完成；账号创建后页面关闭，以后从登录页进入。
+5. 浏览器打开 `/admin`，创建唯一的作者账号。这个页面先到先得，启动后请立即完成；账号创建后页面关闭，以后从登录页进入。
 6. 把 `LIMPID_INITIALIZE_DATABASE` 改回 `0`。它只用于第一次在空数据卷上建库；数据卷挂错时，应用会拒绝启动，而不是建一个空站点。
 
 忘记密码时在服务器上重设，同时让所有设备退出登录：

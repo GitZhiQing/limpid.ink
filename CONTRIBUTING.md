@@ -13,7 +13,7 @@ npm run db:migrate
 npm run dev            # http://127.0.0.1:3000，后台在 /admin
 ```
 
-第一次打开 `/admin` 时创建博主账号。想和正式数据完全隔离时，用开发数据（`data/development/`）：
+第一次打开 `/admin` 时创建作者账号。想和正式数据完全隔离时，用开发数据（`data/development/`）：
 
 ```bash
 LOCAL_ADMIN_EMAIL=you@example.com LOCAL_ADMIN_PASSWORD=your-password npm run setup:dev
