@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { artifact } from "../support/scratch";
@@ -212,4 +212,54 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   expect((await context.request.post("/api/admin/moments", { headers: sameOrigin, data: { id: randomUUID(), text: " " } })).status()).toBe(400);
   expect(faults).toEqual([]);
   await reader.close();
+});
+
+// Pictures stay smaller than the text column: a single image is capped at 420 by 360 with both
+// limits independent, and a gallery at 400. The admin timeline shows the same sizes as readers see.
+test("小记图片尺寸：单图 420×360、图组 400，前台后台一致", async ({ page, context, browser }) => {
+  test.setTimeout(60000);
+  await session(context);
+  const suffix = randomUUID().slice(0, 8);
+  const image = (width: number, height: number, background: { r: number; g: number; b: number }) => sharp({ create: { width, height, channels: 3, background } }).png().toBuffer();
+  const wide = await uploadImage(context.request, `尺寸横图-${suffix}.png`, await image(1200, 800, { r: 92, g: 132, b: 98 }));
+  const tall = await uploadImage(context.request, `尺寸竖图-${suffix}.png`, await image(800, 1200, { r: 142, g: 92, b: 81 }));
+  const first = await uploadImage(context.request, `尺寸图一-${suffix}.png`, await image(800, 800, { r: 96, g: 118, b: 148 }));
+  const second = await uploadImage(context.request, `尺寸图二-${suffix}.png`, await image(800, 800, { r: 150, g: 124, b: 84 }));
+  const post = async (text: string, media: { id: string }[]) => {
+    const response = await context.request.post("/api/admin/moments", { headers: sameOrigin, data: { id: randomUUID(), text: `${text} ${suffix}`, images: media.map(({ id }) => ({ mediaId: id, alt: "", caption: "", source: "" })) } });
+    expect(response.status()).toBe(201);
+    return response.json() as Promise<{ id: string }>;
+  };
+  const singleWide = await post("横图尺寸", [wide]);
+  const singleTall = await post("竖图尺寸", [tall]);
+  const pair = await post("两图尺寸", [first, second]);
+  const four = await post("四图尺寸", [wide, tall, first, second]);
+  const near = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(2);
+  const check = async (target: Page) => {
+    const wideImage = target.locator(`#moment-${singleWide.id} .moment-single img`);
+    const tallImage = target.locator(`#moment-${singleTall.id} .moment-single img`);
+    const pairGrid = target.locator(`#moment-${pair.id} .moment-gallery`);
+    const fourGrid = target.locator(`#moment-${four.id} .moment-gallery`);
+    await expect(wideImage).toBeVisible(); await expect(tallImage).toBeVisible();
+    await expect(pairGrid).toBeVisible(); await expect(fourGrid).toBeVisible();
+    const wideBox = (await wideImage.boundingBox())!, tallBox = (await tallImage.boundingBox())!;
+    near(wideBox.width, 420); near(wideBox.height, 280);
+    near(tallBox.width, 240); near(tallBox.height, 360);
+    const pairBox = (await pairGrid.boundingBox())!, fourBox = (await fourGrid.boundingBox())!;
+    near(pairBox.width, 400);
+    near((await pairGrid.locator("img").first().boundingBox())!.width, 194);
+    near(fourBox.width, 400 * 2 / 3);
+    near((await fourGrid.locator("img").first().boundingBox())!.width, (400 * 2 / 3 - 12) / 2);
+  };
+  const reader = await browser.newContext();
+  try {
+    const readerPage = await reader.newPage();
+    await readerPage.setViewportSize({ width: 1280, height: 900 });
+    await readerPage.goto(`${origin}/moments`);
+    await check(readerPage);
+    await expect(readerPage.locator(`#moment-${singleWide.id} .moment-single img`)).toHaveAttribute("sizes", "(max-width: 640px) calc(100vw - 64px), 420px");
+  } finally { await reader.close(); }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/admin/moments");
+  await check(page);
 });

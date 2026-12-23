@@ -456,13 +456,6 @@
   .lk-moments-stats { display: flex; flex-wrap: wrap; gap: 6px 20px; }
   .lk-moments-stats > div { justify-content: flex-start; gap: 6px; }
 }
-/* The admin column is wider than the public one: pictures may be larger here, and the single-image
-   hint follows that width so the browser picks a big enough file. */
-.lk-moments .moment-single { max-width: 560px; }
-.lk-moments .moment-gallery { max-width: 640px; }
-.lk-moments .moment-gallery.four { max-width: calc(min(100%, 640px) * 2 / 3); }
-.lk-moments .moment-single img { sizes: 560px; }
-@media (max-width: 900px) { .lk-moments .moment-single img { sizes: calc(100vw - 64px); } }
 .lk-moments .lk-timeline { margin: 32px 0 0; padding-top: 0; list-style: none; }
 .lk-moments-empty { margin: 32px 0 0; color: var(--lk-faint); font-size: 14px; }
 .lk-moments-more { margin: 24px 0 0 var(--moment-rail, 26px); }
