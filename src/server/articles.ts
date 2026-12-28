@@ -313,9 +313,9 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     if (current) return current.id;
     return db.select({ id: redirects.articleId }).from(redirects).where(eq(redirects.fromSlug, slug)).get()?.id ?? null;
   }
-  function listPublicPosts(filters: ArchiveFilters, limit = 30) {
+  type PublicPostFilters = Pick<ArchiveFilters, "category" | "tags" | "month" | "q">;
+  function publicConditions(filters: PublicPostFilters, resolve: ReturnType<typeof resolveTaxonomy>) {
     const conditions: SQL[] = [];
-    const resolve = resolveTaxonomy(context);
     const none = sql`0`;
     if (filters.category) {
       const ids = resolve.categoryIds(filters.category);
@@ -330,15 +330,33 @@ export function articleService(context: DatabaseContext = getDatabase()) {
       const pattern = `%${escapeLike(filters.q)}%`;
       conditions.push(sql`(${articleRevisions.title} LIKE ${pattern} ESCAPE '\\' OR ${articleRevisions.searchText} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM ${revisionTags} INNER JOIN ${tags} ON ${tags.id} = ${revisionTags.tagId} WHERE ${revisionTags.revisionId} = ${articleRevisions.id} AND ${tags.name} LIKE ${pattern} ESCAPE '\\'))`);
     }
-    const count = (extra: SQL[]) => db.select({ count: sql<number>`count(*)` }).from(articles).innerJoin(articleRevisions, and(eq(articles.publishedRevisionId, articleRevisions.id), eq(articles.id, articleRevisions.articleId))).where(and(isNotNull(articles.publishedRevisionId), ...extra)).get()?.count ?? 0;
-    const matched = count(conditions);
-    const total = count([]);
+    return conditions;
+  }
+  function countPublicPosts(conditions: SQL[]) {
+    return db.select({ count: sql<number>`count(*)` }).from(articles).innerJoin(articleRevisions, and(eq(articles.publishedRevisionId, articleRevisions.id), eq(articles.id, articleRevisions.articleId))).where(and(isNotNull(articles.publishedRevisionId), ...conditions)).get()?.count ?? 0;
+  }
+  function listPublicPosts(filters: ArchiveFilters, limit = 30) {
+    const resolve = resolveTaxonomy(context);
+    const conditions = publicConditions(filters, resolve);
+    const matched = countPublicPosts(conditions);
+    const total = countPublicPosts([]);
     const pageSize = Math.min(100, Math.max(1, limit));
     const pages = Math.max(1, Math.ceil(matched / pageSize));
     const page = Math.min(filters.page, pages);
     const order = filters.order === "asc" ? asc(articles.firstPublishedAt) : desc(articles.firstPublishedAt);
     const items = publicRows(conditions).orderBy(order, asc(articles.id)).limit(pageSize).offset((page - 1) * pageSize).all().map(found => toPublic(found, resolve));
     return { items, matched, total, page, pages };
+  }
+  /** A page of public posts in publication order for callers that need an empty page past the end
+      rather than the archive's return to the last page. */
+  function searchPublicPosts(filters: { category: string; tag: string; month: string; q: string; page: number; limit: number }) {
+    const resolve = resolveTaxonomy(context);
+    const conditions = publicConditions({ ...filters, tags: filters.tag ? [filters.tag] : [] }, resolve);
+    const matched = countPublicPosts(conditions);
+    const pages = Math.max(1, Math.ceil(matched / filters.limit));
+    const items = filters.page > pages ? [] : publicRows(conditions).orderBy(desc(articles.firstPublishedAt), asc(articles.id))
+      .limit(filters.limit).offset((filters.page - 1) * filters.limit).all().map(found => toPublic(found, resolve));
+    return { items, matched, page: filters.page, pages };
   }
   /** The home page: every pinned public article in the pinned order, then `recentLimit` of the rest,
    *  newest first by update or by first publication. */
@@ -391,5 +409,5 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     const changed = (category !== null && category !== filters.category) || tagSlugs.some((slug, index) => slug !== filters.tags[index]);
     return changed ? { category: category ?? filters.category, tags: [...new Set(tagSlugs)].sort() } : null;
   }
-  return { archiveRedirect, getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, homePosts, homePinned, publicTaxonomy, compare, mergePreview, mergeSave };
+  return { archiveRedirect, getAdminArticle, createArticle, saveDraft, publish, unpublish, restore, recycle, restoreFromRecycle, listRevisions, listAdminArticles, getPublicPost, articleIdForSlug, listPublicPosts, searchPublicPosts, homePosts, homePinned, publicTaxonomy, compare, mergePreview, mergeSave };
 }

@@ -230,23 +230,27 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(page.locator(".lk-settings-nav")).toHaveCount(0);
     await expect(page.locator(".lk-side-nav").getByRole("link", { name: "账号" })).toBeVisible();
     await expect(page.locator(".lk-side-nav").getByRole("link", { name: "设置" })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "首页", "数据管理"]);
+    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "Agent Skills", "首页", "数据管理"]);
     await expect(page.locator("#settings-aboutMarkdown")).toHaveCount(0);
     const strict = page.locator("#writing").getByRole("switch", { name: "严格换行", exact: true });
     await expect(strict).toBeVisible();
     await expect(strict).not.toBeChecked();
     await expect(strict).toHaveAccessibleDescription(/单个换行视为空格/);
     await expect(page.locator(".mini-home, .home-sentence, .settings-about-preview")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
+    await expect(page.locator(".save-bar, .management-save-status")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");
-    await expect(page.locator(".save-bar[data-dirty] .management-save-status")).toHaveText("有未保存的修改");
-    await page.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(page.locator(".management-save-status")).toContainText("已保存");
-    // There is no pinned count: every pinned article goes on the home page. Undo puts every field back.
+    await expect(page.locator(".settings-save-state")).toHaveText("已保存");
+    expect((await (await context.request.get("/api/admin/settings")).json()).values.title).toBe("Limpid.Ink 测试");
+    // There is no pinned count: every pinned article goes on the home page.
     await expect(page.getByRole("spinbutton")).toHaveCount(1);
-    await page.getByRole("spinbutton", { name: "文章数量", exact: true }).fill("2");
-    await page.getByRole("button", { name: "撤销修改", exact: true }).click();
-    await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
+    const count = page.getByRole("spinbutton", { name: "文章数量", exact: true });
+    const originalCount = (await (await context.request.get("/api/admin/settings")).json()).values.homeRecentCount;
+    await count.fill("0");
+    await expect(page.locator("#settings-homeRecentCount-error")).toHaveText("文章数量应为 1 到 30 的整数。");
+    await count.fill(String(originalCount)); await count.blur();
+    await expect(page.locator("#settings-homeRecentCount-error")).toHaveCount(0);
+    await expect(page.locator(".settings-save-state")).toHaveText("已保存");
     // The old addresses of the home and about pages lead to their sections.
     await page.goto("/admin/settings/home");
     await expect(page).toHaveURL(/\/admin\/settings\/site#home$/);

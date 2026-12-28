@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) { return adminRead(request, () => readSettings()); }
 export async function PUT(request: Request) {
   return adminWrite(request, async (body, actor) => {
-    // About text is omitted by the new settings form. Keep old clients version-checked.
-    const { values: input, expectedVersion } = z.object({ values: settingsSchema.partial({ lineBreaks: true, aboutMarkdown: true, pageViews: true, commentsEnabled: true }), expectedVersion: z.number().int().nonnegative() }).strict().parse(body);
+    // Settings controls save independently, so a request may carry only what changed. Omitted fields
+    // keep their current values; the version still guards against another window's save.
+    const { values: input, expectedVersion } = z.object({ values: settingsSchema.partial(), expectedVersion: z.number().int().nonnegative() }).strict().parse(body);
     const current = readSettings().values;
     const values = { ...current, ...input };
     if (values.aboutMarkdown !== current.aboutMarkdown) await renderMarkdown(values.aboutMarkdown, undefined, { lineBreaks: values.lineBreaks });

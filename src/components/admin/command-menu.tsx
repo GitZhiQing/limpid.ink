@@ -31,6 +31,7 @@ const pages: Page[] = [
   { label: "设置", href: "/admin/settings/site", keywords: ["站点设置", "shezhi", "zhandian", "zhanming", "settings", "site"] },
   { label: lineBreakLabel, href: "/admin/settings/site#writing", keywords: ["yangehuanhang", "huanhang", "换行设置", "duannei", "xiezuo", "markdown", "breaks"] },
   { label: "首页设置", href: "/admin/settings/site#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
+  { label: "Agent Skills", href: "/admin/settings/site#agent-skills", keywords: ["agent", "skills", "密钥", "api", "miji"] },
   { label: "关于页", href: "/admin/posts/about", keywords: ["关于页面", "编辑关于", "guanyu", "about"] },
   { label: "账号", href: "/admin/settings/account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
   { label: "登录设备", href: "/admin/settings/account#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] },

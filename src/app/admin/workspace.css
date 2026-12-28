@@ -640,6 +640,5 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
   .lk-tab:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -4px; }
   .lk-app:not(:has(.article-workspace)) .lk-main { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
   .lk-app:has(.article-workspace) .lk-tabs { display: none; }
-  .lk-app:has(.lk-tabs) .save-bar { bottom: calc(52px + env(safe-area-inset-bottom)); }
   html:has(.lk-tabs):not(:has(.article-workspace)) .lk-toast-region { bottom: calc(68px + env(safe-area-inset-bottom)); }
 }

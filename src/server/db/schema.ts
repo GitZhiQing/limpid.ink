@@ -62,6 +62,16 @@ export const rateLimits = sqliteTable("rate_limits", {
   count: integer("count").notNull()
 });
 
+// Only a digest and a masked hint are kept: a created Agent Skills key is shown once and cannot be
+// recovered. Requests look the digest up and never update this table.
+export const agentKeys = sqliteTable("agent_keys", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  hint: text("hint").notNull(),
+  hash: text("hash").notNull().unique(),
+  createdAt: createdAt()
+});
+
 export const auditLog = sqliteTable("audit_log", {
   id: text("id").primaryKey(),
   actorId: text("actor_id").notNull().references(() => user.id, { onDelete: "restrict" }),

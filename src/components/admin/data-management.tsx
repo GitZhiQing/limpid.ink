@@ -12,7 +12,7 @@ import { useToast } from "./ui/toast";
 const latestKey = ["backups", "latest"] as const;
 type Created = { item: { createdAt: string }; verified: true; auditRecorded: boolean };
 
-export function DataManagement({ unsaved }: { unsaved: boolean }) {
+export function DataManagement({ beforeBackup }: { beforeBackup: () => Promise<void> }) {
   const client = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -22,7 +22,10 @@ export function DataManagement({ unsaved }: { unsaved: boolean }) {
   });
   const download = useMutation({ mutationFn: () => downloadMarkdown("all") });
   const backup = useMutation({
-    mutationFn: () => apiRequest<Created>("/api/admin/backups", { method: "POST", body: JSON.stringify({ action: "create" }) }),
+    mutationFn: async () => {
+      await beforeBackup();
+      return apiRequest<Created>("/api/admin/backups", { method: "POST", body: JSON.stringify({ action: "create" }) });
+    },
     onSuccess: async result => {
       await client.cancelQueries({ queryKey: latestKey });
       client.setQueryData(latestKey, { latestAt: result.item.createdAt });
@@ -42,10 +45,10 @@ export function DataManagement({ unsaved }: { unsaved: boolean }) {
     <div className="lk-data-action">
       <div>
         <h3>完整备份</h3>
-        <p className="settings-help" role="status">{unsaved ? "请先保存或撤销设置修改。" : latest.isPending ? "正在读取备份时间…" : latest.error ? "无法读取最近备份时间。" : latest.data.latestAt ? `最近备份：${fullDateTime(latest.data.latestAt)}` : "暂无完整备份"}</p>
+        <p className="settings-help" role="status">{latest.isPending ? "正在读取备份时间…" : latest.error ? "无法读取最近备份时间。" : latest.data.latestAt ? `最近备份：${fullDateTime(latest.data.latestAt)}` : "暂无完整备份"}</p>
       </div>
       <Dialog.Root open={open} onOpenChange={next => { if (!backup.isPending) { backup.reset(); setOpen(next); } }}>
-        <Dialog.Trigger asChild><button type="button" className="btn btn-secondary" disabled={busy || unsaved}>立即备份</button></Dialog.Trigger>
+        <Dialog.Trigger asChild><button type="button" className="btn btn-secondary" disabled={busy}>立即备份</button></Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="dialog-overlay" />
           <Dialog.Content className="confirm-dialog">
@@ -54,7 +57,7 @@ export function DataManagement({ unsaved }: { unsaved: boolean }) {
             {backup.error && <p className="error" role="alert">{backup.error.message}</p>}
             <div className="dialog-actions">
               <Dialog.Close asChild><button type="button" className="btn btn-secondary" disabled={backup.isPending}>取消</button></Dialog.Close>
-              <button type="button" className="btn btn-primary" disabled={busy || unsaved} onClick={() => backup.mutate()}>{backup.isPending ? "备份并校验中…" : "开始备份"}</button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => backup.mutate()}>{backup.isPending ? "备份并校验中…" : "开始备份"}</button>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

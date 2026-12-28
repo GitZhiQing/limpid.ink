@@ -138,7 +138,7 @@
    follow one another with space between them and no rules; text controls share one width, a number
    stays narrow, and the about page's Markdown takes a wider column. */
 .settings-fields { display: grid; gap: 22px; max-width: 480px; padding-top: 18px; }
-#writing, #views { min-width: 0; scroll-margin-top: 72px; }
+#writing, #views, #agent-skills { min-width: 0; scroll-margin-top: 72px; }
 .lk-break-options { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: var(--control-md); font: 500 var(--fs-sm)/1.5 var(--font-sans); cursor: pointer; }
 .lk-break-options small { display: block; margin-top: 2px; color: var(--lk-muted); font: 400 var(--fs-xs)/1.5 var(--font-sans); }
 .lk-break-dialog.lk-dialog { max-width: 320px; }
@@ -175,16 +175,42 @@
 .settings-field > :is(input:not(.w-num), textarea, select) { width: 100%; }
 .settings-help { margin: 0; color: var(--admin-text-2); font-size: var(--fs-xs); line-height: 1.75; }
 .settings-help code { font-family: var(--font-mono); }
+/* Agent Skills: the endpoint, key list and install prompt sit under the switch, inside the same form
+   but never inside another form; every button here is type="button". */
+.agent-access { display: grid; gap: 24px; max-width: 680px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--admin-border); }
+.agent-block { display: grid; gap: 8px; min-width: 0; }
+.agent-block h3 { margin: 0; color: var(--admin-text); font: 600 var(--fs-sm)/1.5 var(--font-sans); }
+.agent-block .settings-help { margin: 0; }
+.agent-endpoint, .agent-secret, .agent-prompt { margin: 0; padding: 10px 12px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-row-hover); color: var(--admin-text); font: var(--fs-xs)/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.agent-endpoint, .agent-secret { user-select: all; }
+.agent-key-label { color: var(--admin-text); font-size: var(--fs-sm); font-weight: 500; }
+.agent-key-create { display: flex; align-items: center; gap: 8px; }
+.agent-key-create input { flex: 1; min-width: 0; }
+.agent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agent-new-key { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--admin-border); border-radius: var(--card-radius); background: var(--admin-row-hover); }
+.agent-new-key p { margin: 0; color: var(--admin-text); font-size: var(--fs-sm); }
+.agent-new-key .agent-secret, .agent-new-key .agent-prompt { background: var(--admin-card); }
+.agent-key-list { display: grid; margin: 4px 0 0; padding: 0; border-top: 1px solid var(--admin-border); list-style: none; }
+.agent-key-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--admin-border); }
+.agent-key-name { display: grid; flex: 1 1 200px; gap: 2px; min-width: 0; }
+.agent-key-name strong { color: var(--admin-text); font: 500 var(--fs-sm)/1.5 var(--font-sans); overflow-wrap: anywhere; }
+.agent-key-name code { color: var(--admin-text-2); font: var(--fs-xs)/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.agent-key-list time { flex: none; color: var(--admin-text-2); font: var(--fs-xs)/1.5 var(--font-mono); white-space: nowrap; }
+@media (max-width: 640px) {
+  .agent-key-create { align-items: stretch; flex-direction: column; }
+  .agent-key-list time { white-space: normal; }
+}
 .settings-field > .form-error { margin: 0; }
 .checklist { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; color: var(--admin-text-2); font-size: var(--fs-xs); list-style: none; }
 .checklist li::before { content: "○"; display: inline-block; width: 16px; color: var(--color-placeholder); }
 .checklist li[data-ok] { color: var(--admin-ok); }
 .checklist li[data-ok]::before { content: "✓"; color: var(--admin-ok); }
-/* The save bar sticks to the bottom of the window while there is anything to save. */
-.save-bar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 24px 0 -56px; padding: 12px 0; border-top: 1px solid var(--lk-line); background: rgba(255, 255, 255, .96); color: var(--lk-muted); font-size: 13px; }
-.save-bar > .grow { flex: 1; }
-.save-bar[data-dirty] .management-save-status { color: var(--admin-warn); }
-.save-bar[data-dirty] .management-save-status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #b7791f; vertical-align: 1px; }
+/* Settings save themselves; the heading carries the quiet progress line and any failure. */
+.settings-save-state { color: var(--admin-text-2); }
+.settings-save-state[data-state="saved"] { color: var(--admin-ok); }
+.settings-save-state[data-state="error"] { color: var(--color-danger); }
+.settings-save-error { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0 0; color: var(--color-danger); font-size: var(--fs-sm); }
+.settings-save-error p { margin: 0; }
 
 /* ---------- Notices and empty states ---------- */
 .admin-notice { margin: 0 0 12px; padding: 8px 12px; border: 1px solid #cfe3d6; border-radius: var(--radius); background: var(--admin-ok-bg); color: var(--admin-ok); font-size: var(--fs-sm); }

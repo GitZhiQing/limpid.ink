@@ -13,9 +13,9 @@ import { FilterChips } from "./admin-page";
 
 const orders: { value: PinnedOrder; label: string }[] = [{ value: "updated", label: "更新时间" }, { value: "published", label: "发布时间" }, { value: "custom", label: "自定义" }];
 
-export function HomePinned({ items, order, ids, rest, disabled, onOrder, onIds }: {
-  items: HomePinned[]; order: PinnedOrder; ids: string[]; rest: HomeOrder; disabled: boolean;
-  onOrder: (order: PinnedOrder) => void; onIds: (ids: string[]) => void;
+export function HomePinned({ items, order, ids, rest, onChange }: {
+  items: HomePinned[]; order: PinnedOrder; ids: string[]; rest: HomeOrder;
+  onChange: (patch: { homePinnedOrder?: PinnedOrder; homePinnedIds?: string[] }) => void;
 }) {
   const shown = orderPinned(items, order, ids);
   const custom = order === "custom";
@@ -28,9 +28,10 @@ export function HomePinned({ items, order, ids, rest, disabled, onOrder, onIds }
     onDragEnd: ({ active, over }) => over ? `《${titleOf(active.id)}》放在了《${titleOf(over.id)}》的位置。` : `《${titleOf(active.id)}》放回原处。`,
     onDragCancel: ({ active }) => `取消拖动，《${titleOf(active.id)}》放回原处。`
   };
-  // Switching to 自定义 starts from the order on screen, so nothing jumps.
-  const choose = (next: PinnedOrder) => { if (next === "custom" && !custom) onIds(shown.map(item => item.id)); onOrder(next); };
-  const move = (from: number, to: number) => { if (to >= 0 && to < shown.length && from !== to) onIds(arrayMove(shown.map(item => item.id), from, to)); };
+  // Switching to 自定义 starts from the order on screen, so nothing jumps. The order and the list it
+  // starts from are one change, saved together.
+  const choose = (next: PinnedOrder) => onChange(next === "custom" && !custom ? { homePinnedOrder: next, homePinnedIds: shown.map(item => item.id) } : { homePinnedOrder: next });
+  const move = (from: number, to: number) => { if (to >= 0 && to < shown.length && from !== to) onChange({ homePinnedIds: arrayMove(shown.map(item => item.id), from, to) }); };
   function dropped(event: DragEndEvent) {
     if (!event.over || event.active.id === event.over.id) return;
     const list = shown.map(item => item.id);
@@ -39,11 +40,11 @@ export function HomePinned({ items, order, ids, rest, disabled, onOrder, onIds }
 
   if (!items.length) return <p className="home-pinned-empty">还没有置顶文章。在文章的属性行里勾“首页置顶”，发布后会出现在这里。</p>;
   return <div className="home-pinned">
-    <FilterChips<PinnedOrder> label="置顶文章排序" value={order} options={orders} onChange={value => { if (!disabled) choose(value); }} />
+    <FilterChips<PinnedOrder> label="置顶文章排序" value={order} options={orders} onChange={choose} />
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dropped} accessibility={{ announcements: say, screenReaderInstructions: { draggable: "按空格拿起，上下方向键移动，再按空格放下；也可以按 Alt 加上下方向键直接移动。" } }}>
-      <SortableContext items={shown.map(item => item.id)} strategy={verticalListSortingStrategy} disabled={!custom || disabled}>
+      <SortableContext items={shown.map(item => item.id)} strategy={verticalListSortingStrategy} disabled={!custom}>
         <ol className="home-pinned-list" aria-label="置顶文章" data-custom={custom || undefined}>
-          {shown.map((item, index) => <PinnedRow key={item.id} item={item} date={item[date]} custom={custom && !disabled}
+          {shown.map((item, index) => <PinnedRow key={item.id} item={item} date={item[date]} custom={custom}
             step={delta => { move(index, index + delta); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-pinned="${item.id}"]`)?.focus()); }} />)}
         </ol>
       </SortableContext>

@@ -67,8 +67,7 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
       expect(compact.overflow).toBeLessThanOrEqual(1);
     }
     await toggle.uncheck();
-    await page.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(page.locator(".management-save-status")).toContainText("已保存");
+    await expect.poll(async () => (await (await request.get("/api/admin/settings")).json()).values.lineBreaks).toBe("preserve");
     await reader.reload();
     await expect(reader.locator(".prose p br")).toHaveCount(1);
     expect(await api()).toContain(first + "<br>");

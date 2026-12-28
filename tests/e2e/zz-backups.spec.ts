@@ -30,7 +30,7 @@ test("备份接口保留访问限制，网页只提供时间和创建操作", as
   expect(Object.keys(await (await context.request.get("/api/admin/backups")).json())).toEqual(["latestAt"]);
 });
 
-test("设置单页：旧入口、未保存状态、导出和备份失败重试", async ({ page, context }) => {
+test("设置单页：旧入口、自动保存、导出和备份失败重试", async ({ page, context }) => {
   await session(context);
   for (const [from, to] of [
     ["/admin/maintenance?tab=sessions", "/admin/settings/account#sessions"],
@@ -43,10 +43,8 @@ test("设置单页：旧入口、未保存状态、导出和备份失败重试",
   const start = page.getByRole("button", { name: "开始备份", exact: true });
   await expect(page.locator(".lk-settings-nav, .backup-table, .maintenance-workspace, .audit-table")).toHaveCount(0);
   await expect(page.locator("#data button")).toHaveText(["导出 Markdown", "立即备份"]);
-  await page.getByLabel("站名", { exact: true }).fill("尚未保存");
-  await expect(create).toBeDisabled();
-  await page.getByRole("button", { name: "撤销修改" }).click();
   await expect(create).toBeEnabled();
+  await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
   await create.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "立即备份" })).toBeVisible();
   await page.keyboard.press("Escape"); await expect(create).toBeFocused();
@@ -58,7 +56,6 @@ test("设置单页：旧入口、未保存状态、导出和备份失败重试",
   await page.route("**/api/admin/transfer?scope=all", route => route.fulfill({ status: 413, json: { error: { message: "导出超限。" } } }));
   await page.getByRole("button", { name: "导出 Markdown" }).click();
   await expect(page.locator("#data [role=alert]")).toContainText("分批选择");
-  await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
 });
 
 test("设置数据管理：导出包含草稿与配图，备份自动校验，服务器独立恢复", async ({ page, context }) => {

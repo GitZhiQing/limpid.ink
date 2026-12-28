@@ -13,10 +13,7 @@ test("网站访问：只记录读者可见的页面，可查看单日热门文�
   reader.on("request", req => { if (req.url() === `${origin}/api/views`) views.push(req.postDataJSON()); });
   const stats = page.getByRole("region", { name: "网站访问" });
   const toggle = page.getByRole("switch", { name: "网站访问统计" });
-  const save = async () => {
-    await page.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(page.locator(".management-save-status")).toHaveText("已保存");
-  };
+  const savedPageViews = async () => (await (await admin.get("/api/admin/settings")).json()).values.pageViews;
   const visit = async (navigate: () => Promise<unknown>) => {
     const response = reader.waitForResponse(`${origin}/api/views`);
     await navigate();
@@ -34,9 +31,12 @@ test("网站访问：只记录读者可见的页面，可查看单日热门文�
     await stats.getByRole("link", { name: "前往设置" }).click();
     await expect(toggle).not.toBeChecked();
     await toggle.check();
-    await page.getByRole("button", { name: "撤销修改" }).click();
+    await expect.poll(savedPageViews).toBe(true);
+    await toggle.uncheck();
+    await expect.poll(savedPageViews).toBe(false);
     await expect(toggle).not.toBeChecked();
-    await toggle.check(); await save();
+    await toggle.check();
+    await expect.poll(savedPageViews).toBe(true);
     expect((await request.post("/api/views", { data: report.data })).status()).toBe(403);
     expect((await request.post("/api/views", { headers: sameOrigin, data: { type: "home", views: 10 } })).status()).toBe(400);
     expect((await admin.post("/api/views", { headers: sameOrigin, data: { type: "home", visitor: "owner" } })).status()).toBe(400);
@@ -77,7 +77,8 @@ test("网站访问：只记录读者可见的页面，可查看单日热门文�
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
     await page.goto("/admin/settings/site");
-    await toggle.uncheck(); await save();
+    await toggle.uncheck();
+    await expect.poll(savedPageViews).toBe(false);
     expect((await request.post("/api/views", report)).status()).toBe(204);
     await page.goto("/admin/data");
     await expect(stats).toContainText("统计已关闭");

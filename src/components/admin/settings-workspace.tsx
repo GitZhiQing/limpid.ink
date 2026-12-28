@@ -2,39 +2,36 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { settingsSchema, type SettingsData, type SettingsValues } from "@/lib/management";
+import { useQueryClient } from "@tanstack/react-query";
+import { settingsSchema, type SettingsData } from "@/lib/management";
+import type { AgentKeyItem } from "@/lib/agent";
 import type { HomeOrder, HomePinned as Pinned } from "@/lib/home";
-import { apiRequest } from "@/lib/api-client";
-import { useUnsaved } from "@/lib/use-unsaved";
 import { canLeaveEditor } from "@/lib/editor-navigation";
 import { Card, FilterChips, FormField, PageHeading } from "./admin-page";
 import { HomePinned } from "./home-pinned";
 import { LineBreakOptions } from "./line-break-options";
 import { DataManagement } from "./data-management";
+import { AgentSkillsAccess } from "./agent-skills-access";
+import { useSettingsAutosave, type SettingsPatch } from "./use-settings-autosave";
 
-/** Site details, writing preferences and home order share one form. */
+/** Site details, writing preferences and home order. Every control saves itself. */
 
 const homeOrders: { value: HomeOrder; label: string }[] = [{ value: "updated", label: "更新时间" }, { value: "published", label: "发布时间" }];
 
 type Field = "title" | "description" | "homeRecentCount";
 const length = (text: string) => [...text].length;
 
-export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; pinned: Pinned[] }) {
+export function SettingsWorkspace({ initial, pinned, origin, agentKeys }: { initial: SettingsData; pinned: Pinned[]; origin: string; agentKeys: AgentKeyItem[] }) {
   const queryClient = useQueryClient();
-  const [version, setVersion] = useState(initial.version);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema), defaultValues: initial.values });
-  const description = useWatch({ control: form.control, name: "description" }) ?? "";
-  const [homeOrder, pinnedOrder, pinnedIds, lineBreaks] = useWatch({ control: form.control, name: ["homeOrder", "homePinnedOrder", "homePinnedIds", "lineBreaks"] });
-  // The choices that are not text fields live in the form's values (from defaultValues), so saving sends
-  // them and a reset puts them back; picking one marks the form changed.
-  const choose = <K extends "homeOrder" | "homePinnedOrder" | "homePinnedIds" | "lineBreaks">(name: K, value: SettingsValues[K]) => form.setValue(name, value as never, { shouldDirty: true });
-  const dirty = form.formState.isDirty;
-  useUnsaved(dirty);
+  const auto = useSettingsAutosave(initial);
+  const { values } = auto;
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field, string>>>({});
+  const [countText, setCountText] = useState(String(initial.values.homeRecentCount));
+  const [showAgentAccess, setShowAgentAccess] = useState(initial.values.agentSkills || agentKeys.length > 0);
+
+  useEffect(() => { queryClient.setQueryData(["site-settings"], auto.saved); }, [auto.saved, queryClient]);
+  useEffect(() => { if (auto.saved.values.agentSkills) setShowAgentAccess(true); }, [auto.saved.values.agentSkills]);
+
   // Fragments are not sent to the server. Honour old bookmarks without discarding edits.
   const router = useRouter();
   useEffect(() => {
@@ -47,84 +44,118 @@ export function SettingsWorkspace({ initial, pinned }: { initial: SettingsData; 
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, [router]);
-  const save = useMutation({ mutationFn: ({ aboutMarkdown: _, ...values }: SettingsValues) => apiRequest<SettingsData>("/api/admin/settings", { method: "PUT", body: JSON.stringify({ values, expectedVersion: version }) }) });
-  const submit = form.handleSubmit(async input => {
-    setError(""); setSaved(false);
-    try {
-      const result = await save.mutateAsync(input);
-      queryClient.setQueryData(["site-settings"], result);
-      setVersion(result.version); form.reset(result.values); setSaved(true);
-    }
-    catch (failure) { setError(failure instanceof Error ? failure.message : "设置未保存。"); }
-  });
-  async function reload() {
-    if (dirty && !window.confirm("重新加载会替换本地未保存设置，确定继续？")) return;
-    setError("");
-    try { const result = await apiRequest<SettingsData>("/api/admin/settings"); setVersion(result.version); form.reset(result.values); setSaved(false); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : "加载失败。"); }
-  }
-  const errors = form.formState.errors;
-  // A control is described by its help line (when it has one) and by its error while there is one.
-  const field = (name: Field, help = true) => {
-    const id = `settings-${name}`;
-    const described = [help && `${id}-help`, errors[name] && `${id}-error`].filter(Boolean).join(" ");
-    return { ...form.register(name, name === "homeRecentCount" ? { valueAsNumber: true } : undefined), id, disabled: save.isPending, "aria-invalid": !!errors[name] || undefined, "aria-describedby": described || undefined };
-  };
-  const characters = length(description);
 
-  return <form className="settings-form" onSubmit={submit} noValidate>
-    <PageHeading title="设置" />
+  function fieldError(name: Field, message?: string) {
+    setFieldErrors(current => {
+      const next = { ...current };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  }
+
+  function changeText(name: "title" | "description", raw: string) {
+    auto.setLocal({ [name]: raw } as SettingsPatch);
+    const parsed = settingsSchema.shape[name].safeParse(raw);
+    if (!parsed.success) {
+      auto.discard(name);
+      fieldError(name, parsed.error.issues[0]?.message ?? "请检查输入。");
+      return;
+    }
+    fieldError(name);
+    auto.queue({ [name]: parsed.data } as SettingsPatch);
+  }
+
+  function changeCount(raw: string) {
+    setCountText(raw);
+    const number = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isInteger(number) || number < 1 || number > 30) {
+      auto.discard("homeRecentCount");
+      fieldError("homeRecentCount", "文章数量应为 1 到 30 的整数。");
+      return;
+    }
+    fieldError("homeRecentCount");
+    auto.setLocal({ homeRecentCount: number });
+    auto.queue({ homeRecentCount: number });
+  }
+
+  function changeImmediate(patch: SettingsPatch) {
+    auto.setLocal(patch);
+    auto.queue(patch, true);
+  }
+
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+  const status = hasFieldErrors ? "请修正标出的内容" : auto.state === "saving" ? "正在保存…" : auto.state === "error" ? "有设置未保存" : auto.state === "saved" ? "已保存" : "改动会自动保存";
+  const statusState = hasFieldErrors || auto.state === "error" ? "error" : auto.state === "saved" ? "saved" : auto.state === "saving" ? "saving" : "idle";
+  const characters = length(values.description);
+  const titleDescribedBy = fieldErrors.title ? "settings-title-error" : undefined;
+  const descriptionDescribedBy = ["settings-description-help", fieldErrors.description && "settings-description-error"].filter(Boolean).join(" ");
+
+  return <div className="settings-form">
+    <PageHeading title="设置" summary={<span className="settings-save-state" data-state={statusState} role="status" aria-live="polite">{status}</span>} />
+    {auto.error && <div className="management-error settings-save-error" role="alert">
+      <p>{auto.error.message}</p>
+      {auto.error.retry && <button type="button" className="text-button" onClick={auto.retry}>重试</button>}
+      <button type="button" className="text-button" onClick={() => void auto.reload()}>重新加载</button>
+    </div>}
     <Card title="基本信息">
       <div className="settings-fields">
-        <FormField label="站名" htmlFor="settings-title" error={errors.title?.message}>
-          <input {...field("title", false)} maxLength={40} />
+        <FormField label="站名" htmlFor="settings-title" error={fieldErrors.title}>
+          <input id="settings-title" value={values.title} maxLength={40} onChange={event => changeText("title", event.target.value)} onBlur={() => void auto.flush()}
+            aria-invalid={!!fieldErrors.title || undefined} aria-describedby={titleDescribedBy} />
         </FormField>
-        <FormField label="站点描述" htmlFor="settings-description" error={errors.description?.message}
+        <FormField label="站点描述" htmlFor="settings-description" error={fieldErrors.description}
           help={`页面上看不到，用于搜索结果和 RSS。${characters > 80 ? `现在 ${characters} 字，搜索结果通常只显示前 80 字左右。` : ""}`}>
-          <textarea rows={3} {...field("description")} maxLength={200} />
+          <textarea id="settings-description" rows={3} value={values.description} maxLength={200} onChange={event => changeText("description", event.target.value)} onBlur={() => void auto.flush()}
+            aria-invalid={!!fieldErrors.description || undefined} aria-describedby={descriptionDescribedBy} />
         </FormField>
-        <div id="writing"><LineBreakOptions value={lineBreaks} onChange={value => choose("lineBreaks", value)} disabled={save.isPending} /></div>
+        <div id="writing"><LineBreakOptions value={values.lineBreaks} onChange={value => changeImmediate({ lineBreaks: value })} disabled={false} /></div>
         <label id="comments" className="lk-break-options">
           <span>全站评论<small id="comments-help">访客可在已发布文章下评论；关闭后保留已有评论和单篇设置。</small></span>
           <input type="checkbox" role="switch" className="lk-switch" aria-label="全站评论" aria-describedby="comments-help"
-            {...form.register("commentsEnabled")} disabled={save.isPending} />
+            checked={values.commentsEnabled} onChange={event => changeImmediate({ commentsEnabled: event.target.checked })} />
         </label>
         <label id="views" className="lk-break-options">
           <span>网站访问统计<small id="views-help">只统计公开页面，不识别读者；关闭后保留历史数据。</small></span>
           <input type="checkbox" role="switch" className="lk-switch" aria-label="网站访问统计" aria-describedby="views-help"
-            {...form.register("pageViews")} disabled={save.isPending} />
+            checked={values.pageViews} onChange={event => changeImmediate({ pageViews: event.target.checked })} />
         </label>
       </div>
     </Card>
+    <Card title="Agent Skills" id="agent-skills">
+      <div className="settings-fields">
+        <label className="lk-break-options">
+          <span>允许 Agent 访问<small id="agent-skills-help">开启后，Agent 可凭密钥读取公开文章、小记和关于页。关闭会暂停全部密钥，重新开启后恢复；草稿、私密小记、评论和后台数据始终不提供。</small></span>
+          <input type="checkbox" role="switch" className="lk-switch" aria-label="允许 Agent 访问" aria-describedby="agent-skills-help"
+            checked={values.agentSkills} onChange={event => changeImmediate({ agentSkills: event.target.checked })} />
+        </label>
+      </div>
+      {showAgentAccess && <AgentSkillsAccess enabled={auto.saved.values.agentSkills} origin={origin} initialKeys={agentKeys} />}
+    </Card>
     <Card title="首页" id="home">
       <div className="settings-fields">
-        {/* How the rest are ordered and how many, read as one line: "按 [更新时间|发布时间] 列 [5] 篇". */}
+        {/* How the rest are ordered and how many, read as one line: "按 [更新时间|发布时间] 列出 [5] 篇". */}
         <div className="settings-field" role="group" aria-labelledby="settings-rest-label">
           <span className="settings-label" id="settings-rest-label">其余文章</span>
           <div className="settings-inline">
             <span aria-hidden="true">按</span>
-            <FilterChips<HomeOrder> label="文章排序" value={homeOrder ?? "updated"} options={homeOrders} onChange={value => { if (!save.isPending) choose("homeOrder", value); }} />
+            <FilterChips<HomeOrder> label="文章排序" value={values.homeOrder} options={homeOrders} onChange={value => changeImmediate({ homeOrder: value })} />
             <span aria-hidden="true">从新到旧，列</span>
             <label className="sr-only" htmlFor="settings-homeRecentCount">文章数量</label>
-            <input className="w-num" type="number" min={1} max={30} {...field("homeRecentCount", false)} />
+            <input id="settings-homeRecentCount" className="w-num" type="number" min={1} max={30} value={countText}
+              onChange={event => changeCount(event.target.value)} onBlur={() => { if (!fieldErrors.homeRecentCount) setCountText(String(auto.values.homeRecentCount)); void auto.flush(); }}
+              aria-invalid={!!fieldErrors.homeRecentCount || undefined} aria-describedby={fieldErrors.homeRecentCount ? "settings-homeRecentCount-error" : undefined} />
             <span aria-hidden="true">篇</span>
           </div>
-          {errors.homeRecentCount && <p className="form-error" id="settings-homeRecentCount-error">{errors.homeRecentCount.message}</p>}
+          {fieldErrors.homeRecentCount && <p className="form-error" id="settings-homeRecentCount-error">{fieldErrors.homeRecentCount}</p>}
         </div>
         <div className="settings-field" role="group" aria-labelledby="settings-pinned-label">
           <span className="settings-label" id="settings-pinned-label">置顶文章</span>
-          <HomePinned items={pinned} order={pinnedOrder ?? "updated"} ids={pinnedIds ?? []} rest={homeOrder ?? "updated"} disabled={save.isPending}
-            onOrder={value => choose("homePinnedOrder", value)} onIds={value => choose("homePinnedIds", value)} />
+          <HomePinned items={pinned} order={values.homePinnedOrder} ids={values.homePinnedIds} rest={values.homeOrder}
+            onChange={patch => changeImmediate(patch)} />
         </div>
       </div>
     </Card>
-    <DataManagement unsaved={dirty || save.isPending} />
-    {error && <div className="management-error" role="alert"><p>{error}</p><button type="button" className="text-button" onClick={reload}>重新加载</button></div>}
-    <div className="save-bar" data-dirty={dirty || undefined}>
-      <span className="management-save-status" role="status">{save.isPending ? "保存中…" : dirty ? "有未保存的修改" : saved ? "已保存" : ""}</span>
-      <span className="grow" />
-      {dirty && <button type="button" className="text-button" onClick={() => { form.reset(); setSaved(false); }} disabled={save.isPending}>撤销修改</button>}
-      <button className="btn btn-primary btn-sm" type="submit" disabled={save.isPending || !dirty}>保存</button>
-    </div>
-  </form>;
+    <DataManagement beforeBackup={auto.flush} />
+  </div>;
 }

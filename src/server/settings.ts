@@ -22,8 +22,8 @@ function readSite(context: DatabaseContext): Site {
   if (!row) return { settings: { values: { ...defaultSettings }, version: 0, updatedAt: null }, editor: { version: 1 } };
   // Legacy keys that are no longer settings are dropped when reading; a later save writes none of them.
   const { homePinnedCount: _, aboutEditor, subtitle: _subtitle, ...saved } = JSON.parse(row.value);
-  const { homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled } = defaultSettings;
-  const values = settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled, ...saved });
+  const { homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled, agentSkills } = defaultSettings;
+  const values = settingsSchema.parse({ homeOrder, homePinnedOrder, homePinnedIds, lineBreaks, pageViews, commentsEnabled, agentSkills, ...saved });
   return {
     settings: { values, version: row.version, updatedAt: row.version ? row.updatedAt.toISOString() : null },
     editor: editorSchema.parse(aboutEditor ?? { version: 1 })

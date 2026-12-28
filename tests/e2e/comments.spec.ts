@@ -22,8 +22,7 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     expect((await request.get("/api/admin/comments")).status()).toBe(401);
     await page.goto("/admin/settings/site");
     await page.getByRole("switch", { name: "全站评论" }).check();
-    await page.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(page.locator(".management-save-status")).toHaveText("已保存");
+    await expect.poll(async () => (await (await admin.get("/api/admin/settings")).json()).values.commentsEnabled).toBe(true);
     await reader.reload();
     await reader.getByRole("textbox", { name: "昵称" }).fill("小叶");
     await content.fill("![图片](/media/test)"); await submit.click();

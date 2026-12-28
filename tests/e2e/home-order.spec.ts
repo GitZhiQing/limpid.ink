@@ -26,7 +26,6 @@ test("首页设置：排序方式、置顶文章列表与拖拽自定义顺序",
     const [orderBox, countBox] = [await order.boundingBox(), await count.boundingBox()];
     expect(Math.abs((orderBox!.y + orderBox!.height / 2) - (countBox!.y + countBox!.height / 2))).toBeLessThanOrEqual(2);
     await order.getByRole("button", { name: "发布时间" }).click();
-    await expect(page.locator(".save-bar[data-dirty]")).toBeVisible();
 
     // 自定义 keeps the order on screen, then a drag moves the top one to the bottom of ours.
     await home.getByRole("group", { name: "置顶文章排序" }).getByRole("button", { name: "自定义" }).click();
@@ -46,11 +45,11 @@ test("首页设置：排序方式、置顶文章列表与拖拽自定义顺序",
     const expected = await mine.locator(".home-pinned-title").allTextContents();
     await page.screenshot({ path: artifact("home-order-settings.png"), fullPage: true });
 
-    await page.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(page.locator(".management-save-status")).toContainText("已保存");
+    await expect(page.locator(".settings-save-state")).toHaveText("已保存");
     const saved = (await (await context.request.get("/api/admin/settings")).json()).values;
     expect(saved.homeOrder).toBe("published");
     expect(saved.homePinnedOrder).toBe("custom");
+    expect(saved.homePinnedIds.length).toBeGreaterThanOrEqual(titles.length);
 
     // The home page follows the saved order, and it survives a reload of the settings.
     await page.goto(`${origin}/`);
