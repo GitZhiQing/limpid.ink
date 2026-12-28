@@ -55,6 +55,10 @@ docs/             规格、部署文档与品牌规范
 - 行为变了，同步更新 `docs/` 里对应的规格。README 中展示的界面有变化时，按[截图说明](scripts/brand/README.md#readme-截图)用独立演示库更新图片，不用真实站点数据。
 - 提交信息遵循[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，全部小写，描述和正文用简体中文，细则见 [AGENTS.md](AGENTS.md)。`npm ci` 会装好检查提交信息的钩子。
 
+## 分支
+
+项目只保留 `main` 一个长期分支。维护者的提交、推送和发版都直接在 `main` 上进行，不创建功能分支。
+
 ## 发版（维护者）
 
 先提交并推送功能改动。预览和正式发版都要求当前分支为 `main`、工作区干净且 `HEAD` 与 `origin/main` 一致。

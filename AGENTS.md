@@ -20,6 +20,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 Limpid.Ink 是单机部署的 Markdown 博客：Next.js App Router + SQLite。前台规则见 `docs/product-and-visual.md`，后台、数据和接口见 `docs/technical-and-admin.md`，改了行为要同步更新。界面文字、提交信息和文档用简体中文，代码注释用英文。
 
+## 分支
+
+这是一个个人项目，只使用 `main` 分支。所有提交、推送和发版都直接在 `main` 上进行，不创建功能分支。
+
 ## 测试
 
 | 什么时候 | 命令 | 用时 |
