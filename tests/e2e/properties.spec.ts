@@ -54,8 +54,10 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   await auditFocus(page, "分类选择里新建分类", page.locator(".lk-category-create"));
   await page.getByRole("textbox", { name: "新分类名称" }).press("Escape");
   await expect(list).toHaveCount(0);
+  // Closing returns focus asynchronously; wait for the trigger before continuing with the keyboard.
+  await expect(page.getByRole("button", { name: "分类：未分类" })).toBeFocused();
   // Keyboard editing remains available without hovering over the heading.
-  await page.getByRole("button", { name: "分类：未分类" }).press("Tab");
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("combobox", { name: "添加标签" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator(".cm-content")).toBeFocused();
