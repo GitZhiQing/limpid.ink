@@ -145,12 +145,12 @@ export const ImageViewer = forwardRef<ImageViewerHandle>(function ImageViewer(_,
     <div className="image-viewer-bar">
       <span className="image-viewer-title">{many && <span className="image-viewer-count">{index + 1} / {images.length}</span>}{image?.caption || image?.alt || "完整图片"}</span>
       <span className="image-viewer-tools">
-        <button type="button" className="image-viewer-button" aria-label="缩小" title="缩小（−）" disabled={!zoomed || failed} onClick={() => zoomTo(view.scale / STEP)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg></button>
+        <button type="button" className="image-viewer-button" aria-label="缩小" title="缩小（−）" disabled={!zoomed || failed} onClick={() => zoomTo(view.scale / STEP)}><Icon name="zoomOut" /></button>
         <button type="button" className="image-viewer-zoom" aria-label={zoomed ? `当前 ${percent}%，恢复适合窗口` : "适合窗口"} title="适合窗口（0）" disabled={!zoomed} onClick={() => setView(FIT)}>{zoomed ? `${percent}%` : "适合"}</button>
-        <button type="button" className="image-viewer-button" aria-label="放大" title="放大（+）" disabled={view.scale >= MAX || failed || !image} onClick={() => zoomTo(view.scale * STEP)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" /></svg></button>
+        <button type="button" className="image-viewer-button" aria-label="放大" title="放大（+）" disabled={view.scale >= MAX || failed || !image} onClick={() => zoomTo(view.scale * STEP)}><Icon name="zoomIn" /></button>
         <span className="image-viewer-divider" aria-hidden="true" />
         {image && <a className="image-viewer-button" href={image.src} target="_blank" rel="noopener" aria-label="在新标签页打开原图" title="打开原图"><Icon name="external" /></a>}
-        <button type="button" className="image-viewer-button" aria-label="关闭" title="关闭（Esc）" autoFocus onClick={() => dialog.current?.close()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        <button type="button" className="image-viewer-button" aria-label="关闭" title="关闭（Esc）" autoFocus onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </span>
     </div>
     <div ref={stage} className="image-viewer-stage" data-zoomed={zoomed || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>

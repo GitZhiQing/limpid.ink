@@ -30,9 +30,10 @@ test("页面切换、打开详情栏和确认框时，内容不因滚动条出�
     expect(Object.values(reading).some(value => value.scrolls)).toBe(true);
     expect(Object.values(reading).some(value => !value.scrolls)).toBe(true);
     expect(new Set(Object.values(reading).map(value => JSON.stringify(value.boxes))).size, JSON.stringify(reading)).toBe(1);
-    // The paper stays truly centred.
-    const [left, right] = reading["/about"].boxes[0];
-    expect(Math.abs(left - (1440 - right))).toBeLessThanOrEqual(1);
+    // The full-width sheet stays centred between the equal left and right scrollbar gutters.
+    const [sheetLeft, sheetRight] = reading["/about"].boxes[0];
+    expect(Math.abs(sheetLeft - (1440 - sheetRight))).toBeLessThanOrEqual(1);
+    expect(sheetRight - sheetLeft).toBeGreaterThan(1400);
 
     const admin: Record<string, Awaited<ReturnType<typeof edges>>> = {};
     for (const route of ["/admin/settings/account", "/admin/settings/site", "/admin/tags", "/admin/media", "/admin/trash"]) { await page.goto(route); admin[route] = await edges(page, [".lk-side", ".lk-main"]); }

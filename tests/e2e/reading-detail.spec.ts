@@ -15,7 +15,7 @@ const markdown = [
   "[^1]: 第一条脚注，含 `code`。", "", "[^2]: 第二条脚注。"
 ].join("\n");
 
-test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、脚注回跳高亮和 150ms 颜色过渡", async ({ page, context }) => {
+test("阅读细节：无衬线层级、目录轨道、h2 发丝线、代码块语言与复制、脚注回跳高亮和 150ms 颜色过渡", async ({ page, context }) => {
   test.setTimeout(120000);
   await session(context);
   const slug = `reading-${randomUUID().slice(0, 8)}`;
@@ -30,8 +30,8 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/posts/${slug}`);
 
-  // Serif appears only on the blog title, the four section page headings and the article title;
-  // headings inside the article, running text, meta and table of contents are all sans.
+  // The edit grid is sans throughout: brand, article title, body, meta and contents share the same
+  // type family; only code and dates switch to mono.
   const families = await page.evaluate(() => {
     const family = (selector: string) => getComputedStyle(document.querySelector(selector)!).fontFamily;
     return {
@@ -40,12 +40,11 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
       h4Weight: getComputedStyle(document.querySelector(".prose > h4")!).fontWeight
     };
   });
-  for (const serif of [families.brand, families.articleTitle]) expect(serif).toContain("Limpid Serif SC");
-  for (const sans of [families.section, families.body, families.meta, families.h4, families.toc]) {
+  for (const sans of [families.brand, families.articleTitle, families.section, families.body, families.meta, families.h4, families.toc]) {
     expect(sans).toContain("Limpid Sans SC");
     expect(sans).not.toContain("Limpid Serif SC");
   }
-  expect(families.h4Weight).toBe("500");
+  expect(families.h4Weight).toBe("600");
 
   // Wide screens: rail beside the paper; the inline block is hidden. Each h2 has a `sec-` id.
   const side = page.locator(".toc-side");
@@ -62,7 +61,7 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
   expect(await page.locator(".prose > h2").first().evaluate(element => {
     const style = getComputedStyle(element);
     return `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}|${style.paddingBottom}`;
-  })).toBe("1px solid rgb(236, 236, 231)|10px");
+  })).toBe("1px solid rgb(229, 229, 229)|8px");
   expect(await page.locator(".navigation a").first().evaluate(element => getComputedStyle(element).transitionDuration)).toContain("0.15s");
   expect(await page.locator(".prose a").first().evaluate(element => getComputedStyle(element).transitionProperty)).toContain("text-decoration-color");
 
@@ -84,15 +83,20 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
   await expect(plain.locator(".code-lang")).toBeHidden();
   const typed = page.locator('.prose .code-block[data-lang="TypeScript"]');
   await expect(typed).toHaveCount(1);
+  expect(await typed.evaluate(element => getComputedStyle(element).borderRadius)).toBe("6px");
   expect(await typed.locator(".code-lang").evaluate(element => ({ text: element.textContent, transform: getComputedStyle(element).textTransform }))).toEqual({ text: "TypeScript", transform: "lowercase" });
   const copy = typed.locator("button[data-code-copy]");
+  await expect(copy).toHaveText("");
+  await expect(copy).toHaveAttribute("aria-label", "复制代码");
   await expect(copy.locator(".icon-copy").first()).toBeVisible();
   await expect(copy.locator(".icon-check")).toBeHidden();
   await copy.click();
   await expect(copy).toHaveAttribute("data-copied", "");
+  await expect(copy).toHaveAttribute("aria-label", "已复制代码");
   await expect(copy.locator(".icon-check")).toBeVisible();
   await expect(copy.locator(".icon-copy").first()).toBeHidden();
   await expect(copy).not.toHaveAttribute("data-copied", "", { timeout: 3500 });
+  await expect(copy).toHaveAttribute("aria-label", "复制代码");
 
   // Footnotes: muted block closed by a hairline; references and back-references reach their targets
   // and flash them briefly.
@@ -104,8 +108,7 @@ test("阅读细节：目录轨道、h2 发丝线、代码块语言与复制、�
   await expect(page).toHaveURL(/#fnref-1$/);
   expect(await page.locator("#fnref-1").evaluate(element => element.closest("sup")?.classList.contains("is-target") ?? false)).toBe(true);
 
-  // Shared audit: hover never paints a background, keyboard focus shows a dotted underline, sizes and
-  // widths stay inside the scale.
+  // Shared audit: control sizes, focus visibility, public semantic roles and overflow stay in the system.
   await auditControls(page, [`/posts/${slug}`], [1280, 390]);
 
   // Narrow screens: the rail gives way to a collapsed "目录" above the title; picking a link folds it.

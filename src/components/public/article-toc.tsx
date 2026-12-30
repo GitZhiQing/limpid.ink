@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TocEntry } from "@/lib/toc";
+import { Icon } from "../icon";
 
 /** Long articles list their h2 sections twice: a rail fixed beside the paper on wide screens and a
  *  collapsed block above the title on narrow ones. One scroll spy drives both. */
@@ -57,7 +58,7 @@ export function ArticleToc({ items }: { items: TocEntry[] }) {
 
   return <>
     <details className="toc-inline" ref={inline}>
-      <summary><span className="disclosure-chevron" aria-hidden="true" />目录</summary>
+      <summary><Icon name="chevronDown" className="disclosure-chevron" />目录</summary>
       <ol>
         {items.map((item, index) => <li key={item.id}>
           <a href={`#${item.id}`} aria-current={index === active ? "location" : undefined} onClick={() => { if (inline.current) inline.current.open = false; }}>{item.text}</a>

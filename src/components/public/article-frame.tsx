@@ -6,6 +6,7 @@ import { ArticleToc } from "./article-toc";
 import { IntentLink } from "./links";
 import { Prose } from "./prose";
 import { ReadingReturn } from "./reading-links";
+import { Icon } from "../icon";
 
 // The title opens the page; one muted line of date, category and tags follows. The way back to the
 // list sits at the end of the article, where a reader who has finished needs it. Articles with at
@@ -35,6 +36,6 @@ export function ArticleFrame({ title, html, publishedAt, updatedAt, category, ta
       </p>
     </header>}
     <Prose html={html} update={update} />
-    {!preview && <footer className="article-end"><ReadingReturn /></footer>}
+    {!preview && <footer className="article-end"><ReadingReturn /><a href="#top" className="arrow-link article-top"><span className="arrow-link-label">回到顶部</span><Icon name="arrowUp" /></a></footer>}
   </article>;
 }

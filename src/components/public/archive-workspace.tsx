@@ -108,14 +108,14 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
         <div className="results-toolbar">
           <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>
           <div className="archive-actions">
-            <button ref={filterToggle} type="button" className="archive-filter-toggle" aria-expanded={filtersOpen} aria-controls="archive-panel" onClick={() => setFiltersOpen(value => !value)}><span className="disclosure-chevron" aria-hidden="true" />筛选</button>
+            <button ref={filterToggle} type="button" className="archive-filter-toggle" aria-expanded={filtersOpen} aria-controls="archive-panel" onClick={() => setFiltersOpen(value => !value)}><Icon name="chevronDown" className="disclosure-chevron" />筛选</button>
             {active && <button type="button" className="text-button quiet" onClick={clearFilters}>清除筛选</button>}
           </div>
         </div>
         {filtersOpen && filterPanel}
       </> : <>
         <details className="archive-more">
-          <summary><span className="disclosure-chevron" aria-hidden="true" />筛选</summary>
+          <summary><Icon name="chevronDown" className="disclosure-chevron" />筛选</summary>
           {filterPanel}
         </details>
         <div className="results-toolbar">

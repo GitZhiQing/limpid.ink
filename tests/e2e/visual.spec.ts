@@ -4,7 +4,7 @@ import { auditArrows, auditControls } from "./control-audit";
 import { origin, owner } from "./support";
 import { artifact } from "../support/scratch";
 
-test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ page, context, browser }) => {
+test("桌面、390px、320px 的编辑网格、吸顶页头与 SSR 阅读", async ({ page, context, browser }) => {
   test.setTimeout(150000);
   await context.request.post("/api/auth/sign-in/email", { headers: { Origin: origin }, data: { email: owner.email, password: owner.password } });
   let article = await (await context.request.post("/api/admin/posts", { headers: { Origin: origin }, data: {} })).json();
@@ -22,35 +22,51 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
         const sheet = document.querySelector(".sheet")!;
         const heading = document.querySelector(".page-heading")!.getBoundingClientRect();
         const header = document.querySelector(".site-header")!;
-        return { sheetWidth: sheet.getBoundingClientRect().width, background: getComputedStyle(sheet).backgroundColor, headerPosition: getComputedStyle(header).position, headingX: heading.x, overflow: document.documentElement.scrollWidth - innerWidth, brandSize: getComputedStyle(document.querySelector(".brand-name")!).fontSize, headingFamily: getComputedStyle(document.querySelector(".page-heading")!).fontFamily, navSize: getComputedStyle(document.querySelector(".navigation")!).fontSize, navY: document.querySelector(".navigation")!.getBoundingClientRect().y };
+        return { sheetWidth: sheet.getBoundingClientRect().width, clientWidth: document.documentElement.clientWidth, background: getComputedStyle(sheet).backgroundColor, headerPosition: getComputedStyle(header).position, headingX: heading.x, overflow: document.documentElement.scrollWidth - innerWidth, brandSize: getComputedStyle(document.querySelector(".brand-name")!).fontSize, headingFamily: getComputedStyle(document.querySelector(".page-heading")!).fontFamily, navSize: getComputedStyle(document.querySelector(".navigation")!).fontSize };
       });
-      expect(geometry.headingFamily, `${route} page heading serif`).toContain("Limpid Serif SC");
-      expect(geometry.sheetWidth).toBeLessThanOrEqual(820);
-      // Desktop: the paper reaches its full 820px (spec §2); narrower windows leave the grey margin.
-      if (width === 1280) expect(geometry.sheetWidth, `${route} paper width`).toBe(820);
+      expect(geometry.headingFamily, `${route} page heading is sans`).toContain("Limpid Sans SC");
+      expect(geometry.headingFamily, `${route} page heading is not serif`).not.toContain("Limpid Serif SC");
+      // The reading surface is the whole page now; there is no fixed-width sheet on a grey surround.
+      expect(Math.abs(geometry.sheetWidth - geometry.clientWidth), `${route} full-width sheet`).toBeLessThanOrEqual(20);
       expect(geometry.background).toBe("rgb(255, 255, 255)");
-      expect(geometry.headerPosition).toBe("fixed");
+      expect(geometry.headerPosition).toBe("sticky");
       expect(geometry.overflow).toBeLessThanOrEqual(1);
       titlePositions.push(geometry.headingX);
+      if (route === "/") {
+        // The pinned tag has its own column, so every article title starts on the same line.
+        const titleXs = await page.locator(".post-title").evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().x)));
+        expect(Math.max(...titleXs) - Math.min(...titleXs), `${width}px post titles align past the pinned column`).toBeLessThanOrEqual(1);
+      }
     }
     expect(Math.max(...titlePositions) - Math.min(...titlePositions)).toBeLessThanOrEqual(1);
+    if (width === 1280) {
+      await page.goto("/");
+      const firstTitle = page.locator(".post-title").first();
+      expect(await firstTitle.evaluate(element => getComputedStyle(element).textDecorationLine)).toBe("none");
+      await firstTitle.hover();
+      expect(await firstTitle.evaluate(element => ({ line: getComputedStyle(element).textDecorationLine, thickness: getComputedStyle(element).textDecorationThickness }))).toEqual({ line: "underline", thickness: "2px" });
+      await page.mouse.move(0, 0);
+    }
     await page.goto(`/posts/${slug}`);
     await expect(page.locator(".prose")).toContainText("版式验证内容由真实接口写入 SQLite");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    expect(await page.locator(".article-title").evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(width <= 640 ? 22 : 24);
-    // Article body 16px at every width (spec §2).
-    expect(await page.locator(".prose").evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
+    expect(await page.locator(".article-title").evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(width <= 640 ? 20 : 22);
+    // Article body 15px at every width (spec §2).
+    expect(await page.locator(".prose").evaluate(element => getComputedStyle(element).fontSize)).toBe("15px");
     await page.screenshot({ path: artifact(`reading-${width}.png`), fullPage: true });
-    // "返回归档": a line icon, then the words; on hover one underline, drawn by one element, runs under the
-    // words and not under the icon or the gap. No arrow characters anywhere on the page.
+    // The article footer links are text buttons: an icon plus words, blue on hover with no underline.
     if (width > 640) {
-      const back = page.locator(".reading-return");
-      await expect(back.locator("svg.icon")).toHaveCount(1);
-      await back.hover();
-      const drawn = await back.evaluate(element => [element, ...element.querySelectorAll("*")]
-        .filter(node => getComputedStyle(node).textDecorationLine.includes("underline") && getComputedStyle(node).textDecorationColor !== "rgba(0, 0, 0, 0)")
-        .map(node => node.textContent));
-      expect(drawn).toEqual(["返回归档"]);
+      const footer = page.locator(".article-end");
+      for (const name of ["返回归档", "回到顶部"]) {
+        const link = footer.getByRole("link", { name });
+        await expect(link.locator("svg.icon")).toHaveCount(1);
+        await link.hover();
+        const drawn = await link.evaluate(element => [element, ...element.querySelectorAll("*")]
+          .filter(node => getComputedStyle(node).textDecorationLine.includes("underline") && getComputedStyle(node).textDecorationColor !== "rgba(0, 0, 0, 0)")
+          .map(node => node.textContent));
+        expect(drawn).toEqual([]);
+        await expect.poll(() => link.evaluate(element => getComputedStyle(element).color)).toBe("rgb(10, 122, 255)");
+      }
       await page.mouse.move(0, 0);
       await auditArrows(page, `/posts/${slug} ${width}px`);
     }
@@ -77,7 +93,7 @@ test("桌面、390px、320px 的纸面、固定页头与 SSR 阅读", async ({ p
     await expect(anonymous.locator(".prose")).toContainText("版式验证内容");
     await expect(anonymous.locator(".owner-bar")).toHaveCount(0);
     expect(await anonymous.content()).not.toMatch(/owner-bar|aria-label="后台导航"|\/admin\/posts/);
-    expect(await anonymous.locator(".site-header").evaluate(element => element.getBoundingClientRect().top)).toBe(28);
+    expect(await anonymous.locator(".site-header").evaluate(element => element.getBoundingClientRect().top)).toBe(0);
     expect((await reader.request.get(`${origin}/admin/posts/by-slug/${slug}`, { maxRedirects: 0 })).headers().location).toBe("/admin/login");
   } finally { await reader.close(); }
   for (const width of [1280, 390, 320]) {
