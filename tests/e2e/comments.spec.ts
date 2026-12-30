@@ -25,11 +25,15 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     await expect.poll(async () => (await (await admin.get("/api/admin/settings")).json()).values.commentsEnabled).toBe(true);
     await reader.reload();
     await reader.getByRole("textbox", { name: "昵称" }).fill("小叶");
+    await reader.getByRole("textbox", { name: "网站链接（选填）" }).fill("https://example.test/xiaoye");
     await content.fill("![图片](/media/test)"); await submit.click();
     await expect(reader.locator("#comments").getByRole("alert")).toContainText("不支持图片");
     await content.fill(`**${message}**`);
     await reader.getByLabel("仅作者可见").check(); await submit.click();
     await expect(first.locator(".comment-content strong")).toHaveText(message);
+    await expect(first.locator(".comment-author a")).toHaveAttribute("href", "https://example.test/xiaoye");
+    await expect(first.locator(".comment-author a")).toHaveAttribute("rel", "nofollow ugc noopener noreferrer");
+    await expect(first.locator(".comment-author a")).toHaveText("小叶");
     await reader.reload();
     await expect(first).toContainText("仅作者可见");
     expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -47,6 +51,8 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     await other.reload();
     await other.getByRole("button", { name: "回复", exact: true }).click();
     await other.getByRole("textbox", { name: "评论内容" }).fill("多谢分享");
+    await expect(other.getByRole("button", { name: "发表回复" })).toBeDisabled();
+    await other.getByRole("textbox", { name: "昵称" }).fill("小周");
     await other.getByRole("button", { name: "发表回复" }).click();
     await expect(other.locator(".comment-quote")).toContainText("小叶");
     const list = await (await other.request.get(api)).json();
@@ -77,7 +83,7 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     await expect(page.getByText("已关闭本文评论", { exact: true })).toBeVisible();
     await reader.reload();
     await expect(reader.locator("#comments")).toHaveCount(0);
-    expect((await request.post(api, { headers: sameOrigin, data: { markdown: "关闭后不可发" } })).status()).toBe(403);
+    expect((await request.post(api, { headers: sameOrigin, data: { name: "读者", markdown: "关闭后不可发" } })).status()).toBe(403);
     await page.getByRole("button", { name: "更多操作" }).click();
     await page.getByRole("menuitem", { name: "开启本文评论" }).click();
     await expect(page.getByText("已开启本文评论", { exact: true })).toBeVisible();

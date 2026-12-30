@@ -159,6 +159,7 @@ export const comments = sqliteTable("comments", {
   parentId: text("parent_id").references((): AnySQLiteColumn => comments.id, { onDelete: "set null" }),
   authorHash: text("author_hash").notNull(),
   name: text("name").notNull(),
+  website: text("website"),
   markdown: text("markdown").notNull(),
   visibility: text("visibility", { enum: ["public", "private"] }).notNull().default("public"),
   hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),

@@ -56,22 +56,22 @@ it("全站开关优先，保留单篇选择；文章撤回、彻底删除与评�
   const post = publish("first"); publish("second");
   expect(readSettings(context).values.commentsEnabled).toBe(false);
   expect(post.commentsEnabled).toBe(true);
-  expect(() => comments.create(post.slug, { markdown: "未开启" }, a)).toThrow("评论已关闭");
+  expect(() => comments.create(post.slug, { name: "读者", markdown: "未开启" }, a)).toThrow("评论已关闭");
   toggle(true);
-  const { id } = comments.create(post.slug, { markdown: "原文" }, a);
-  comments.create(post.slug, { markdown: "回复", parentId: id }, b);
+  const { id } = comments.create(post.slug, { name: "读者", markdown: "原文" }, a);
+  comments.create(post.slug, { name: "读者", markdown: "回复", parentId: id }, b);
   comments.setArticleEnabled(post.id, false, owner);
   toggle(false); toggle(true);
   expect(posts.getAdminArticle(post.id)).toMatchObject({ version: post.version, commentsEnabled: false });
   expect(() => comments.list(post.slug, a)).toThrow("评论已关闭");
   expect(() => comments.setVisibility(post.slug, { id, visibility: "private" }, a)).toThrow("评论已关闭");
-  expect(() => comments.create(post.slug, { markdown: "已关闭" }, b)).toThrow("评论已关闭");
+  expect(() => comments.create(post.slug, { name: "读者", markdown: "已关闭" }, b)).toThrow("评论已关闭");
   expect(comments.list("second", null).total).toBe(0);
   comments.setArticleEnabled(post.id, true, owner);
   expect(comments.list(post.slug, null).total).toBe(2);
   const withdrawn = posts.unpublish(post.id, post.version, owner);
   expect(() => comments.list(post.slug, a)).toThrow("尚未公开");
-  expect(() => comments.create(post.slug, { markdown: "已撤回" }, a)).toThrow("尚未公开");
+  expect(() => comments.create(post.slug, { name: "读者", markdown: "已撤回" }, a)).toThrow("尚未公开");
   const recycled = posts.recycle(post.id, withdrawn.version, owner);
   expect(comments.manage(owner).total).toBe(2);
   await purgeTrash({ confirm: true, items: [{ id: post.id, kind: "article", expectedVersion: recycled.version }] }, owner, context);
@@ -106,15 +106,15 @@ it("评论和引用按当前权限读取，名字相同不能代替作者身份�
 
 it("隐藏和删除不泄露原评论、不误删回复，也不会把私密评论改为公开", () => {
   toggle(true); publish("first");
-  const { id } = comments.create("first", { markdown: "原评论" }, a);
-  comments.create("first", { markdown: "回应", parentId: id }, b);
+  const { id } = comments.create("first", { name: "读者", markdown: "原评论" }, a);
+  comments.create("first", { name: "读者", markdown: "回应", parentId: id }, b);
   expect(() => comments.manage(b)).toThrow("权限");
   expect(() => comments.moderate({ id, action: "delete" }, b)).toThrow("权限");
   comments.moderate({ id, action: "pin" }, owner);
   comments.moderate({ id, action: "hide" }, owner);
   expect(comments.manage(owner, "hidden").items[0].pinned).toBe(false);
   expect(comments.list("first", a)).toMatchObject({ total: 1, items: [{ replyTo: null }] });
-  expect(() => comments.create("first", { markdown: "再回复", parentId: id }, b)).toThrow("不可用");
+  expect(() => comments.create("first", { name: "读者", markdown: "再回复", parentId: id }, b)).toThrow("不可用");
   expect(() => comments.setVisibility("first", { id, visibility: "public" }, a)).toThrow("不可用");
   comments.moderate({ id, action: "show" }, owner);
   comments.setVisibility("first", { id, visibility: "private" }, a);
@@ -128,8 +128,8 @@ it("隐藏和删除不泄露原评论、不误删回复，也不会把私密评�
 
 it("分页按可见范围计数，置顶与取消置顶均生效", () => {
   toggle(true); publish("first");
-  const { id } = comments.create("first", { markdown: "最早" }, a);
-  for (let i = 1; i <= 20; i++) comments.create("first", { markdown: String(i) }, b);
+  const { id } = comments.create("first", { name: "读者", markdown: "最早" }, a);
+  for (let i = 1; i <= 20; i++) comments.create("first", { name: "读者", markdown: String(i) }, b);
   comments.moderate({ id, action: "pin" }, owner);
   const first = comments.list("first", null);
   expect(first.items[0].id).toBe(id);
@@ -144,6 +144,19 @@ it("分页按可见范围计数，置顶与取消置顶均生效", () => {
   expect(comments.list("first", a).pages).toBe(2);
 });
 
+it("评论昵称必填，网站只接受 http(s) 链接并随评论返回", () => {
+  toggle(true); publish("first");
+  expect(() => comments.create("first", { markdown: "没有昵称" }, a)).toThrow("请填写昵称");
+  for (const website of ["javascript:alert(1)", "data:text/html,x", "ftp://example.test/me", "https://user:pass@example.test"]) {
+    expect(() => comments.create("first", { name: "读者", website, markdown: "坏链接" }, a)).toThrow("网站链接");
+  }
+  const linked = comments.create("first", { name: "小叶", website: "https://example.test/me", markdown: "带链接" }, a);
+  const plain = comments.create("first", { name: "小叶", markdown: "无链接" }, a);
+  const items = comments.list("first", null).items;
+  expect(items.find(item => item.id === linked.id)).toMatchObject({ website: "https://example.test/me" });
+  expect(items.find(item => item.id === plain.id)?.website).toBeNull();
+});
+
 it("只允许基础 Markdown，拒绝 HTML、图片、附件字段和空评论", () => {
   const html = renderComment("**重点**和*斜体* `代码`\n\n> 引用\n\n- 第一项\n- 第二项\n\n```txt\n<示例>\n```");
   for (const tag of ["strong", "em", "code", "blockquote", "ul", "li", "pre"]) expect(html).toContain(`<${tag}>`);
@@ -151,8 +164,8 @@ it("只允许基础 Markdown，拒绝 HTML、图片、附件字段和空评论",
   expect(html).not.toContain("class=");
   toggle(true); publish("first");
   for (const markdown of ["  ", "- ", "![图](/media/1)", "![图][1]\n\n[1]: /media/1", "<img src='example.png'>", "[附件](file.pdf)", "文字".repeat(1001)]) {
-    expect(() => comments.create("first", { markdown }, a)).toThrow();
+    expect(() => comments.create("first", { name: "读者", markdown }, a)).toThrow();
   }
-  expect(() => comments.create("first", { markdown: "附件", files: ["file.pdf"] }, a)).toThrow();
+  expect(() => comments.create("first", { name: "读者", markdown: "附件", files: ["file.pdf"] }, a)).toThrow();
   expect(comments.list("first", a).total).toBe(0);
 });

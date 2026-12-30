@@ -44,7 +44,7 @@ export function commentService(context: DatabaseContext = getDatabase()) {
       .where(visible).orderBy(desc(comments.pinned), desc(comments.createdAt), desc(comments.id))
       .limit(pageSize).offset((info.page - 1) * pageSize).all();
     return { ...info, items: rows.map(({ comment, reply }) => ({
-      id: comment.id, name: comment.name, createdAt: comment.createdAt.toISOString(), pinned: comment.pinned,
+      id: comment.id, name: comment.name, website: comment.website ?? null, createdAt: comment.createdAt.toISOString(), pinned: comment.pinned,
       visibility: comment.visibility, mine: comment.authorHash === authorHash,
       html: renderComment(comment.markdown), replyTo: replyTo(reply)
     })) };
@@ -59,7 +59,7 @@ export function commentService(context: DatabaseContext = getDatabase()) {
         eq(comments.id, data.parentId), eq(comments.articleId, articleId), eq(comments.visibility, "public"), eq(comments.hidden, false)
       )).get()) throw missing("要回复的评论已不可用，请取消回复后再试。");
       const id = randomUUID();
-      tx.insert(comments).values({ ...data, name: data.name || "访客", id, articleId, authorHash, createdAt: new Date() }).run();
+      tx.insert(comments).values({ ...data, id, articleId, authorHash, createdAt: new Date() }).run();
       return { id };
     }, { behavior: "immediate" });
   }

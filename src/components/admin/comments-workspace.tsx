@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "@/components/ui/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fullDateTime } from "@/lib/date-format";
 import { apiRequest } from "@/lib/api-client";
 import type { CommentFilter, Moderation, ModerationPage } from "@/lib/comments";
+import { CommentAuthor } from "@/components/comment-author";
 import { FilterChips, PageHeading, Toolbar } from "./admin-page";
 import { Pager } from "./pager";
 import { useToast } from "./ui/toast";
@@ -47,7 +48,7 @@ export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
       const change = (action: Moderation["action"]) => update.mutate({ id: item.id, action });
       return <article key={item.id} className="lk-comment">
         <header>
-          <strong>{item.name}</strong><time dateTime={item.createdAt}>{fullDateTime(item.createdAt)}</time>
+          <CommentAuthor name={item.name} website={item.website} /><time dateTime={item.createdAt}>{fullDateTime(item.createdAt)}</time>
           <span>{item.visibility === "private" ? "仅作者可见" : "公开"}</span>
           {item.hidden && <span>已隐藏</span>}{item.pinned && <span>已置顶</span>}
           <Link href={`/admin/posts/${item.articleId}`}>{item.title}</Link>
@@ -59,17 +60,14 @@ export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
           <button className="text-button" disabled={busy} onClick={() => change(item.hidden ? "show" : "hide")}>{item.hidden ? "取消隐藏" : "隐藏"}</button>
           <Dialog.Root>
             <Dialog.Trigger asChild><button className="text-button danger" disabled={busy}>删除</button></Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Overlay className="dialog-overlay" />
-              <Dialog.Content className="confirm-dialog">
+            <Dialog.Content variant="confirm">
                 <Dialog.Title>删除这条评论？</Dialog.Title>
                 <Dialog.Description>将永久删除“{item.name}”在《{item.title}》下的这条评论，无法撤销。已有回复会保留，不再引用这条评论。</Dialog.Description>
                 <div className="dialog-actions">
                   <Dialog.Close asChild><button className="btn btn-secondary">取消</button></Dialog.Close>
                   <Dialog.Close asChild><button className="btn btn-danger" onClick={() => change("delete")} disabled={busy}>确认删除</button></Dialog.Close>
                 </div>
-              </Dialog.Content>
-            </Dialog.Portal>
+            </Dialog.Content>
           </Dialog.Root>
         </footer>
       </article>;

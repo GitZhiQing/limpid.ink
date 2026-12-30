@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import { COMMENT_LIMIT, COMMENT_NAME_LIMIT, type CommentPage, type ReaderComment } from "@/lib/comments";
+import { COMMENT_LIMIT, COMMENT_NAME_LIMIT, COMMENT_WEBSITE_LIMIT, type CommentPage, type ReaderComment } from "@/lib/comments";
 import { fullDateTime } from "@/lib/date-format";
 import { Icon } from "../icon";
+import { CommentAuthor } from "../comment-author";
 
 export function ArticleComments({ slug }: { slug: string }) {
   const url = `/api/posts/${slug}/comments`;
   const [data, setData] = useState<CommentPage<ReaderComment>>();
   const [request, setRequest] = useState({ page: 1 });
   const [name, setName] = useState("");
+  const [website, setWebsite] = useState("");
   const [markdown, setMarkdown] = useState("");
   const [privateOnly, setPrivateOnly] = useState(false);
   const [reply, setReply] = useState<ReaderComment | null>(null);
@@ -41,7 +43,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   async function save(item?: ReaderComment) {
     if (busy) return;
     const visibility = (item ? item.visibility === "public" : privateOnly) ? "private" : "public";
-    const body = item ? { id: item.id, visibility } : { name, markdown, parentId: reply?.id ?? null, visibility };
+    const body = item ? { id: item.id, visibility } : { name, website, markdown, parentId: reply?.id ?? null, visibility };
     setError(""); setNotice(""); setSaving(true);
     try {
       await apiRequest(url, { method: item ? "PATCH" : "POST", body: JSON.stringify(body) });
@@ -62,7 +64,10 @@ export function ArticleComments({ slug }: { slug: string }) {
   return <section className="reader article-comments" aria-labelledby="comments-title" id="comments">
     <h2 id="comments-title">评论{data && <span>{data.total}</span>}</h2>
     {(data || markdown) && <form onSubmit={event => { event.preventDefault(); void save(); }}>
-      <input aria-label="昵称" placeholder="昵称（选填）" value={name} maxLength={COMMENT_NAME_LIMIT} disabled={saving} onChange={event => setName(event.target.value)} />
+      <div className="comment-identity">
+        <input aria-label="昵称" placeholder="昵称（必填）" value={name} required maxLength={COMMENT_NAME_LIMIT} disabled={saving} onChange={event => setName(event.target.value)} />
+        <input aria-label="网站链接（选填）" type="url" inputMode="url" placeholder="网站链接（选填，https://…）" value={website} maxLength={COMMENT_WEBSITE_LIMIT} disabled={saving} onChange={event => setWebsite(event.target.value)} />
+      </div>
       {reply && <div className="comment-row"><span>回复 {reply.name}</span><button type="button" className="text-button quiet" disabled={saving} onClick={() => setReply(null)}>取消回复</button></div>}
       <textarea ref={input} aria-label="评论内容" aria-describedby="comment-help" placeholder="写下你的想法…" rows={4} required maxLength={COMMENT_LIMIT}
         value={markdown} disabled={saving} onChange={event => setMarkdown(event.target.value)}
@@ -72,7 +77,7 @@ export function ArticleComments({ slug }: { slug: string }) {
       <div className="comment-row comment-submit">
         <label title="仅作者和你可见；发表后可在此浏览器修改，清除本站 Cookie 后将无法修改。"><input type="checkbox" checked={privateOnly} disabled={saving} onChange={event => setPrivateOnly(event.target.checked)} />仅作者可见</label>
         <span>{markdown.length} / {COMMENT_LIMIT}</span>
-        <button type="submit" className="text-button quiet" disabled={busy || !markdown.trim() || !data}>{reply ? "发表回复" : "发表评论"}</button>
+        <button type="submit" className="btn btn-primary" disabled={busy || !name.trim() || !markdown.trim() || !data}>{reply ? "发表回复" : "发表评论"}</button>
       </div>
     </form>}
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -81,7 +86,7 @@ export function ArticleComments({ slug }: { slug: string }) {
     <div ref={list} tabIndex={-1} className="comment-list" aria-busy={loading}>
       {data?.items.map(item => <article className="reader-comment" key={item.id}>
         <header className="comment-row">
-          {item.pinned && <span>[置顶]</span>}<strong>{item.name}</strong>{item.mine && <span>你</span>}
+          {item.pinned && <span>[置顶]</span>}<CommentAuthor name={item.name} website={item.website} />{item.mine && <span>你</span>}
           <time dateTime={item.createdAt}>{fullDateTime(item.createdAt)}</time>
           {item.visibility === "private" && <span>仅作者可见</span>}
         </header>
