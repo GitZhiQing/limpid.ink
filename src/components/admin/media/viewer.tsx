@@ -88,7 +88,7 @@ export function MediaViewer({ id, listed, position, step, close, updated }: {
           <h2>{item?.originalName ?? "图片"}</h2>
           {item && <p className="lk-viewer-sub">{item.width} × {item.height} · {bytesLabel(item.bytes)} · {fullDay(item.createdAt)}{position && <> · {position}</>}</p>}
         </div>
-        <button type="button" className="lk-icon-button" aria-label="关闭" title="关闭（Esc）" onClick={() => void leave(close)}>×</button>
+        <button type="button" className="lk-icon-button" aria-label="关闭" title="关闭（Esc）" onClick={() => void leave(close)}><Icon name="close" /></button>
       </header>
       {error && <p className="lk-viewer-error" role="alert">{error}</p>}
       {item && ready && values && <section className="lk-viewer-section" aria-label="插入时的默认说明">

@@ -7,6 +7,7 @@ import { fullDateTime } from "@/lib/date-format";
 import type { RevisionData, RevisionSummary, Taxonomy } from "@/lib/content";
 import type { DiffPart } from "@/lib/revision-diff";
 import { MarkdownPreview } from "./markdown-preview";
+import { Icon } from "../icon";
 
 /* Version history: the writing area turns into the history view. The list of versions is
    on the right (number, time, "公开中"); on the left the chosen version as the finished page, or
@@ -64,7 +65,7 @@ export function RevisionHistory({ id, currentRevisionId, publishedRevisionId, ta
         : <p className="lk-history-loading">正文和当前草稿相同。</p>)}
     </div>
     <aside className="lk-history-list" aria-label="版本列表">
-      <div className="lk-history-list-head"><h2>版本历史</h2><button type="button" className="lk-icon-button" onClick={close} aria-label="回到编辑" title="回到编辑（Esc）">×</button></div>
+      <div className="lk-history-list-head"><h2>版本历史</h2><button type="button" className="lk-icon-button" onClick={close} aria-label="回到编辑" title="回到编辑（Esc）"><Icon name="close" /></button></div>
       {versions.error && <p className="error" role="alert">{versions.error.message}</p>}
       <ol>{items.map(item => <li key={item.id}>
         <button type="button" className="lk-history-item" aria-current={item.id === selected?.id ? "true" : undefined} onClick={() => setChosen(item.id)}>

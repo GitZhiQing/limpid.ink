@@ -26,7 +26,8 @@ test("分类目录筛选、同屏切换文章、行操作即时生效可撤销�
   await expect(page.locator(".lk-directory-preview h2")).toContainText(`三栏${suffix}`);
   const activeCategory = directory.locator(".lk-side-link[aria-current=page]");
   await expect(activeCategory).toHaveCSS("box-shadow", "none");
-  await expect(activeCategory).toHaveCSS("background-color", "rgb(238, 243, 255)");
+  // Selected rows use a low-opacity accent tint rather than the old fixed pale blue.
+  await expect.poll(() => activeCategory.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   await expect(page.locator(".lk-directory-post")).toHaveCount(2);
   await page.getByRole("link", { name: "在文章页筛选" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/posts\\?category=columns-${suffix}$`));
@@ -44,7 +45,7 @@ test("分类目录筛选、同屏切换文章、行操作即时生效可撤销�
   const activePost = list.locator(".lk-list-item[aria-current=page] > .lk-list-link");
   await expect(activePost).toContainText("草稿");
   await expect(activePost).toHaveCSS("box-shadow", "none");
-  await expect(activePost).toHaveCSS("background-color", "rgb(238, 243, 255)");
+  await expect.poll(() => activePost.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   await list.getByRole("link", { name: new RegExp(`三栏 ${suffix} 公开`) }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/posts/${published.id}`));
   await expect(page.getByRole("textbox", { name: "文章标题", exact: true })).toHaveValue(`三栏 ${suffix} 公开`);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "@/components/ui/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
 import { fullDateTime } from "@/lib/date-format";
@@ -49,9 +49,7 @@ export function DataManagement({ beforeBackup }: { beforeBackup: () => Promise<v
       </div>
       <Dialog.Root open={open} onOpenChange={next => { if (!backup.isPending) { backup.reset(); setOpen(next); } }}>
         <Dialog.Trigger asChild><button type="button" className="btn btn-secondary" disabled={busy}>立即备份</button></Dialog.Trigger>
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content className="confirm-dialog">
+        <Dialog.Content variant="confirm">
             <Dialog.Title>立即备份</Dialog.Title>
             <Dialog.Description>将数据库、图片和配置保存到服务器，完成后自动校验。不会覆盖已有备份。</Dialog.Description>
             {backup.error && <p className="error" role="alert">{backup.error.message}</p>}
@@ -59,8 +57,7 @@ export function DataManagement({ beforeBackup }: { beforeBackup: () => Promise<v
               <Dialog.Close asChild><button type="button" className="btn btn-secondary" disabled={backup.isPending}>取消</button></Dialog.Close>
               <button type="button" className="btn btn-primary" disabled={busy} onClick={() => backup.mutate()}>{backup.isPending ? "备份并校验中…" : "开始备份"}</button>
             </div>
-          </Dialog.Content>
-        </Dialog.Portal>
+        </Dialog.Content>
       </Dialog.Root>
     </div>
   </Card>;

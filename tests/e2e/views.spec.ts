@@ -150,7 +150,7 @@ test("三种视图：快捷键切换并按设备记住、预览里改标题、�
   expect(await offset(page, ".preview-scroll", ".prose h2", "第 6 节")).toBeGreaterThan(-40);
 
   // The preview view is the public page, with its title and properties editable in place.
-  await expect(page.locator(".preview-scroll")).toHaveCSS("background-color", "rgb(230, 230, 230)");
+  await expect(page.locator(".preview-scroll")).toHaveCSS("background-color", "rgb(245, 245, 245)");
   await page.locator(".preview-scroll").evaluate(element => { element.scrollTop = 0; });
   const title = page.locator(".preview-shell").getByRole("textbox", { name: "文章标题", exact: true });
   await expect(title).toBeVisible();

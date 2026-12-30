@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "@/components/ui/dialog";
 import { useMutation } from "@tanstack/react-query";
 import type { LineBreaks, SettingsData } from "@/lib/management";
 import { apiRequest } from "@/lib/api-client";
@@ -21,9 +21,7 @@ export function LineBreakDialog({ initial, close, saved }: {
     onSuccess: saved
   });
   return <Dialog.Root open onOpenChange={open => { if (!open && !save.isPending) close(); }}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="dialog-overlay" />
-      <Dialog.Content className="lk-dialog lk-break-dialog" aria-describedby={undefined}>
+      <Dialog.Content className="lk-break-dialog" aria-describedby={undefined}>
         <Dialog.Title className="sr-only">{lineBreakLabel}</Dialog.Title>
         <div className="lk-dialog-body">
           <LineBreakOptions value={choice} onChange={setChoice} disabled={save.isPending} />
@@ -34,6 +32,5 @@ export function LineBreakDialog({ initial, close, saved }: {
           </div>
         </div>
       </Dialog.Content>
-    </Dialog.Portal>
   </Dialog.Root>;
 }

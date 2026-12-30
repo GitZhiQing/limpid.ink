@@ -12,6 +12,7 @@ import { dateTimeInput, fullDateTime, parseDateTimeInput } from "@/lib/date-form
 import { MediaGallery } from "@/components/public/media-gallery";
 import { useToast } from "./ui/toast";
 import { Menu, Popover } from "./ui/popover";
+import { Icon } from "../icon";
 import { overviewKey } from "./shell/sidebar";
 import { MomentComposer, type ComposerValue } from "./moments/composer";
 
@@ -251,7 +252,7 @@ function TimelineItem({ moment, editing, setEditing, save, visibility, time, rem
           { kind: "separator" },
           { label: "删除", tone: "danger", onSelect: remove }
         ]} onCloseAutoFocus={event => { if (!wantsTime.current) return; wantsTime.current = false; event.preventDefault(); setWhen(dateTimeInput(moment.postedAt)); setDating(true); }}
-          trigger={<button type="button" className="lk-icon-button" aria-label={`${label} 的小记的操作`}>⋯</button>} />
+          trigger={<button type="button" className="lk-icon-button" aria-label={`${label} 的小记的操作`}><Icon name="more" /></button>} />
       </span>}
     </div>
     {editing

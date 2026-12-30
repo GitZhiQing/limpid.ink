@@ -117,7 +117,7 @@ export function BlockTools({ view, insertImage }: { view: EditorView; insertImag
         trigger={<button type="button" draggable title="拖动排序，点击管理段落" aria-label="段落操作" onDragStart={event => {
           if (target.doc !== view.state.doc || !findBlock(view, pos)) { event.preventDefault(); return; }
           drag.current = target; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("application/x-limpid-block", String(pos));
-        }}><svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true">{[4, 10].flatMap(x => [4, 9, 14].map(y => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.35" fill="currentColor" />))}</svg></button>}>
+        }}><Icon name="drag" /></button>}>
         {block ? <>
           {block.simple && <><div className="lk-menu-label">转换为</div>{pick("正文", () => transform(""))}
             {kindOptions.filter(t => linePrefixes[t.kind]).map(t => pick(t.label, () => transform(linePrefixes[t.kind]!), t.hint))}<div className="lk-menu-separator" /></>}

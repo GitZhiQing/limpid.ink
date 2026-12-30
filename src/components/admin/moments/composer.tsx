@@ -9,6 +9,7 @@ import { ImageUpload, draggingFiles, imageFiles, pastedImages } from "@/lib/medi
 import { mediaUrl, type MediaUse } from "@/lib/media";
 import { Popover } from "../ui/popover";
 import { ImageChooser, asUse } from "../ui/image-chooser";
+import { Icon } from "../../icon";
 
 /* The moment composer: the box at the top of the timeline, and the same box when a
    moment is edited in place.
@@ -31,7 +32,7 @@ function Pending({ upload, retry, remove }: { upload: ImageUpload; retry: () => 
     {failed
       ? <span className="lk-strip-failed"><button type="button" className="lk-link-button" onClick={retry}>重试</button></span>
       : <span className="lk-strip-progress" role="progressbar" aria-label={`${upload.name} 上传进度`} aria-valuenow={upload.progress} style={{ "--progress": `${upload.progress}%` } as React.CSSProperties} />}
-    <button type="button" className="lk-strip-remove" aria-label={failed ? `移除 ${upload.name}` : `取消上传 ${upload.name}`} onClick={remove}>×</button>
+    <button type="button" className="lk-strip-remove" aria-label={failed ? `移除 ${upload.name}` : `取消上传 ${upload.name}`} onClick={remove}><Icon name="close" /></button>
     {failed && <span className="sr-only" role="alert">{upload.name} 上传失败：{upload.error}</span>}
   </li>;
 }
@@ -54,7 +55,7 @@ function StripImage({ image, index, disabled, change, remove }: { image: MediaUs
         </label>)}
       </div>
     </Popover>
-    <button type="button" className="lk-strip-remove" aria-label={`移除第 ${index + 1} 张`} disabled={disabled} onClick={remove}>×</button>
+    <button type="button" className="lk-strip-remove" aria-label={`移除第 ${index + 1} 张`} disabled={disabled} onClick={remove}><Icon name="close" /></button>
   </li>;
 }
 

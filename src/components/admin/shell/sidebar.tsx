@@ -12,6 +12,7 @@ import { useCommandMenu } from "../command-menu";
 import { useToast } from "../ui/toast";
 import { PLACE_COOKIE } from "@/lib/admin-place";
 import { Icon } from "../../icon";
+import { ThemeMenu } from "../../ui/theme-menu";
 
 export const overviewKey = ["overview"] as const;
 export function useNewArticle() {
@@ -54,7 +55,7 @@ function SidebarBody({ collapse, compact }: { collapse?: () => void; compact?: b
   return <>
     <div className="lk-side-head">
       <a href="/" target="_blank" rel="noopener" className="lk-side-brand" aria-label="查看博客">Limpid.Ink<Icon name="external" className="external" /></a>
-      {collapse && <button type="button" className="lk-icon-button" onClick={collapse} title={compact ? "展开侧栏" : "收起侧栏"} aria-label={compact ? "展开侧栏" : "收起侧栏"}><Icon name="sidebar" /></button>}
+      <div className="lk-side-tools"><ThemeMenu />{collapse && <button type="button" className="lk-icon-button" onClick={collapse} title={compact ? "展开侧栏" : "收起侧栏"} aria-label={compact ? "展开侧栏" : "收起侧栏"}><Icon name="sidebar" /></button>}</div>
     </div>
     {menu && <button type="button" className="lk-side-search" onClick={menu.open} aria-label={`搜索（${shortcut}）`} title={`搜索（${shortcut}）`}><Icon name="search" /><span>搜索</span><kbd>{shortcut}</kbd></button>}
     <nav className="lk-side-nav" aria-label="后台导航">
@@ -92,8 +93,8 @@ export function Sidebar() {
     <aside className="lk-side" data-compact={compact || undefined} aria-label="侧栏"><SidebarBody collapse={collapse} compact={compact} /></aside>
     <header className="lk-topbar">
       <a href="/" className="lk-side-brand" target="_blank" rel="noopener">Limpid.Ink<Icon name="external" className="external" /></a>
-      <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Trigger asChild><button type="button" className="lk-topbar-menu" aria-label="打开后台菜单"><span className="lk-topbar-icon" aria-hidden="true" />菜单</button></Dialog.Trigger>
+      <div className="lk-topbar-tools"><ThemeMenu /><Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Trigger asChild><button type="button" className="lk-topbar-menu" aria-label="打开后台菜单"><Icon name="menu" />菜单</button></Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="lk-side-overlay" />
           <Dialog.Content className="lk-side lk-side-sheet" aria-describedby={undefined} onClick={event => { if ((event.target as Element).closest("a, .lk-side-search")) setOpen(false); }}>
@@ -101,7 +102,7 @@ export function Sidebar() {
             <SidebarBody />
           </Dialog.Content>
         </Dialog.Portal>
-      </Dialog.Root>
+      </Dialog.Root></div>
     </header>
     <nav className="lk-tabs" aria-label="主要入口">
       {groups[0].map(item => <NavEntry key={item[0]} item={item} phone />)}

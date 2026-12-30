@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "@/components/ui/dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
 import type { ArticleListItem } from "@/lib/content";
 import type { ImportSummary, ImportResult } from "@/lib/transfer";
 import { overviewKey } from "../shell/sidebar";
+import { Icon } from "../../icon";
 
 /** Both export entry points use the same archive, including the referenced images. */
 export async function downloadMarkdown(scope: "all" | "draft" | "published", selected: string[] = []) {
@@ -36,10 +37,8 @@ export function ContentTransfer({ articles, open, onOpenChange }: { articles: Ar
   const prepare = useMutation({ mutationFn: async () => { const form = new FormData(); for (const file of files) form.append("files", file); const response = await fetch("/api/admin/transfer", { method: "POST", body: form }); const body = await response.json(); if (!response.ok) throw new Error(body.error?.message ?? "读取导入文件失败。"); return body as ImportSummary; } });
   const commit = useMutation({ mutationFn: () => apiRequest<ImportResult>("/api/admin/transfer", { method: "POST", body: JSON.stringify({ id: plan!.id, digest: plan!.digest, confirmDraftOnly: true }) }) });
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="dialog-overlay" />
-      <Dialog.Content className="lk-dialog content-transfer" aria-describedby={undefined}>
-        <div className="lk-dialog-head"><Dialog.Title>导入与导出</Dialog.Title><Dialog.Close asChild><button type="button" className="lk-icon-button" aria-label="关闭">×</button></Dialog.Close></div>
+      <Dialog.Content className="content-transfer" aria-describedby={undefined}>
+        <div className="lk-dialog-head"><Dialog.Title>导入与导出</Dialog.Title><Dialog.Close asChild><button type="button" className="lk-icon-button" aria-label="关闭"><Icon name="close" /></button></Dialog.Close></div>
         <div className="lk-dialog-body">
           <section aria-label="导出">
             <h3>导出</h3>
@@ -63,6 +62,5 @@ export function ContentTransfer({ articles, open, onOpenChange }: { articles: Ar
           {error && <p className="error transfer-error" role="alert">{error}</p>}
         </div>
       </Dialog.Content>
-    </Dialog.Portal>
   </Dialog.Root>;
 }

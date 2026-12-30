@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "@/components/ui/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
 import { fullDay } from "@/lib/date-format";
@@ -41,8 +41,7 @@ function PurgeDialog({ choice, busy, close, confirm }: {
   const hasArticles = choice.items.some(item => item.kind === "article");
   const hasImages = choice.items.some(item => item.kind === "media");
   return <Dialog.Root open onOpenChange={open => { if (!open && !busy) close(); }}>
-    <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
-      <Dialog.Content className="confirm-dialog lk-purge-dialog" onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}>
+      <Dialog.Content variant="confirm" className="lk-purge-dialog" onOpenAutoFocus={event => { event.preventDefault(); cancel.current?.focus(); }}>
         <Dialog.Title>{choice.title}？</Dialog.Title>
         <Dialog.Description>将彻底删除以下 {choice.items.length} 项，<strong className="lk-danger">无法撤销或从回收站恢复。</strong></Dialog.Description>
         <ul className="lk-purge-list" aria-label="待删除内容">{choice.items.map(item => <li key={selectionKey(item)}>
@@ -57,7 +56,6 @@ function PurgeDialog({ choice, busy, close, confirm }: {
           <button type="button" className="btn btn-danger" disabled={busy || (multiple && !acknowledged)} onClick={confirm}>{busy ? "正在删除…" : choice.clear ? "确认清空" : "确认彻底删除"}</button>
         </div>
       </Dialog.Content>
-    </Dialog.Portal>
   </Dialog.Root>;
 }
 

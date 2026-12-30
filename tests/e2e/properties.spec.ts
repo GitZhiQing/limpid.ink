@@ -78,7 +78,8 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   await field.pressSequentially("ztg");
   await expect(page.getByRole("option").first()).toContainText(`自托管${suffix}`);
   await field.press("Enter");
-  await expect(page.locator(".lk-tag")).toHaveText([`#自托管${suffix}×`]);
+  await expect(page.locator(".lk-tag")).toContainText([`#自托管${suffix}`]);
+  await expect(page.locator(".lk-tag").getByRole("button", { name: `去掉标签 自托管${suffix}` })).toBeVisible();
   // A new tag: type, Enter (composing Enter only commits the characters).
   await field.dispatchEvent("compositionstart");
   await field.fill(`新标签${suffix}`);
@@ -88,7 +89,7 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   await field.press("Enter");
   await expect(page.locator(".lk-tag")).toHaveCount(2);
   // Backspace on an empty field marks the last tag shown, a second one removes it.
-  const last = (await page.locator(".lk-tag").last().textContent())!.replace(/^#|×$/g, "");
+  const last = (await page.locator(".lk-tag").last().textContent())!.replace(/^#/, "");
   await field.press("Backspace");
   await expect(page.locator(".lk-tag").last()).toHaveAttribute("data-marked");
   await field.press("Backspace");
@@ -96,10 +97,10 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   await expect(page.locator(".lk-tag")).not.toContainText(last);
   // Put back the one we want to keep if it was the last.
   if (last === `自托管${suffix}`) { await field.fill("ztg"); await field.press("Enter"); }
-  // Remove the new one by its ×.
+  // Remove the new one by its remove icon button.
   const newTag = page.locator(".lk-tag").filter({ hasText: `新标签${suffix}` });
   if (await newTag.count()) { await newTag.hover(); await newTag.getByRole("button", { name: `去掉标签 新标签${suffix}` }).click(); }
-  await expect(page.locator(".lk-tag")).toHaveText([`#自托管${suffix}×`]);
+  await expect(page.locator(".lk-tag")).toContainText([`#自托管${suffix}`]);
   // Typing the name of an existing tag in another case offers no "创建".
   await field.fill(`  自托管${suffix} `);
   await expect(page.getByRole("option", { name: /^创建/ })).toHaveCount(0);

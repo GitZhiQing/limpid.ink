@@ -139,7 +139,7 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
     <h1 className="lk-list-title">{filter.label}<span className="lk-list-count">{shown.length}</span></h1>
     <span className="lk-list-tools">
       <button type="button" className="lk-icon-button" aria-label="新建文章" title="新建文章（Ctrl/⌘ N）" onClick={() => { clearQuery(); void newArticle.run(); }} disabled={newArticle.pending}><Icon name="plus" /></button>
-      <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作">⋯</button>} />
+      <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作"><Icon name="more" /></button>} />
     </span>
   </div>;
   const search = <>
@@ -148,7 +148,7 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
       <label className="sr-only" htmlFor="post-search">搜索标题或地址</label>
       <input id="post-search" type="search" value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="搜索标题、摘要或地址" />
       {filter.picker}
-      {(term || filter.query) && <button type="button" className="lk-icon-button" aria-label="清除筛选" title="清除筛选" onClick={clearQuery}>×</button>}
+      {(term || filter.query) && <button type="button" className="lk-icon-button" aria-label="清除筛选" title="清除筛选" onClick={clearQuery}><Icon name="close" /></button>}
     </div>
     {(!term || "关于页 about".includes(term)) && <Link href={href("about")} prefetch={false} className="lk-fixed-page" aria-current={openId === "about" ? "page" : undefined}
       onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); void open("about"); }}>
@@ -170,7 +170,7 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
         <td className="lk-num">{item.draftNumber}</td>
         <td><span className="lk-status" data-status={item.status} title={statusHints[item.status]}>{statusLabels[item.status]}</span></td>
         <td className="lk-date">{fullDay(sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt)}</td>
-        <td className="lk-row-tools"><Menu label={`《${titleOf(item)}》操作`} items={rowMenu(item, act, leave(item.id))} trigger={<button type="button" className="lk-icon-button" aria-label={`《${titleOf(item)}》操作`}>⋯</button>} /></td>
+        <td className="lk-row-tools"><Menu label={`《${titleOf(item)}》操作`} items={rowMenu(item, act, leave(item.id))} trigger={<button type="button" className="lk-icon-button" aria-label={`《${titleOf(item)}》操作`}><Icon name="more" /></button>} /></td>
       </tr>)}</tbody>
     </table> : empty}
     <ContentTransfer articles={items} open={transfer} onOpenChange={setTransfer} />
@@ -185,7 +185,7 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
         {item.excerpt && item.title && <span className="lk-list-excerpt">{item.excerpt}</span>}
         <span className="lk-list-meta"><time dateTime={item.savedAt}>{shortDate(sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt)}</time><span aria-hidden="true"> · </span><span className="lk-status" data-status={item.status} title={statusHints[item.status]}>{statusLabels[item.status]}</span></span>
       </Link>
-      <Menu label={`《${titleOf(item)}》操作`} items={rowMenu(item, act, leave(item.id))} trigger={<button type="button" className="lk-icon-button lk-list-more" aria-label={`《${titleOf(item)}》操作`}>⋯</button>} />
+      <Menu label={`《${titleOf(item)}》操作`} items={rowMenu(item, act, leave(item.id))} trigger={<button type="button" className="lk-icon-button lk-list-more" aria-label={`《${titleOf(item)}》操作`}><Icon name="more" /></button>} />
     </li>)}</ol>
     {!shown.length && empty}
     <ContentTransfer articles={items} open={transfer} onOpenChange={setTransfer} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "@/components/ui/dialog";
 import { agentEndpoint, agentInstallPrompt, type AgentKeyItem, type CreatedAgentKey } from "@/lib/agent";
 import { apiRequest } from "@/lib/api-client";
 import { fullDateTime } from "@/lib/date-format";
@@ -118,9 +118,7 @@ export function AgentSkillsAccess({ enabled, origin, initialKeys }: { enabled: b
     </div>}
 
     <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !revoking) { setPending(null); setDialogError(""); } }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="confirm-dialog" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
+      <Dialog.Content variant="confirm" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
           <Dialog.Title>撤销这个密钥？</Dialog.Title>
           <Dialog.Description>{pending ? `“${pending.name}”（${pending.hint}）会立即失效，使用它的 Agent 之后将无法读取内容。密钥无法恢复。` : ""}</Dialog.Description>
           {dialogError && <p className="error" role="alert">{dialogError}</p>}
@@ -128,8 +126,7 @@ export function AgentSkillsAccess({ enabled, origin, initialKeys }: { enabled: b
             <Dialog.Close asChild><button type="button" className="btn btn-secondary" disabled={revoking}>取消</button></Dialog.Close>
             <button type="button" className="btn btn-danger" disabled={revoking} onClick={() => void revokeKey()}>{revoking ? "正在撤销…" : "确认撤销"}</button>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
+      </Dialog.Content>
     </Dialog.Root>
   </section>;
 }

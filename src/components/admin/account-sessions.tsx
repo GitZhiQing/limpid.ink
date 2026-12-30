@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import * as Dialog from "@radix-ui/react-dialog";
+import * as Dialog from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/api-client";
 import type { AdminSession, SessionList } from "@/lib/maintenance";
 import { Icon } from "@/components/icon";
@@ -76,10 +76,10 @@ export function SettingsSessions() {
       <a className="lk-nav" href="https://db-ip.com/" target="_blank" rel="noopener noreferrer">DB-IP<Icon name="external" className="external" /></a>
     </p>}
     {visible.length > 10 && <div className="card-footer"><span>共 {visible.length} 个</span><button className="text-button" onClick={() => setShowAll(value => !value)}>{showAll ? "只显示最近 10 个" : `显示其余 ${visible.length - 10} 个`}</button></div>}
-    <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !revoke.isPending) setPending(null); }}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
+    <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !revoke.isPending) setPending(null); }}><Dialog.Content variant="confirm" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
       <Dialog.Title>{pending === "others" ? "让其他设备全部退出" : "让这个设备退出"}</Dialog.Title>
       <Dialog.Description>{pending === "others" ? `除你现在用的设备外，其余 ${items.filter(item => !item.current).length} 个登录会立即失效。` : `${pending ? deviceName(pending.userAgent) : ""} 的登录会立即失效。`}对方需要重新输入密码才能进入后台；密码和内容都不会改变。</Dialog.Description>
       <div className="dialog-actions"><Dialog.Close asChild><button className="btn btn-secondary" disabled={revoke.isPending}>取消</button></Dialog.Close><button className="btn btn-danger" disabled={revoke.isPending} onClick={() => { if (pending) void revoke.mutateAsync(pending).then(() => { setPending(null); setError(""); return client.invalidateQueries({ queryKey: ["maintenance"] }); }).catch(failure => { setError(failure.message); setPending(null); }); }}>{revoke.isPending ? "正在处理…" : "确认退出"}</button></div>
-    </Dialog.Content></Dialog.Portal></Dialog.Root>
+    </Dialog.Content></Dialog.Root>
   </Card>;
 }

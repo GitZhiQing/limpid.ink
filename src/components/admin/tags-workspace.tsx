@@ -154,7 +154,7 @@ export function TagsWorkspace({ initial, initialItem }: { initial: TaxonomyOverv
             ...mergeTargets.filter(target => target.id !== tag.id).slice(0, 8).map(target => ({ label: `合并到 #${target.name}`, onSelect: () => void merge([tag.id], target) })),
             { kind: "separator" },
             { label: tag.references ? "删除（在用）" : "删除", tone: "danger", disabled: tag.references > 0, onSelect: () => void remove([tag.id]) }
-          ]} trigger={<button type="button" className="lk-icon-button" aria-label={`#${tag.name} 的操作`}>⋯</button>} />}</td>
+          ]} trigger={<button type="button" className="lk-icon-button" aria-label={`#${tag.name} 的操作`}><Icon name="more" /></button>} />}</td>
       </tr>)}</tbody>
     </table> : <p className="lk-trash-empty">{keyword ? "没有匹配的标签。" : view === "unused" ? "所有标签都有文章在用。" : view === "duplicates" ? "没有看起来重复的标签。" : view === "merged" ? "还没有合并过标签。" : "还没有标签。在文章标题下的标签位置直接输入就能建。"}</p>}
   </>;

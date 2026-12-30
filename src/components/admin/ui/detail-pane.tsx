@@ -96,7 +96,7 @@ export function SplitView({ selection, list, children, label }: { selection: Sel
     {open && <section className="lk-pane" aria-label={label}>
       <div className="lk-pane-bar">
         <button type="button" className="lk-nav lk-pane-back" onClick={selection.close}><Icon name="back" />返回</button>
-        <button type="button" className="lk-pane-close" onClick={selection.close} aria-label="关闭" title="关闭（Esc）">×</button>
+        <button type="button" className="lk-pane-close" onClick={selection.close} aria-label="关闭" title="关闭（Esc）"><Icon name="close" /></button>
       </div>
       <div className="lk-pane-body">{children}</div>
     </section>}

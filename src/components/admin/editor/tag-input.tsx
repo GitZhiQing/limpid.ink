@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { matchTerm, nameDistance, type Term } from "@/lib/taxonomy";
 import { sameKey } from "@/lib/slug";
+import { Icon } from "../../icon";
 
 /* A compact tag picker with a dedicated field below the selected tags.
    - Enter, Tab or a comma (either width) confirms; Enter while an input method is still composing
@@ -134,7 +135,7 @@ export function TagInput({ tags, selected, onChange, onCreate, together, text, d
   return <span className="lk-tags" data-disabled={disabled || undefined} onClick={event => { if (event.target === event.currentTarget) field.current?.focus(); }}>
     {chosen.map((tag, index) => <span key={tag.id} className="lk-tag" data-marked={marked === index || undefined}>
       <span className="lk-tag-hash" aria-hidden="true">#</span>{tag.name}
-      {!disabled && <button type="button" className="lk-tag-remove" tabIndex={full ? 0 : -1} aria-label={`去掉标签 ${tag.name}`} onClick={() => remove(tag.id)}>×</button>}
+      {!disabled && <button type="button" className="lk-tag-remove" tabIndex={full ? 0 : -1} aria-label={`去掉标签 ${tag.name}`} onClick={() => remove(tag.id)}><Icon name="close" /></button>}
     </span>)}
     {!full && !disabled && <span className="lk-tag-field">
       <input ref={field} value={query} className="lk-tag-input" aria-label="添加标签" placeholder="搜索或创建标签" autoComplete="off"

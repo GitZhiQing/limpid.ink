@@ -48,7 +48,7 @@ function ToastRegion({ store }: { store: ToastStore }) {
       <span className="lk-toast-actions">
         {toast.link && <a className="lk-toast-action subtle" href={toast.link.href} {...(toast.link.external && { target: "_blank", rel: "noopener" })}>{toast.link.label}{toast.link.external && <Icon name="external" className="external" />}</a>}
         {toast.undo && <button type="button" className="lk-toast-action" disabled={state.undoing} onClick={() => void store.undo()}>{state.undoing ? "正在撤销…" : "撤销"}</button>}
-        <button type="button" className="lk-toast-action lk-toast-close" aria-label="关闭提示" onClick={() => store.dismiss(toast.id)}>×</button>
+        <button type="button" className="lk-toast-action lk-toast-close" aria-label="关闭提示" onClick={() => store.dismiss(toast.id)}><Icon name="close" /></button>
       </span>
     </div>}
   </div>;

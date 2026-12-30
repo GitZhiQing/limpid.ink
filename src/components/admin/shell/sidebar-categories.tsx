@@ -148,7 +148,7 @@ function SortableCategory({ item, count, current, others, renaming, setRenaming,
       ...(others.length ? [{ kind: "label" as const, label: "合并到…" }, ...others.map(other => ({ label: other.name, onSelect: () => merge(other) }))] : []),
       { kind: "separator" },
       { label: used ? `删除（${item.count || item.references} 篇在用）` : "删除", tone: "danger", disabled: used, onSelect: remove }
-    ]} trigger={<button type="button" className="lk-side-more" aria-label={`分类“${item.name}”的操作`}>⋯</button>} />
+    ]} trigger={<button type="button" className="lk-side-more" aria-label={`分类“${item.name}”的操作`}><Icon name="more" /></button>} />
   </div>;
 }
 
