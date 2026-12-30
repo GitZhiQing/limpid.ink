@@ -24,15 +24,15 @@ npm run build:local && npm run preview:local    # 用生产构建在 127.0.0.1:3
 
 | 命令 | 作用 |
 | --- | --- |
-| `npm run check` | 类型检查和全部单元测试，提交前跑这一条 |
-| `npm run test:e2e` | 浏览器测试，针对独立的生产构建；改了页面、交互、接口或数据库时跑 |
+| `npm run check` | 类型检查和全部单元测试，改了代码后提交前跑这一条 |
+| `npm run test:e2e` | 完整浏览器测试，发版或改共享交互时跑；平时只跑受影响的 spec 文件 |
 | `npm run db:generate` | 生成迁移草案；先核对快照与迁移记录，不能直接应用未经审查的差异 |
 | `npm run db:migrate` | 应用迁移（生产环境不会自动迁移） |
 | `npm run admin:reset` | 忘记密码时重设，并让所有设备退出 |
 | `npm run backup:create` 等 | 备份与恢复，见[部署与运维](docs/deployment.md#7-备份与恢复的命令行) |
 | `npm run fonts:vendor` | 重新生成 `public/fonts/` 的字体子集 |
 
-测试的细节（输出、临时文件、构建缓存、怎么写新测试）见 [AGENTS.md](AGENTS.md)。Pull Request 会自动跑类型检查和单元测试；浏览器测试比较慢，请在本地运行。
+测试只覆盖有回归风险的边界和关键流程，优先扩展现有用例，同一行为不重复写单元和浏览器测试。细节（运行范围、输出、临时文件、构建缓存、怎么写新测试）见 [AGENTS.md](AGENTS.md)。Pull Request 会自动跑类型检查和单元测试；浏览器测试比较慢，只运行受影响的文件，完整套件在发版时跑。
 
 ## 目录
 
