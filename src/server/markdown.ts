@@ -6,6 +6,7 @@ import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import { createHighlighter } from "shiki";
+import { Check, Copy, type IconNode } from "lucide";
 import { visit, SKIP } from "unist-util-visit";
 import { toString as mdastToString } from "mdast-util-to-string";
 import type { Element, ElementContent, Root } from "hast";
@@ -42,9 +43,41 @@ export function validateMarkdown(source: string) {
 export function searchText(source: string) { return mdastToString(validateMarkdown(source)); }
 function sourceHash(source: string) { return createHash("sha256").update(source).digest("hex"); }
 
+// Two palettes for the one permitted accent: neutral text, a neutral scale for strings and comments,
+// and blue for keywords, tags and types. Shiki emits both as --shiki-light/--shiki-dark variables;
+// switching themes never re-renders or re-fetches the Markdown.
+const shikiThemes = [
+  {
+    name: "limpid-light", type: "light" as const,
+    colors: { "editor.background": "#f5f5f5", "editor.foreground": "#0a0a0a" },
+    tokenColors: [
+      { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#737373", fontStyle: "italic" } },
+      { scope: ["keyword", "storage", "storage.type", "storage.modifier"], settings: { foreground: "#0a7aff" } },
+      { scope: ["entity.name.tag", "support.type.property-name", "entity.other.attribute-name"], settings: { foreground: "#0a7aff" } },
+      { scope: ["string", "constant.numeric", "constant.language", "constant.character"], settings: { foreground: "#525252" } },
+      { scope: ["entity.name.function", "entity.name.type", "support.type", "support.class"], settings: { foreground: "#0a0a0a" } },
+      { scope: ["variable", "variable.parameter", "variable.other"], settings: { foreground: "#0a0a0a" } },
+      { scope: ["punctuation", "meta.brace"], settings: { foreground: "#737373" } }
+    ]
+  },
+  {
+    name: "limpid-dark", type: "dark" as const,
+    colors: { "editor.background": "#141414", "editor.foreground": "#f5f5f5" },
+    tokenColors: [
+      { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#8a8a8a", fontStyle: "italic" } },
+      { scope: ["keyword", "storage", "storage.type", "storage.modifier"], settings: { foreground: "#5aa5ff" } },
+      { scope: ["entity.name.tag", "support.type.property-name", "entity.other.attribute-name"], settings: { foreground: "#5aa5ff" } },
+      { scope: ["string", "constant.numeric", "constant.language", "constant.character"], settings: { foreground: "#c4c4c4" } },
+      { scope: ["entity.name.function", "entity.name.type", "support.type", "support.class"], settings: { foreground: "#f5f5f5" } },
+      { scope: ["variable", "variable.parameter", "variable.other"], settings: { foreground: "#f5f5f5" } },
+      { scope: ["punctuation", "meta.brace"], settings: { foreground: "#a3a3a3" } }
+    ]
+  }
+];
+
 let highlighter: ReturnType<typeof createHighlighter> | undefined;
 function getHighlighter() {
-  highlighter ??= createHighlighter({ themes: ["github-light"], langs: ["typescript", "javascript", "json", "bash", "css", "html", "markdown", "python", "sql"] });
+  highlighter ??= createHighlighter({ themes: shikiThemes, langs: ["typescript", "javascript", "json", "bash", "css", "html", "markdown", "python", "sql"] });
   return highlighter;
 }
 
@@ -77,7 +110,11 @@ function headingPlugin(toc: TocEntry[]) {
 }
 
 const codeElement = (tagName: string, properties: Element["properties"], children: ElementContent[] = []): Element => ({ type: "element", tagName, properties, children });
-const codeIcon = (className: string, d: string) => codeElement("svg", { className: [className], viewBox: "0 0 24 24" }, [codeElement("path", { d })]);
+/** Render an official Lucide icon node as HAST for the server-rendered code block. */
+const lucideIcon = (className: string, icon: IconNode) => codeElement("svg", {
+  className: [className, "lucide"], viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+  strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", ariaHidden: "true", focusable: "false"
+}, icon.map(([tag, attrs]) => codeElement(tag, { ...attrs }, [])));
 
 function codePlugin() {
   return async (tree: Root) => {
@@ -96,7 +133,7 @@ function codePlugin() {
       const bare = !info || info.toLowerCase() === "text";
       const language = highlight.getLoadedLanguages().includes(label) ? label : "text";
       const text = code.children.map(child => child.type === "text" ? child.value : "").join("").replace(/\n$/, "");
-      const highlighted = highlight.codeToHast(text, { lang: language, theme: "github-light" });
+      const highlighted = highlight.codeToHast(text, { lang: language, themes: { light: "limpid-light", dark: "limpid-dark" }, defaultColor: false });
       visit(highlighted, "element", element => {
         const value = element.properties.class;
         if (typeof value === "string") {
@@ -107,17 +144,10 @@ function codePlugin() {
       const pre = highlighted.children.find(child => child.type === "element" && child.tagName === "pre") as Element;
       const toolbar = codeElement("div", { className: ["code-toolbar"] }, [
         codeElement("span", { className: ["code-lang"] }, [{ type: "text", value: label }]),
-        codeElement("button", { type: "button", className: ["code-copy"], dataCodeCopy: "", ariaLabel: "复制代码" }, [
+        codeElement("button", { type: "button", className: ["code-copy"], dataCodeCopy: "", ariaLabel: "复制代码", title: "复制代码" }, [
           codeElement("span", { className: ["copy-icon"], ariaHidden: "true" }, [
-            codeIcon("icon-copy", "M9 9h11v11H9z"),
-            codeIcon("icon-copy", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"),
-            codeIcon("icon-check", "M5 12.5l4.5 4.5L19 7.5")
-          ]),
-          codeElement("span", { className: ["copy-text"] }, [
-            codeElement("span", { className: ["copy-lines"] }, [
-              codeElement("span", { className: ["copy-line"] }, [{ type: "text", value: "复制" }]),
-              codeElement("span", { className: ["copy-line"] }, [{ type: "text", value: "已复制" }])
-            ])
+            lucideIcon("icon-copy", Copy),
+            lucideIcon("icon-check", Check)
           ])
         ])
       ]);
@@ -169,7 +199,7 @@ function linePlugin() {
 }
 const line = (node: Element) => node.properties.dataLine === undefined ? {} : { dataLine: node.properties.dataLine };
 
-const mathTags = ["math", "mrow", "mi", "mo", "mn", "msup", "msub", "mfrac", "mover", "munder", "munderover", "msubsup", "mroot", "msqrt", "mtext", "mtable", "mtr", "mtd", "semantics", "annotation", "mpadded", "mspace", "mstyle", "menclose", "mphantom", "mmultiscripts", "mprescripts", "none", "svg", "path"];
+const mathTags = ["math", "mrow", "mi", "mo", "mn", "msup", "msub", "mfrac", "mover", "munder", "munderover", "msubsup", "mroot", "msqrt", "mtext", "mtable", "mtr", "mtd", "semantics", "annotation", "mpadded", "mspace", "mstyle", "menclose", "mphantom", "mmultiscripts", "mprescripts", "none", "svg", "path", "rect"];
 const sanitizeSchema: typeof defaultSchema = {
   ...defaultSchema,
   // Raw HTML never reaches the tree, so ids come only from remark-rehype (already prefixed with
@@ -179,12 +209,13 @@ const sanitizeSchema: typeof defaultSchema = {
   tagNames: [...(defaultSchema.tagNames ?? []), ...mathTags, "button", "figure", "figcaption"],
   attributes: {
     ...defaultSchema.attributes,
-    "*": [...(defaultSchema.attributes?.["*"] ?? []), "className", "ariaHidden", "ariaLabel"],
+    "*": [...(defaultSchema.attributes?.["*"] ?? []), "className", "ariaHidden", "ariaLabel", "focusable"],
     div: [...(defaultSchema.attributes?.div ?? []), "dataLang"],
     span: ["className", "style", "ariaHidden"],
     pre: ["className", "style", "tabIndex"],
     code: ["className"],
-    button: [["type", "button"], "className", "dataCodeCopy", "dataImageView", "dataFullSrc", "ariaLabel"],
+    button: [["type", "button"], "className", "dataCodeCopy", "dataImageView", "dataFullSrc", "ariaLabel", "title"],
+    rect: ["x", "y", "width", "height", "rx", "ry"],
     img: ["src", "srcSet", "sizes", "alt", "width", "height", "loading", "decoding", "dataFullSrc"],
     figure: [["style", /^width:(?:[1-9]\d?|100)%$/]],
     math: ["xmlns", "display"],

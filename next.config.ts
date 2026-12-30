@@ -8,6 +8,8 @@ const fontsVersion = createHash("sha256").update(readFileSync(path.resolve("publ
 const forever = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
 
 const nextConfig: NextConfig = {
+  // The preview is used for visual review; the dev badge would sit on top of the masthead.
+  devIndicators: false,
   // Test and local-preview builds each live in their own directory under node_modules/.cache
   // (scripts/build-cache.ts chooses it through LIMPID_DIST_DIR), so they never rewrite a running
   // development server's cache or each other.

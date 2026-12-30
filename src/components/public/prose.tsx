@@ -6,17 +6,19 @@ import { ImageViewer, imageGroup, type ImageViewerHandle } from "./image-viewer"
 const copyTimers = new WeakMap<HTMLButtonElement, number>();
 const flashTimers = new WeakMap<Element, number>();
 
-/** "已复制" sits on the second line and slides in through data-copied; a refused copy writes the
- *  fallback into the first line instead. Both return to "复制" after two seconds. */
+/** The icon button has no visible text: data-copied swaps the copy glyph for a check and the label
+ *  says what success or failure means. Both return to "复制代码" after two seconds. */
 function copyFeedback(button: HTMLButtonElement, copied: boolean, fallback: string) {
-  const line = button.querySelector(".copy-line");
   window.clearTimeout(copyTimers.get(button));
   button.removeAttribute("data-copied");
-  if (line) line.textContent = copied ? "复制" : fallback;
+  const label = copied ? "已复制代码" : fallback || "复制代码";
+  button.setAttribute("aria-label", label);
+  button.setAttribute("title", label);
   if (copied) button.setAttribute("data-copied", "");
   copyTimers.set(button, window.setTimeout(() => {
     button.removeAttribute("data-copied");
-    if (line) line.textContent = "复制";
+    button.setAttribute("aria-label", "复制代码");
+    button.setAttribute("title", "复制代码");
     copyTimers.delete(button);
   }, 2000));
 }
@@ -43,7 +45,7 @@ export function Prose({ html, update }: { html: string; update?: (element: HTMLD
           if (!ok) throw new Error("copy");
         }
         copyFeedback(copy, true, ""); setMessage("代码已复制。");
-      } catch { copyFeedback(copy, false, "请选中复制"); setMessage("浏览器未允许复制，请选中代码后手动复制。"); }
+      } catch { copyFeedback(copy, false, "复制失败，请手动复制代码"); setMessage("浏览器未允许复制，请选中代码后手动复制。"); }
       return;
     }
     const footnote = element.closest<HTMLAnchorElement>("a[data-footnote-ref], a[data-footnote-backref]");

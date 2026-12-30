@@ -180,14 +180,15 @@ describe("安全 Markdown 与真实渲染", () => {
     expect(preview.html).toMatch(/<h2 data-line="1" id="sec-为什么-like-撑到最后">/);
     expect((await renderMarkdown(source)).toc).toEqual(toc);
   });
-  it("代码块标出语言：无语言与 text 块为 text，复制按钮带复制/对勾图标和两行反馈文字", async () => {
+  it("代码块标出语言：无语言与 text 块为 text，复制按钮只有复制与对勾图标", async () => {
     const { html } = await renderMarkdown("```\nplain\n```\n\n```TypeScript\nconst a = 1;\n```");
     expect(html).toContain('<div class="code-block" data-lang="text">');
     expect(html).toContain('<span class="code-lang">text</span>');
     expect(html).toContain('<div class="code-block" data-lang="TypeScript">');
-    expect(html).toContain('<button type="button" class="code-copy" data-code-copy="" aria-label="复制代码">');
-    expect(html).toContain('class="icon-copy"');
-    expect(html).toContain('class="icon-check"');
-    expect(html).toContain('<span class="copy-line">复制</span><span class="copy-line">已复制</span>');
+    expect(html).toContain('<button type="button" class="code-copy" data-code-copy="" aria-label="复制代码" title="复制代码">');
+    expect(html).toContain('class="icon-copy lucide"');
+    expect(html).toContain('<rect width="14" height="14" x="8" y="8" rx="2" ry="2">');
+    expect(html).toContain('class="icon-check lucide"');
+    expect(html).not.toContain("copy-line");
   });
 });

@@ -108,5 +108,5 @@ it("自托管字体哈希、许可、unicode-range 与字体来源均可核对",
   const fonts = path.resolve("public/fonts"); const manifest = JSON.parse(readFileSync(path.join(fonts, "manifest.json"), "utf8")) as { path: string; bytes: number; sha256: string }[]; expect(manifest.length).toBeGreaterThan(3);
   for (const file of manifest) { const bytes = readFileSync(path.resolve("public", file.path.slice(1))); expect(bytes.toString("ascii", 0, 4)).toBe("wOF2"); expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.sha256); }
   const css = readFileSync(path.join(fonts, "fonts.css"), "utf8"); expect(css).toContain("unicode-range"); expect(css).toContain("font-display: swap"); expect(css).not.toMatch(/https?:\/\//);
-  for (const type of ["serif", "sans", "mono"]) expect(readFileSync(path.join(fonts, `${type}-OFL.txt`), "utf8")).toContain("SIL OPEN FONT LICENSE Version 1.1");
+  for (const type of ["latin-sans", "latin-mono", "sans", "mono"]) expect(readFileSync(path.join(fonts, `${type}-OFL.txt`), "utf8")).toContain("SIL OPEN FONT LICENSE Version 1.1");
 });

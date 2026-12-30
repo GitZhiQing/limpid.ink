@@ -6,7 +6,8 @@ import path from "node:path";
 // Development-only vendor step. Runtime uses local assets and never contacts Google.
 // Unicode-range slicing supplied by the font provider is retained; no full-CJK preload.
 const families = [
-  { query: "Noto+Serif+SC:wght@400;500;700", family: "Noto Serif SC", local: "Limpid Serif SC", directory: "notoserifsc", name: "serif" },
+  { query: "Geist:wght@400;500;600;700", family: "Geist", local: "Geist", directory: "geist", name: "latin-sans" },
+  { query: "Geist+Mono:wght@400;500;700", family: "Geist Mono", local: "Geist Mono", directory: "geistmono", name: "latin-mono" },
   { query: "Noto+Sans+SC:wght@400;500;700", family: "Noto Sans SC", local: "Limpid Sans SC", directory: "notosanssc", name: "sans" },
   { query: "Noto+Sans+Mono:wght@400;700", family: "Noto Sans Mono", local: "Limpid Mono", directory: "notosansmono", name: "mono" }
 ];
@@ -16,7 +17,7 @@ async function fetchBytes(url: string) { const response = await fetch(url, { hea
 async function exclusive(name: string, bytes: Buffer | string) { const target = path.join(root, name); if (existsSync(target)) { if (sha(await readFile(target)) !== sha(bytes)) throw new Error(`已有字体产物 ${name} 内容不同，不覆盖。`); return; } await writeFile(target, bytes, { flag: "wx", mode: 0o644 }); }
 const manifest: { family: string; source: string; path: string; bytes: number; sha256: string }[] = [];
 await mkdir(root, { recursive: true });
-let stylesheet = "/* Vendored Noto, SIL OFL 1.1. Local Unicode-range slices, font-display: swap. */\n";
+let stylesheet = "/* Vendored Geist and Noto, SIL OFL 1.1. Local Unicode-range slices, font-display: swap. */\n";
 for (const family of families) {
   const cssUrl = `https://fonts.googleapis.com/css2?family=${family.query}&display=swap`;
   let css = (await fetchBytes(cssUrl)).toString("utf8");
@@ -37,6 +38,8 @@ for (const family of families) {
   if (!license.toString().includes("SIL OPEN FONT LICENSE Version 1.1")) throw new Error("字体授权文件未确认，停止交付。");
   await exclusive(`${family.name}-OFL.txt`, license);
 }
-await exclusive("fonts.css", stylesheet);
-await exclusive("manifest.json", JSON.stringify(manifest.sort((a, b) => a.path.localeCompare(b.path)), null, 2) + "\n");
-console.log(`已保存 ${manifest.length} 个本地 WOFF2 切片与3份字体许可；运行时无需联网，不预加载整套中文字库。`);
+// Slices are content-addressed and never overwritten; the aggregate stylesheet and manifest are
+// regenerated when the family list changes.
+await writeFile(path.join(root, "fonts.css"), stylesheet, "utf8");
+await writeFile(path.join(root, "manifest.json"), JSON.stringify(manifest.sort((a, b) => a.path.localeCompare(b.path)), null, 2) + "\n", "utf8");
+console.log(`已保存 ${manifest.length} 个本地 WOFF2 切片与${families.length}份字体许可；运行时无需联网，不预加载整套中文字库。`);
