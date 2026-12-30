@@ -36,18 +36,18 @@ test("页面切换、打开详情栏和确认框时，内容不因滚动条出�
     expect(sheetRight - sheetLeft).toBeGreaterThan(1400);
 
     const admin: Record<string, Awaited<ReturnType<typeof edges>>> = {};
-    for (const route of ["/admin/settings/account", "/admin/settings/site", "/admin/tags", "/admin/media", "/admin/trash"]) { await page.goto(route); admin[route] = await edges(page, [".lk-side", ".lk-main"]); }
+    for (const route of ["/admin/settings/account", "/admin/settings/site", "/admin/tags", "/admin/media", "/admin/trash"]) { await page.goto(route); admin[route] = await edges(page, [".lk-rail", ".lk-main"]); }
     expect(Object.values(admin).some(value => value.scrolls)).toBe(true);
     expect(Object.values(admin).some(value => !value.scrolls)).toBe(true);
     expect(new Set(Object.values(admin).map(value => JSON.stringify(value.boxes))).size, JSON.stringify(admin)).toBe(1);
 
     // Confirming a backup locks scrolling without moving the settings column.
-    await page.goto("/admin/settings/site#data");
-    const before = await edges(page, [".lk-side", ".lk-data-management"]);
+    await page.goto("/admin/settings/backup");
+    const before = await edges(page, [".lk-rail", ".lk-data-management"]);
     await page.getByRole("button", { name: "立即备份", exact: true }).click();
     await expect(page.locator(".confirm-dialog")).toBeVisible();
     expect(await page.evaluate(() => document.body.hasAttribute("data-scroll-locked"))).toBe(true);
-    expect((await edges(page, [".lk-side", ".lk-data-management"])).boxes).toEqual(before.boxes);
+    expect((await edges(page, [".lk-rail", ".lk-data-management"])).boxes).toEqual(before.boxes);
     await page.keyboard.press("Escape");
   } finally { await browser.close(); }
 });

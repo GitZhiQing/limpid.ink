@@ -282,7 +282,7 @@
    drawer, or the dimmed page behind a dialog — and the strip never shows as a seam. */
 html:root:has(.lk-app) { scrollbar-gutter: stable; background-color: var(--background); }
 html:root:has(.login-shell) { scrollbar-gutter: stable; background-color: var(--background); }
-html:root:has(.lk-app):has(:is(.dialog-overlay, .lk-side-overlay)) { background-color: color-mix(in srgb, var(--overlay) 45%, var(--background)); }
+html:root:has(.lk-app):has(:is(.dialog-overlay, .lk-sheet-overlay)) { background-color: color-mix(in srgb, var(--overlay) 45%, var(--background)); }
 /* The ⌘K menu dims the page less (workspace.css), so the strip dims less with it. */
 html:root:has(.lk-app):has(.lk-command-overlay) { background-color: color-mix(in srgb, var(--overlay) 25%, var(--background)); }
 /* The editor fills the window and does not scroll by design: no strip there, so its top bar reaches the

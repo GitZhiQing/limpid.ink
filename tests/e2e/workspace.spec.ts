@@ -19,8 +19,9 @@ test("分类目录筛选、同屏切换文章、行操作即时生效可撤销�
   await page.goto("/admin/posts");
 
   const sidebar = page.getByRole("complementary", { name: "侧栏" });
-  await expect(sidebar.locator(".lk-side-nav a")).toHaveText(["数据", "文章", "小记", "素材", "评论", "分类", "标签", "账号", "回收站", "设置"]);
-  await sidebar.getByRole("link", { name: "分类", exact: true }).click();
+  await expect(sidebar.locator(".lk-rail-nav a")).toHaveText(["文章", "小记", "评论", "素材", "分类与标签", "回收站"]);
+  await expect(sidebar.locator(".lk-rail-bottom a")).toHaveText(["统计", "设置"]);
+  await sidebar.getByRole("link", { name: "分类与标签", exact: true }).click();
   const directory = page.locator(".lk-directory-list");
   await directory.getByRole("link", { name: new RegExp(`^三栏${suffix}`) }).click();
   await expect(page.locator(".lk-directory-preview h2")).toContainText(`三栏${suffix}`);
@@ -32,7 +33,7 @@ test("分类目录筛选、同屏切换文章、行操作即时生效可撤销�
   await page.getByRole("link", { name: "在文章页筛选" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/posts\\?category=columns-${suffix}$`));
   const list = page.getByRole("navigation", { name: "文章列表" });
-  await expect(list.getByRole("heading")).toContainText(`三栏${suffix}`);
+  await expect(list.getByRole("heading", { level: 2 })).toContainText(`三栏${suffix}`);
   await expect(list.locator(".lk-list-item")).toHaveCount(2);
   await expect(page.getByText("选一篇，或")).toBeVisible();
 

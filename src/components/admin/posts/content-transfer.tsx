@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api-client";
 import type { ArticleListItem } from "@/lib/content";
 import type { ImportSummary, ImportResult } from "@/lib/transfer";
-import { overviewKey } from "../shell/sidebar";
+import { overviewKey } from "../shell/new-article";
 import { Icon } from "../../icon";
 
 /** Both export entry points use the same archive, including the referenced images. */

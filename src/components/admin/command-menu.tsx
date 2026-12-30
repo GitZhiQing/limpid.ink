@@ -8,7 +8,6 @@ import { apiRequest } from "@/lib/api-client";
 import { canLeaveEditor } from "@/lib/editor-navigation";
 import type { SearchHit, SearchResults } from "@/lib/search";
 import { lineBreakLabel } from "./line-break-options";
-import { dataSettings } from "@/lib/settings-sections";
 
 /* ⌘K / Ctrl+K: go anywhere in the admin and find any article, moment, category, tag or image.
    - Inside the Markdown editor the shortcut stays "insert link"; everywhere else it opens this menu.
@@ -20,22 +19,21 @@ type Page = { label: string; href: string; keywords: string[] };
 const pages: Page[] = [
   { label: "文章", href: "/admin/posts", keywords: ["wenzhang", "posts", "articles"] },
   { label: "草稿", href: "/admin/posts?status=draft", keywords: ["caogao", "drafts"] },
-  { label: "回收站", href: "/admin/trash", keywords: ["huishouzhan", "trash", "recycled"] },
   { label: "小记", href: "/admin/moments", keywords: ["xiaoji", "moments"] },
   { label: "评论", href: "/admin/comments", keywords: ["pinglun", "comments", "回复"] },
-  { label: "全站评论", href: "/admin/settings/site#comments", keywords: ["quanzhanpinglun", "评论设置"] },
   { label: "素材", href: "/admin/media", keywords: ["sucai", "meiti", "tupian", "media", "images"] },
-  { label: "数据", href: "/admin/data", keywords: ["shuju", "tongji", "data", "activity"] },
-  { label: "分类", href: "/admin/categories", keywords: ["fenlei", "categories"] },
-  { label: "标签", href: "/admin/tags", keywords: ["biaoqian", "tags"] },
-  { label: "设置", href: "/admin/settings/site", keywords: ["站点设置", "shezhi", "zhandian", "zhanming", "settings", "site"] },
-  { label: lineBreakLabel, href: "/admin/settings/site#writing", keywords: ["yangehuanhang", "huanhang", "换行设置", "duannei", "xiezuo", "markdown", "breaks"] },
-  { label: "首页设置", href: "/admin/settings/site#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
-  { label: "Agent Skills", href: "/admin/settings/site#agent-skills", keywords: ["agent", "skills", "密钥", "api", "miji"] },
+  { label: "分类与标签", href: "/admin/categories", keywords: ["fenlei", "biaoqian", "categories", "tags", "taxonomy"] },
+  { label: "回收站", href: "/admin/trash", keywords: ["huishouzhan", "trash", "recycled"] },
+  { label: "统计", href: "/admin/data", keywords: ["shuju", "tongji", "data", "activity", "数据"] },
+  { label: "设置", href: "/admin/settings/site", keywords: ["shezhi", "settings", "设置", "zhandian", "zhanming", "site", "全站评论", "网站访问统计"] },
+  { label: "写作与首页", href: "/admin/settings/writing", keywords: ["xiezuo", "shouye", "writing", "home"] },
+  { label: lineBreakLabel, href: "/admin/settings/writing#writing", keywords: ["yangehuanhang", "huanhang", "换行设置", "duannei", "markdown", "breaks"] },
+  { label: "首页设置", href: "/admin/settings/writing#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
+  { label: "Agent Skills", href: "/admin/settings/agent", keywords: ["agent", "skills", "密钥", "api", "miji"] },
+  { label: "备份与导出", href: "/admin/settings/backup", keywords: ["数据管理", "备份", "导出", "维护", "beifen", "daochu", "shujuguanli", "weihu", "backup", "export", "maintenance"] },
   { label: "关于页", href: "/admin/posts/about", keywords: ["关于页面", "编辑关于", "guanyu", "about"] },
-  { label: "账号", href: "/admin/settings/account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
-  { label: "登录设备", href: "/admin/settings/account#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] },
-  { label: "数据管理", href: dataSettings, keywords: ["备份", "导出", "维护", "beifen", "daochu", "shujuguanli", "weihu", "backup", "export", "maintenance"] }
+  { label: "账号与安全", href: "/admin/settings/account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
+  { label: "登录设备", href: "/admin/settings/account#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] }
 ];
 const groups: { key: keyof Omit<SearchResults, "query">; label: string }[] = [
   { key: "articles", label: "文章" }, { key: "moments", label: "小记" }, { key: "categories", label: "分类" }, { key: "tags", label: "标签" }, { key: "media", label: "图片" }

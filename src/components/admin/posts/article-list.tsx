@@ -14,7 +14,7 @@ import { Menu, Popover, type MenuEntry } from "../ui/popover";
 import { Icon } from "../../icon";
 import { liveCategories, liveTags, useTaxonomy } from "../editor/taxonomy-state";
 import { useToast } from "../ui/toast";
-import { overviewKey, useNewArticle } from "../shell/sidebar";
+import { overviewKey, useNewArticle } from "../shell/new-article";
 import { ContentTransfer } from "./content-transfer";
 
 /** Filters and search stay beside the document; the layout keeps their state while switching articles. */
@@ -135,15 +135,13 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
     { kind: "separator" },
     { label: "导入与导出…", onSelect: () => setTransfer(true) }
   ];
-  const heading = <div className="lk-list-head">
-    <h1 className="lk-list-title">{filter.label}<span className="lk-list-count">{shown.length}</span></h1>
-    <span className="lk-list-tools">
-      <button type="button" className="lk-icon-button" aria-label="新建文章" title="新建文章（Ctrl/⌘ N）" onClick={() => { clearQuery(); void newArticle.run(); }} disabled={newArticle.pending}><Icon name="plus" /></button>
-      <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作"><Icon name="more" /></button>} />
-    </span>
+  const filterTitle = filter.label !== "文章" ? <div className="lk-list-context"><h2>{filter.label}</h2><span>{shown.length}</span></div> : null;
+  const toolbar = <div className="lk-list-toolbar">
+    <div className="lk-list-toolbar-tabs">{filter.controls}</div>
+    <button type="button" className="lk-icon-button" aria-label="新建文章" title="新建文章（Ctrl/⌘ N）" onClick={() => { clearQuery(); void newArticle.run(); }} disabled={newArticle.pending}><Icon name="plus" /></button>
+    <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作"><Icon name="more" /></button>} />
   </div>;
   const search = <>
-    {filter.controls}
     <div className="lk-list-search">
       <label className="sr-only" htmlFor="post-search">搜索标题或地址</label>
       <input id="post-search" type="search" value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="搜索标题、摘要或地址" />
@@ -158,7 +156,8 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
   const empty = posts.isPending ? null : <p className="lk-list-empty">{term || filter.query ? "没有匹配的文章" : "还没有文章"}{!term && !filter.query && <><br /><button type="button" className="lk-link-button" onClick={() => void newArticle.run()}>新建一篇</button></>}</p>;
 
   if (table) return <section className="lk-article-table" aria-label="文章表格">
-    {heading}{search}
+    <h1 className="sr-only">文章</h1>
+    {filterTitle}{toolbar}{search}
     {posts.error && <p className="error" role="alert">{posts.error.message}</p>}
     {shown.length ? <table className="lk-table">
       <thead><tr><th scope="col">标题</th><th scope="col">分类</th><th scope="col">标签</th><th scope="col" className="lk-num">字数</th><th scope="col" className="lk-num">版本</th><th scope="col">状态</th><th scope="col">{sort === "published" ? "首次发布" : "最后保存"}</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
@@ -177,7 +176,8 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
   </section>;
 
   return <nav className="lk-list" aria-label="文章列表">
-    {heading}{search}
+    <h1 className="sr-only">文章</h1>
+    {filterTitle}{toolbar}{search}
     {posts.error && <p className="error" role="alert">{posts.error.message}</p>}
     <ol className="lk-list-items">{shown.map(item => <li key={item.id} className="lk-list-item" aria-current={openId === item.id ? "page" : undefined}>
       <Link href={href(item.id)} className="lk-list-link" onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); void open(item.id); }}>

@@ -67,7 +67,13 @@ export async function auditFocus(page: Page, where: string, within?: Locator) {
     // never blur a field just to measure it: if it is already focused, check its visible treatment as-is.
     const wasFocused = await field.evaluate(element => element === document.activeElement);
     const before = wasFocused ? null : await focusStyle(field);
-    if (!wasFocused) await field.focus();
+    if (!wasFocused) {
+      await field.focus();
+      // Fields animate their border and fill; measure the settled state rather than the first frame.
+      await field.evaluate(async element => {
+        await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => undefined)));
+      });
+    }
     const after = await focusStyle(field);
     const changed = wasFocused || before?.border !== after.border || before?.outline !== after.outline || before?.shadow !== after.shadow;
     const name = await field.getAttribute("aria-label") || await field.getAttribute("placeholder") || await field.getAttribute("id") || await field.evaluate(el => el.tagName);

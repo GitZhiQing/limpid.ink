@@ -45,6 +45,12 @@ test("设置自动保存：停顿和失焦保存，网络失败可重试，其�
     await expect(page.locator(".settings-save-error")).toHaveCount(0);
     await expect(title).toHaveValue("等待重试的标题");
     await expect(description).toHaveValue("另一个窗口写入");
+
+    // Switching tabs sends a pending text change first, so the next section is not opened with a stale version.
+    await title.fill("切换页签前保存");
+    await page.getByRole("navigation", { name: "设置分段" }).getByRole("link", { name: "写作与首页" }).click();
+    await expect(page).toHaveURL(/\/admin\/settings\/writing$/);
+    await expect.poll(async () => (await settings()).values.title).toBe("切换页签前保存");
   } finally {
     const latest = await settings();
     expect((await context.request.put("/api/admin/settings", { headers: sameOrigin, data: { expectedVersion: latest.version, values: original.values } })).status()).toBe(200);

@@ -9,7 +9,8 @@ import { mediaUrl } from "@/lib/media";
 import { PURGE_BATCH_SIZE, type PurgeResult, type TrashItem } from "@/lib/overview";
 import { useToast } from "./ui/toast";
 import { BulkBar, useBulkSelection } from "./ui/bulk-selection";
-import { overviewKey } from "./shell/sidebar";
+import { overviewKey } from "./shell/new-article";
+import { PageHeading } from "./admin-page";
 
 /* The recycle bin: restore in one click. Permanent removal always confirms a frozen
    snapshot, including when the user selects an entire category. */
@@ -121,18 +122,16 @@ export function TrashWorkspace({ initial }: { initial: TrashItem[] }) {
     } catch (failure) { toast.show({ message: failure instanceof Error ? failure.message : "没能恢复。", tone: "error" }); }
   }
   return <section className="lk-page lk-trash" aria-labelledby="trash-title">
-    <header className="lk-page-head">
-      <div className="lk-collection-title">
-        <h1 id="trash-title" tabIndex={-1}>回收站</h1>
+    <PageHeading title="回收站" id="trash-title" />
+    <div className="lk-trash-toolbar">
         {(shown.length > 0 || selection.active) && <button type="button" className="lk-quiet-button" disabled={busy} aria-pressed={selection.active}
           onClick={selection.active ? selection.close : selection.start}>{selection.active ? "取消选择" : "批量选择"}</button>}
+        {items.length > 0 && <div className="lk-trash-tools">
+          <div className="lk-segments" role="group" aria-label="类型">{kinds.map(([value, label]) => <button key={value} type="button" aria-pressed={kind === value}
+            onClick={() => { selection.close(); setKind(value); }}>{label}<span>{counts[value]}</span></button>)}</div>
+          {!selection.active && shown.length > 0 && <button type="button" className="lk-quiet-button lk-danger" disabled={busy} onClick={() => ask(shown, true)}>{clearLabel}</button>}
+        </div>}
       </div>
-      {items.length > 0 && <div className="lk-trash-tools">
-        <div className="lk-segments" role="group" aria-label="类型">{kinds.map(([value, label]) => <button key={value} type="button" aria-pressed={kind === value}
-          onClick={() => { selection.close(); setKind(value); }}>{label}<span>{counts[value]}</span></button>)}</div>
-        {!selection.active && shown.length > 0 && <button type="button" className="lk-quiet-button lk-danger" disabled={busy} onClick={() => ask(shown, true)}>{clearLabel}</button>}
-      </div>}
-    </header>
     {selection.active && <BulkBar selection={selection} available={shown.length} busy={busy} label="全选" action="彻底删除" onAction={() => ask(selection.selected)} />}
     {warning && <p className="error" role="alert">{warning}</p>}
     {trash.error && <p className="error" role="alert">{trash.error.message}</p>}

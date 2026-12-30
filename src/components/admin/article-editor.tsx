@@ -20,7 +20,7 @@ import { MarkdownPreview, PreviewLineBreaks } from "./markdown-preview";
 import { RevisionHistory } from "./revision-history";
 import { ArticleMerge } from "./article-merge";
 import { statusLabels } from "@/lib/admin-format";
-import { overviewKey } from "./shell/sidebar";
+import { overviewKey } from "./shell/new-article";
 import { Menu, type MenuEntry } from "./ui/popover";
 import { useToast } from "./ui/toast";
 import { ArticleHeading } from "./editor/article-heading";

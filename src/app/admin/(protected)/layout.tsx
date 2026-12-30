@@ -7,7 +7,8 @@ import { Sidebar } from "@/components/admin/shell/sidebar";
 // sidebar, which reads the address's query, sits in its own boundary.
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   return <div className="lk-app">
-    <Suspense fallback={<aside className="lk-side" aria-label="侧栏" />}><Sidebar /></Suspense>
-    <main className="lk-main">{children}</main>
+    <a className="lk-skip-link" href="#admin-main">跳到主要内容</a>
+    <Suspense fallback={<aside className="lk-rail" aria-label="侧栏" />}><Sidebar /></Suspense>
+    <main id="admin-main" className="lk-main" tabIndex={-1}>{children}</main>
   </div>;
 }

@@ -10,10 +10,10 @@
 }
 .lk-posts-main .article-workspace { min-height: 0; }
 
-/* Focus (Ctrl/⌘ \): the sidebar and the list step aside; the writing area keeps the window. */
+/* Focus (Ctrl/⌘ \): the rail and the list step aside; the writing area keeps the window. */
 .lk-app:has(.article-workspace[data-focus="true"]) { grid-template-columns: minmax(0, 1fr); }
-.lk-app:has(.article-workspace[data-focus="true"]) > .lk-side, .lk-posts:has(.article-workspace[data-focus="true"]) > .lk-list { display: none; }
-.lk-posts:has(.article-workspace[data-focus="true"]) { grid-template-columns: minmax(0, 1fr); }
+.lk-app:has(.article-workspace[data-focus="true"]) > .lk-rail, .lk-posts:has(.article-workspace[data-focus="true"]) > .lk-list { display: none; }
+.lk-posts:has(.article-workspace[data-focus="true"]) { grid-template-columns: minmax(0, 1fr); min-height: 100dvh; }
 
 /* The split view needs the width: below 1760px the article list steps aside while it is on;
    the edit and preview views bring it back. */

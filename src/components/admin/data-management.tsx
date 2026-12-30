@@ -34,7 +34,7 @@ export function DataManagement({ beforeBackup }: { beforeBackup: () => Promise<v
     }
   });
   const busy = backup.isPending || download.isPending;
-  return <Card title="数据管理" id="data" className="lk-data-management">
+  return <Card title="备份与导出" id="data" className="lk-data-management">
     <div className="lk-data-action">
       <div>
         <h3>导出内容</h3>

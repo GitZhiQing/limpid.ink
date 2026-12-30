@@ -13,7 +13,7 @@ test("首页设置：排序方式、置顶文章列表与拖拽自定义顺序",
   const titles = ["甲", "乙", "丙"].map(name => `置顶${name} ${suffix}`);
   for (const title of titles) await publishArticle(context.request, await createArticle(context.request, { title, slug: `pin-${suffix}-${titles.indexOf(title)}`, pinned: true }));
   try {
-    await page.goto("/admin/settings/site#home");
+    await page.goto("/admin/settings/writing#home");
     const home = page.locator("#home");
     const list = home.getByRole("list", { name: "置顶文章" });
     const mine = list.locator("li").filter({ hasText: suffix });
@@ -57,7 +57,7 @@ test("首页设置：排序方式、置顶文章列表与拖拽自定义顺序",
     expect(shown).toEqual(expected);
     // The rest are labelled by the order chosen (the list may be empty on this test site).
     await expect(page.locator('ol[aria-label="最近发布文章"]')).toHaveCount(1);
-    await page.goto("/admin/settings/site#home");
+    await page.goto("/admin/settings/writing#home");
     await expect(page.locator("#home").getByRole("group", { name: "置顶文章排序" }).getByRole("button", { name: "自定义" })).toHaveAttribute("aria-pressed", "true");
     expect(await page.locator("#home").getByRole("list", { name: "置顶文章" }).locator("li").filter({ hasText: suffix }).locator(".home-pinned-title").allTextContents()).toEqual(expected);
     expect(faults).toEqual([]);

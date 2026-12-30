@@ -11,7 +11,8 @@ import { bytesLabel, mediaUrl, type MediaInfo, type MediaList, type MediaView } 
 import { dropZone, usePageImagePaste, useUploadFiles } from "./media-upload-control";
 import { MediaViewer } from "./media/viewer";
 import { Pager } from "./pager";
-import { overviewKey } from "./shell/sidebar";
+import { overviewKey } from "./shell/new-article";
+import { PageHeading } from "./admin-page";
 
 /* The media page: a grid of pictures on the paper, nothing else around them. Upload with the
    button, by pasting anywhere on the page or by dropping files on it. A picture opens the viewer, whose
@@ -86,22 +87,20 @@ export function MediaWorkspace({ initial, initialItem }: { initial: MediaList; i
   const { upload, error, count } = uploader;
 
   return <section className="lk-page lk-media media-drop-zone" data-dropping={dropping || undefined} data-drop-hint="松开即可上传图片" aria-labelledby="media-title" {...dropZone(uploader, setDropping)} onPaste={undefined}>
-    <header className="lk-page-head">
-      <div className="lk-collection-title">
-        <h1 id="media-title">素材</h1>
+    <PageHeading title="素材" id="media-title" />
+    <div className="lk-media-toolbar">
         {(items.length > 0 || selection.active) && <button type="button" className="lk-quiet-button" disabled={locked}
           aria-pressed={selection.active} onClick={selection.active ? selection.close : selection.start}>{selection.active ? "取消选择" : "批量选择"}</button>}
-      </div>
-      <div className="lk-media-tools">
-        <div className="lk-segments" role="group" aria-label="显示范围">
-          {([["all", "全部", counts.all], ["unused", "未被使用", counts.unused]] as const).map(([value, label, total]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { selection.close(); setView(value); setPage(1); }}>{label}<span>{total}</span></button>)}
+        <div className="lk-media-tools">
+          <div className="lk-segments" role="group" aria-label="显示范围">
+            {([["all", "全部", counts.all], ["unused", "未被使用", counts.unused]] as const).map(([value, label, total]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { selection.close(); setView(value); setPage(1); }}>{label}<span>{total}</span></button>)}
+          </div>
+          <label className="sr-only" htmlFor="media-search">搜索文件名</label>
+          <input id="media-search" type="search" placeholder="搜索文件名" value={keyword} onChange={event => { selection.close(); setKeyword(event.target.value); setPage(1); }} />
+          <button type="button" className="btn btn-primary btn-sm" disabled={upload.isPending} onClick={() => file.current?.click()}>{upload.isPending ? (count.total > 1 ? `上传第 ${Math.min(count.done + 1, count.total)}/${count.total} 张…` : "上传中…") : "上传"}</button>
+          <input ref={file} type="file" accept="image/*" multiple hidden aria-label="上传图片" onChange={event => { void uploader.files(Array.from(event.target.files ?? [])).finally(() => { if (file.current) file.current.value = ""; }); }} />
         </div>
-        <label className="sr-only" htmlFor="media-search">搜索文件名</label>
-        <input id="media-search" type="search" placeholder="搜索文件名" value={keyword} onChange={event => { selection.close(); setKeyword(event.target.value); setPage(1); }} />
-        <button type="button" className="btn btn-primary btn-sm" disabled={upload.isPending} onClick={() => file.current?.click()}>{upload.isPending ? (count.total > 1 ? `上传第 ${Math.min(count.done + 1, count.total)}/${count.total} 张…` : "上传中…") : "上传"}</button>
-        <input ref={file} type="file" accept="image/*" multiple hidden aria-label="上传图片" onChange={event => { void uploader.files(Array.from(event.target.files ?? [])).finally(() => { if (file.current) file.current.value = ""; }); }} />
       </div>
-    </header>
     {upload.isPending && <p className="lk-media-progress" role="status"><span className="lk-media-progress-bar" aria-hidden="true"><span style={{ width: `${upload.progress}%` }} /></span>{upload.processing ? "处理派生尺寸…" : `上传 ${upload.progress}%`}</p>}
     {error && <p className="lk-media-error" role="alert">{error}</p>}
     {query.error && <p className="lk-media-error" role="alert">{query.error.message}</p>}

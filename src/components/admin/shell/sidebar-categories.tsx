@@ -18,6 +18,7 @@ import { slugFromTitle } from "@/lib/slug";
 import { Menu } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { taxonomyKey, useCreateTerm, useTaxonomy } from "../editor/taxonomy-state";
+import { TaxonomyLayout } from "../taxonomy/taxonomy-layout";
 
 /** A sortable directory beside the articles currently filed under the selected category. */
 export function CategoriesWorkspace({ initial }: { initial: TaxonomyOverview }) {
@@ -89,8 +90,7 @@ export function CategoriesWorkspace({ initial }: { initial: TaxonomyOverview }) 
     } catch (failure) { toast.show({ message: failure instanceof Error ? failure.message : "没能删除。", tone: "error" }); }
   }
 
-  return <section className="lk-page lk-directory" aria-labelledby="category-title">
-    <header className="lk-page-head"><h1 id="category-title">分类</h1><button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>新建分类</button></header>
+  return <TaxonomyLayout tab="categories" action={<button type="button" className="btn btn-primary" aria-label="新建分类" onClick={() => setAdding(true)}><Icon name="plus" /><span className="lk-action-label">新建分类</span></button>}>
     <div className="lk-directory-grid"><div className="lk-directory-list" role="group" aria-label="分类目录">
     <p className="lk-pop-note">拖动排序，双击改名</p>
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={moved} accessibility={{ announcements: say, screenReaderInstructions: { draggable: "按 Alt 加上下方向键调整顺序。" } }}>
@@ -117,7 +117,7 @@ export function CategoriesWorkspace({ initial }: { initial: TaxonomyOverview }) 
         </Link>)}
       </> : <p>新建分类后，可以在这里查看归入其中的文章。</p>}
     </div></div>
-  </section>;
+  </TaxonomyLayout>;
 }
 
 function SortableCategory({ item, count, current, others, renaming, setRenaming, step, change, merge, remove }: {

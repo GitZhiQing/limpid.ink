@@ -13,7 +13,7 @@ import { MediaGallery } from "@/components/public/media-gallery";
 import { useToast } from "./ui/toast";
 import { Menu, Popover } from "./ui/popover";
 import { Icon } from "../icon";
-import { overviewKey } from "./shell/sidebar";
+import { overviewKey } from "./shell/new-article";
 import { MomentComposer, type ComposerValue } from "./moments/composer";
 
 /* The moments page is the public timeline with a box on top: the same thin rule, hollow

@@ -200,8 +200,7 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   await page.screenshot({ path: artifact("moments-1280.png"), fullPage: true });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expectLayout();
-  await page.getByRole("button", { name: "收起侧栏" }).click();
-  await expect(page.locator(".lk-side")).toHaveAttribute("data-compact");
+  await expect(page.locator(".lk-rail")).toBeVisible();
   await expectLayout();
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });

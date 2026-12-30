@@ -30,12 +30,12 @@ test("备份接口保留访问限制，网页只提供时间和创建操作", as
   expect(Object.keys(await (await context.request.get("/api/admin/backups")).json())).toEqual(["latestAt"]);
 });
 
-test("设置单页：旧入口、自动保存、导出和备份失败重试", async ({ page, context }) => {
+test("设置分段：旧入口、自动保存、导出和备份失败重试", async ({ page, context }) => {
   await session(context);
   for (const [from, to] of [
     ["/admin/maintenance?tab=sessions", "/admin/settings/account#sessions"],
     ["/admin/settings/sessions", "/admin/settings/account#sessions"],
-    ...["/admin/maintenance", "/admin/maintenance?tab=audit", "/admin/settings/maintenance#checks", "/admin/settings/checks", "/admin/settings/audit", "/admin/settings/backups?item=x"].map(from => [from, "/admin/settings/site#data"])
+    ...["/admin/maintenance", "/admin/maintenance?tab=audit", "/admin/settings/maintenance#checks", "/admin/settings/checks", "/admin/settings/audit", "/admin/settings/backups?item=x"].map(from => [from, "/admin/settings/backup#data"])
   ]) {
     await page.goto(from); await expect(page).toHaveURL(origin + to);
   }
@@ -71,7 +71,7 @@ test("设置数据管理：导出包含草稿与配图，备份自动校验，�
   const post = await edit(published.version, "备份前的私人草稿");
   const settings = async () => (await (await request.get("/api/admin/settings")).json()).version;
   const version = await settings();
-  await page.goto("/admin/settings/site#data");
+  await page.goto("/admin/settings/backup");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出 Markdown" }).click();
   const file = await download;

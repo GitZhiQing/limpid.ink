@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useNewArticle } from "../shell/sidebar";
+import { useNewArticle } from "../shell/new-article";
 
 /** What the editor area shows before an article is chosen. */
 export function EmptyPane() {

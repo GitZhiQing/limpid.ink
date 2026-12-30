@@ -33,14 +33,14 @@ describe("/admin 回到上次所在", () => {
 });
 
 describe("设置旧地址", () => {
-  it("保留站点和登录设备锚点，维护相关地址统一进入数据管理", () => {
-    expect(movedSection("home")).toBe("/admin/settings/site#home");
+  it("把旧设置节送到写作、备份与账号分段", () => {
+    expect(movedSection("home")).toBe("/admin/settings/writing#home");
     expect(movedSection("about")).toBe("/admin/posts/about");
     expect(movedSection("sessions")).toBe("/admin/settings/account#sessions");
-    for (const key of ["maintenance", "backups", "checks", "audit"]) expect(movedSection(key)).toBe("/admin/settings/site#data");
+    for (const key of ["maintenance", "backups", "checks", "audit"]) expect(movedSection(key)).toBe("/admin/settings/backup#data");
     expect(movedSection("nonsense")).toBeNull();
     expect(movedSection("toString")).toBeNull();
     expect(legacyMaintenance("sessions")).toBe("/admin/settings/account#sessions");
-    for (const tab of [undefined, "checks", "audit", "nonsense"]) expect(legacyMaintenance(tab)).toBe("/admin/settings/site#data");
+    for (const tab of [undefined, "checks", "audit", "nonsense"]) expect(legacyMaintenance(tab)).toBe("/admin/settings/backup#data");
   });
 });

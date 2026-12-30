@@ -73,7 +73,7 @@ test("主题切换不重建编辑器：内容、焦点和撤销历史保留", as
   await expect(source).toContainText("theme-check");
   const navigationCount = await page.evaluate(() => performance.getEntriesByType("navigation").length);
 
-  await page.locator(".lk-side .theme-trigger").click();
+  await page.locator(".lk-rail .theme-trigger").click();
   await page.getByRole("button", { name: "深色" }).click();
   await page.waitForTimeout(120);
   expect(await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.querySelector(".article-workspace")!).backgroundColor, nav: performance.getEntriesByType("navigation").length }))).toEqual({ theme: "dark", bg: dark, nav: navigationCount });

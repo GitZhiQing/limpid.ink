@@ -79,7 +79,7 @@ test("媒体修复、内容配图打包与导入、账号设备退出", async ({
     await page.getByRole("button", { name: "让其他设备全部退出", exact: true }).click(); await page.getByRole("button", { name: "确认退出", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
     expect((await other.request.get(`${origin}/api/admin/session`)).status()).toBe(401); expect((await context.request.get("/api/admin/session")).status()).toBe(200);
     await expect(page.locator(".sessions-status")).toContainText("只有你现在用的这个设备在登录");
-    await expect(page.locator(".lk-side-nav [aria-current=page]")).toHaveText("账号");
+    await expect(page.locator(".lk-rail-bottom [aria-current=page]")).toHaveText("设置");
     await expect(page.locator(".audit-table")).toHaveCount(0);
   } finally { await other.close(); }
   await page.setViewportSize({ width: 320, height: 900 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);

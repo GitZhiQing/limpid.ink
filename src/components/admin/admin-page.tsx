@@ -4,10 +4,10 @@
    is one column, the label over the control and a quiet line of help under it; filters are the same
    segmented buttons as the rest of the admin. */
 
-/** A page's heading: the title, an optional line under it, and its buttons. */
-export function PageHeading({ title, summary, children }: { title: string; summary?: React.ReactNode; children?: React.ReactNode }) {
-  return <header className="lk-page-head lk-settings-head">
-    <div><h1>{title}</h1>{summary && <p className="lk-page-summary">{summary}</p>}</div>
+/** A page's heading inside its own content column: the title, a quiet line, and its buttons. */
+export function PageHeading({ title, id, summary, children }: { title: string; id?: string; summary?: React.ReactNode; children?: React.ReactNode }) {
+  return <header className="lk-page-head">
+    <div><h1 id={id} tabIndex={id ? -1 : undefined}>{title}</h1>{summary && <p className="lk-page-summary">{summary}</p>}</div>
     {children && <div className="lk-page-actions">{children}</div>}
   </header>;
 }

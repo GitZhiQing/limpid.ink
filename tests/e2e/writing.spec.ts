@@ -58,7 +58,7 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     await page.keyboard.insertText("另起一段");
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(async () => (await saved()).markdown).toBe(markdown + "\n\n另起一段");
-    await page.goto("/admin/settings/site#writing");
+    await page.goto("/admin/settings/writing");
     await expect(toggle).toBeChecked();
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 800 });
@@ -208,9 +208,7 @@ test("写作日历、段落操作和未发布改动筛选", async ({ page, conte
   }
   await expect(page.locator(".lk-calendar button")).toHaveCount(365);
   await expect(page.locator(".lk-calendar button").last()).not.toHaveAttribute("data-level", "0");
-  await page.getByRole("button", { name: "收起侧栏" }).click();
-  await expect(page.locator(".lk-side")).toHaveAttribute("data-compact");
-  await page.getByRole("button", { name: "展开侧栏" }).click();
+  await expect(page.locator(".lk-rail")).toBeVisible();
   await page.goto(`/admin/posts/${article.id}`);
   await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveAttribute("aria-pressed", "true");
   const list = page.getByRole("navigation", { name: "文章列表" });

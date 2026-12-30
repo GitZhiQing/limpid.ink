@@ -17,7 +17,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     // Category management lives on its own page, not in the primary navigation.
     await page.goto("/admin/categories");
     const sidebar = page.locator(".lk-directory");
-    await sidebar.getByRole("button", { name: "新建分类" }).click();
+    await page.getByRole("button", { name: "新建分类" }).click();
     await auditFocus(page, "目录新建分类", sidebar.locator(".lk-side-new-category"));
     await sidebar.getByRole("textbox", { name: "新分类名称" }).fill("随笔管理测试");
     await sidebar.getByRole("textbox", { name: "新分类网址名" }).fill(`essay-${suffix}`);
@@ -52,8 +52,6 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     // The old combined page leads to the tag table, which lists the tags with their counts.
     await page.goto("/admin/taxonomy");
     await expect(page).toHaveURL(/\/admin\/tags$/);
-    await expect(page.locator(`.lk-tag-wall [data-item="tag:${tagA.id}"]`)).toContainText("文字测试");
-    await page.getByRole("button", { name: "管理标签" }).click();
     const tagRow = page.locator(`tr[data-item="tag:${tagA.id}"]`);
     await expect(tagRow).toContainText("文字测试"); await expect(tagRow).toContainText("3");
 
@@ -224,25 +222,28 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     } finally { await noJS.close(); }
 
     const originalSettings = await (await context.request.get("/api/admin/settings")).json();
-    // A single settings destination. Account stays independent in the primary navigation.
+    // Settings is one destination with top tabs; account and backups are sections inside it.
     await page.goto("/admin/settings");
     await expect(page).toHaveURL(/\/admin\/settings\/site$/);
     await expect(page.locator(".lk-settings-nav")).toHaveCount(0);
-    await expect(page.locator(".lk-side-nav").getByRole("link", { name: "账号" })).toBeVisible();
-    await expect(page.locator(".lk-side-nav").getByRole("link", { name: "设置" })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "Agent Skills", "首页", "数据管理"]);
+    await expect(page.locator(".lk-rail").getByRole("link", { name: "账号与安全" })).toHaveCount(0);
+    await expect(page.locator(".lk-rail-bottom").getByRole("link", { name: "设置" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "设置分段" }).getByRole("link", { name: "站点" })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "互动与访问"]);
     await expect(page.locator("#settings-aboutMarkdown")).toHaveCount(0);
-    const strict = page.locator("#writing").getByRole("switch", { name: "严格换行", exact: true });
-    await expect(strict).toBeVisible();
-    await expect(strict).not.toBeChecked();
-    await expect(strict).toHaveAccessibleDescription(/单个换行视为空格/);
-    await expect(page.locator(".mini-home, .home-sentence, .settings-about-preview")).toHaveCount(0);
     await expect(page.locator(".save-bar, .management-save-status")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");
     await expect(page.locator(".settings-save-state")).toHaveText("已保存");
     expect((await (await context.request.get("/api/admin/settings")).json()).values.title).toBe("Limpid.Ink 测试");
-    // There is no pinned count: every pinned article goes on the home page.
+    // Writing and home settings live on their own top tab; every pinned article goes on the home page.
+    await page.getByRole("navigation", { name: "设置分段" }).getByRole("link", { name: "写作与首页" }).click();
+    await expect(page).toHaveURL(/\/admin\/settings\/writing$/);
+    const strict = page.locator("#writing").getByRole("switch", { name: "严格换行", exact: true });
+    await expect(strict).toBeVisible();
+    await expect(strict).not.toBeChecked();
+    await expect(strict).toHaveAccessibleDescription(/单个换行视为空格/);
+    await expect(page.locator(".mini-home, .home-sentence, .settings-about-preview")).toHaveCount(0);
     await expect(page.getByRole("spinbutton")).toHaveCount(1);
     const count = page.getByRole("spinbutton", { name: "文章数量", exact: true });
     const originalCount = (await (await context.request.get("/api/admin/settings")).json()).values.homeRecentCount;
@@ -253,7 +254,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(page.locator(".settings-save-state")).toHaveText("已保存");
     // The old addresses of the home and about pages lead to their sections.
     await page.goto("/admin/settings/home");
-    await expect(page).toHaveURL(/\/admin\/settings\/site#home$/);
+    await expect(page).toHaveURL(/\/admin\/settings\/writing#home$/);
     await page.goto("/admin/settings/about");
     await expect(page).toHaveURL(/\/admin\/posts\/about$/);
     await expect(page.locator(".lk-about-title")).toHaveText("关于");

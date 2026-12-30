@@ -1,7 +1,7 @@
 /** Old settings links stay usable, but obsolete backup IDs never reopen an action. */
-export const dataSettings = "/admin/settings/site#data";
+export const dataSettings = "/admin/settings/backup#data";
 const moved: Record<string, string> = {
-  home: "/admin/settings/site#home",
+  home: "/admin/settings/writing#home",
   about: "/admin/posts/about",
   sessions: "/admin/settings/account#sessions",
   maintenance: dataSettings,
