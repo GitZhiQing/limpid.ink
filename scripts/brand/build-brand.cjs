@@ -9,11 +9,10 @@ const { setText, metrics } = require("./glyphs.cjs");
 const out = process.argv[2] ?? path.join(__dirname, "out");
 fs.mkdirSync(out, { recursive: true });
 
-// Palette: the site's tokens, plus one dark pairing for dark backgrounds (README dark mode).
+// Palette: the site's edit-grid tokens for light and dark.
 const C = {
-  paper: "#ffffff", surround: "#e6e6e6", ink: "#292925", muted: "#77766e", line: "#d9d7cf", wash: "#f6f5f1",
-  blue: "#1d4ed8",
-  night: "#1c1c1a", nightPaper: "#262624", nightInk: "#ecebe6", nightMuted: "#a3a29a", nightLine: "#3d3c38", nightBlue: "#7aa2ff"
+  background: "#ffffff", surface: "#f5f5f5", ink: "#0a0a0a", muted: "#737373", secondary: "#525252", line: "#e5e5e5", blue: "#0a7aff",
+  night: "#0a0a0a", nightSurface: "#141414", nightRaised: "#1c1c1c", nightInk: "#f5f5f5", nightMuted: "#a3a3a3", nightLine: "#262626", nightBlue: "#5aa5ff"
 };
 
 /**
@@ -36,17 +35,18 @@ function drop(cx, cy, r, fill) {
  * reads as a deliberate mark, sits on the baseline, and has equal ink-to-ink space on both sides.
  */
 function wordmark({ size, x, y, ink, accent }) {
-  const tracking = -size * 0.012;
-  const left = setText("Limpid", { family: "gelasio", size, x, y, tracking });
-  const r = size * 0.08;                        // round part of the drop
-  const space = size * 0.085;                   // ink-to-ink gap on each side
+  const tracking = -size * 0.035;
+  const weight = 600;
+  const left = setText("Limpid", { family: "geist", weight, size, x, y, tracking });
+  const r = size * 0.075;                       // round part of the drop
+  const space = size * 0.075;                   // ink-to-ink gap on each side
   const dEdge = left.boxes[left.boxes.length - 1].maxX;
   const cx = dEdge + space + r, cy = y - r - size * 0.004;
-  const probe = setText("Ink", { family: "gelasio", size, x: 0, y, tracking });
+  const probe = setText("Ink", { family: "geist", weight, size, x: 0, y, tracking });
   const iStart = cx + r + space - probe.boxes[0].minX;
-  const right = setText("Ink", { family: "gelasio", size, x: iStart, y, tracking });
+  const right = setText("Ink", { family: "geist", weight, size, x: iStart, y, tracking });
   const markup = `<path fill="${ink}" d="${left.d}${right.d}"/>${drop(cx, cy, r, accent)}`;
-  const m = metrics("gelasio", 400, size);
+  const m = metrics("geist", weight, size);
   return { markup, width: iStart + right.width - x, ascent: m.ascent, cap: m.cap, descent: m.descent };
 }
 
@@ -62,88 +62,69 @@ for (const [name, ink, accent] of [["wordmark.svg", C.ink, C.blue], ["wordmark-d
   write(name, svg(Math.ceil(mark.width + pad * 2), height, mark.markup, "Limpid.Ink"));
 }
 
-// ---------- Icon: a sheet of paper on the grey surround, a serif L, and the drop ----------
-function icon(size, { rounded = true } = {}) {
-  const s = size, radius = rounded ? s * 0.22 : 0;
-  const sheet = { x: s * 0.2, y: s * 0.14, w: s * 0.6, h: s * 0.72 };
-  const glyphSize = s * 0.62;
-  const L = setText("L", { family: "gelasio", size: glyphSize, x: 0, y: 0 });
-  const box = L.boxes[0];
-  const r = s * 0.052;
-  // Optically centre "L + drop" on the sheet.
-  const groupWidth = (box.maxX - box.minX) + r * 2.6;
-  const lx = sheet.x + (sheet.w - groupWidth) / 2 - box.minX;
-  const capHeight = metrics("gelasio", 400, glyphSize).cap;
-  const baseline = sheet.y + sheet.h / 2 + capHeight / 2;
-  const placed = setText("L", { family: "gelasio", size: glyphSize, x: lx, y: baseline });
-  const dropX = placed.boxes[0].maxX + r * 1.45, dropY = baseline - r;
-  return `<rect width="${s}" height="${s}" rx="${radius}" fill="${C.surround}"/>`
-    + `<rect x="${sheet.x}" y="${sheet.y}" width="${sheet.w}" height="${sheet.h}" rx="${s * 0.012}" fill="${C.paper}"/>`
-    + `<rect x="${sheet.x}" y="${sheet.y + sheet.h - s * 0.006}" width="${sheet.w}" height="${s * 0.006}" fill="${C.line}"/>`
-    + `<path fill="${C.ink}" d="${placed.d}"/>${drop(dropX, dropY, r, C.blue)}`;
+// ---------- Icon: an ink square, a white sans L and the blue drop ----------
+function icon(size) {
+  const s = size, glyphSize = s * 0.66, weight = 600;
+  const L = setText("L", { family: "geist", weight, size: glyphSize, x: 0, y: 0 });
+  const box = L.boxes[0], r = s * 0.062;
+  const groupWidth = (box.maxX - box.minX) + r * 2.7;
+  const lx = (s - groupWidth) / 2 - box.minX;
+  const baseline = s / 2 + metrics("geist", weight, glyphSize).cap / 2;
+  const placed = setText("L", { family: "geist", weight, size: glyphSize, x: lx, y: baseline });
+  return `<rect width="${s}" height="${s}" fill="${C.ink}"/>`
+    + `<path fill="${C.nightInk}" d="${placed.d}"/>${drop(placed.boxes[0].maxX + r * 1.55, baseline - r, r, C.nightBlue)}`;
 }
 write("icon.svg", svg(512, 512, icon(512), "Limpid.Ink"));
-// Small sizes (favicon): a heavier L that fills the square, on paper with a thin ink frame so it
-// holds up on both light and dark browser tabs. The drop is enlarged to stay visible at 16 px.
+// Small sizes (favicon): a heavier L that fills the square; the drop is enlarged to stay visible at 16 px.
 function smallIcon(s) {
-  const glyphSize = s * 1.02;
-  const L = setText("L", { family: "gelasio", weight: 700, size: glyphSize, x: 0, y: 0 });
-  const box = L.boxes[0], r = s * 0.11;
-  const groupWidth = (box.maxX - box.minX) + r * 2.5;
+  const glyphSize = s * 0.9, weight = 700;
+  const L = setText("L", { family: "geist", weight, size: glyphSize, x: 0, y: 0 });
+  const box = L.boxes[0], r = s * 0.105;
+  const groupWidth = (box.maxX - box.minX) + r * 2.4;
   const lx = (s - groupWidth) / 2 - box.minX;
-  const baseline = s / 2 + metrics("gelasio", 700, glyphSize).cap / 2;
-  const placed = setText("L", { family: "gelasio", weight: 700, size: glyphSize, x: lx, y: baseline });
-  return `<rect width="${s}" height="${s}" rx="${s * 0.18}" fill="${C.paper}"/>`
-    + `<rect x="${s * 0.03}" y="${s * 0.03}" width="${s * 0.94}" height="${s * 0.94}" rx="${s * 0.16}" fill="none" stroke="${C.line}" stroke-width="${s * 0.04}"/>`
-    + `<path fill="${C.ink}" d="${placed.d}"/>${drop(placed.boxes[0].maxX + r * 1.35, baseline - r, r, C.blue)}`;
+  const baseline = s / 2 + metrics("geist", weight, glyphSize).cap / 2;
+  const placed = setText("L", { family: "geist", weight, size: glyphSize, x: lx, y: baseline });
+  return `<rect width="${s}" height="${s}" fill="${C.ink}"/>`
+    + `<path fill="${C.nightInk}" d="${placed.d}"/>${drop(placed.boxes[0].maxX + r * 1.4, baseline - r, r, C.nightBlue)}`;
 }
 write("icon-small.svg", svg(64, 64, smallIcon(64), "Limpid.Ink"));
 
-// ---------- Banner: a sheet of paper on the surround, like a page of the site ----------
+// ---------- Banner: full-bleed edit grid, not a sheet on a desk ----------
 function banner({ dark }) {
-  const W = 1280, H = 360;
-  const bg = dark ? C.night : C.surround, paper = dark ? C.nightPaper : C.paper;
+  const W = 1280, H = 360, pad = 64;
+  const bg = dark ? C.night : C.background;
   const ink = dark ? C.nightInk : C.ink, muted = dark ? C.nightMuted : C.muted, line = dark ? C.nightLine : C.line, accent = dark ? C.nightBlue : C.blue;
-  // The sheet runs off the bottom edge, like the top of a page.
-  const sheet = { x: 200, y: 40, w: W - 400 };
-  const pad = 64;
-  // Masthead row, as on the site: wordmark left, the four real sections right, hairline under it.
-  const mark = wordmark({ size: 60, x: sheet.x + pad, y: sheet.y + 104, ink, accent });
+  const mark = wordmark({ size: 56, x: pad, y: 112, ink, accent });
   const nav = ["首页", "归档", "小记", "关于"];
-  let navX = sheet.x + sheet.w - pad; const navParts = [];
-  for (const label of [...nav].reverse()) { const t = setText(label, { family: "sansSC", size: 15, x: 0, y: 0 }); navX -= t.width; navParts.push(setText(label, { family: "sansSC", size: 15, x: navX, y: sheet.y + 100 }).d); navX -= 26; }
-  const rule = sheet.y + 132;
-  const tagline = setText("至清的博客", { family: "serifSC", size: 28, x: sheet.x + pad, y: rule + 74 });
-  const line2 = setText("问渠那得清如许？为有源头活水来。", { family: "serifSC", size: 18, x: sheet.x + pad, y: rule + 116 });
-  const meta = setText("Markdown · SQLite · Next.js", { family: "sans", size: 13, x: 0, y: 0, tracking: 0.6 });
-  const metaPlaced = setText("Markdown · SQLite · Next.js", { family: "sans", size: 13, x: sheet.x + sheet.w - pad - meta.width, y: rule + 116, tracking: 0.6 });
+  let navX = W - pad; const navParts = [];
+  for (const label of [...nav].reverse()) { const t = setText(label, { family: "sansSC", weight: 500, size: 15, x: 0, y: 0 }); navX -= t.width; navParts.push(setText(label, { family: "sansSC", weight: 500, size: 15, x: navX, y: 108 }).d); navX -= 30; }
+  const rule = 152;
+  const tagline = setText("至清的博客", { family: "sansSC", weight: 600, size: 44, x: pad, y: rule + 92 });
+  const line2 = setText("问渠那得清如许？为有源头活水来。", { family: "sansSC", size: 20, x: pad, y: rule + 136 });
+  const meta = setText("Markdown · SQLite · Next.js", { family: "sans", weight: 500, size: 13, x: 0, y: 0, tracking: 0.6 });
+  const metaPlaced = setText("Markdown · SQLite · Next.js", { family: "sans", weight: 500, size: 13, x: W - pad - meta.width, y: rule + 136, tracking: 0.6 });
   return svg(W, H, `<rect width="${W}" height="${H}" fill="${bg}"/>`
-    + `<rect x="${sheet.x}" y="${sheet.y}" width="${sheet.w}" height="${H - sheet.y}" fill="${paper}"/>`
     + mark.markup
     + `<path fill="${muted}" d="${navParts.join("")}"/>`
-    + `<rect x="${sheet.x + pad}" y="${rule}" width="${sheet.w - pad * 2}" height="1" fill="${line}"/>`
+    + `<rect x="${pad}" y="${rule}" width="${W - pad * 2}" height="1" fill="${line}"/>`
     + `<path fill="${ink}" d="${tagline.d}"/><path fill="${muted}" d="${line2.d}"/><path fill="${muted}" d="${metaPlaced.d}"/>`, "Limpid.Ink · 至清的博客");
 }
 write("banner.svg", banner({ dark: false }));
 write("banner-dark.svg", banner({ dark: true }));
 
-// ---------- Social card (1200×630): the same page, larger type ----------
+// ---------- Social card (1200×630): the same edit grid, larger type ----------
 function socialCard() {
-  const W = 1200, H = 630;
-  const sheet = { x: 120, y: 60, w: W - 240, h: H - 60 };
-  const pad = 80;
-  // The text block is centred vertically on the visible part of the sheet, so it holds up as a thumbnail.
-  const size = 96, cap = metrics("gelasio", 400, size).cap;
-  const blockHeight = cap + 56 + 100 + 56;
-  const top = sheet.y + (sheet.h - blockHeight) / 2;
-  const mark = wordmark({ size, x: sheet.x + pad, y: top + cap, ink: C.ink, accent: C.blue });
+  const W = 1200, H = 630, pad = 80;
+  const size = 92, cap = metrics("geist", 600, size).cap;
+  const blockHeight = cap + 56 + 108 + 60;
+  const top = (H - blockHeight) / 2;
+  const mark = wordmark({ size, x: pad, y: top + cap, ink: C.ink, accent: C.blue });
   const rule = top + cap + 56;
-  const tagline = setText("至清的博客", { family: "serifSC", size: 38, x: sheet.x + pad, y: rule + 100 });
-  const line2 = setText("问渠那得清如许？为有源头活水来。", { family: "serifSC", size: 24, x: sheet.x + pad, y: rule + 156 });
-  return svg(W, H, `<rect width="${W}" height="${H}" fill="${C.surround}"/>`
-    + `<rect x="${sheet.x}" y="${sheet.y}" width="${sheet.w}" height="${sheet.h + 1}" fill="${C.paper}"/>`
+  const tagline = setText("至清的博客", { family: "sansSC", weight: 600, size: 42, x: pad, y: rule + 104 });
+  const line2 = setText("问渠那得清如许？为有源头活水来。", { family: "sansSC", size: 24, x: pad, y: rule + 158 });
+  return svg(W, H, `<rect width="${W}" height="${H}" fill="${C.background}"/>`
     + mark.markup
-    + `<rect x="${sheet.x + pad}" y="${rule}" width="${sheet.w - pad * 2}" height="1" fill="${C.line}"/>`
+    + `<rect x="${pad}" y="${rule}" width="${W - pad * 2}" height="1" fill="${C.line}"/>`
     + `<path fill="${C.ink}" d="${tagline.d}"/><path fill="${C.muted}" d="${line2.d}"/>`, "Limpid.Ink · 至清的博客");
 }
 write("social-card.svg", socialCard());

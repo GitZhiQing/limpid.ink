@@ -25,11 +25,9 @@ function subsetFile(family, weight, cp) {
 
 const latin = (family, weight) => path.join(files, family, "files", `${family}-latin-${weight}-normal.woff2`);
 const families = {
-  gelasio: weight => () => latin("gelasio", weight),
-  serifSC: weight => cp => subsetFile("noto-serif-sc", weight, cp),
+  geist: weight => () => latin("geist-sans", weight),
   sansSC: weight => cp => subsetFile("noto-sans-sc", weight, cp),
-  sans: weight => cp => cp < 0x250 ? latin("noto-sans", weight) : subsetFile("noto-sans-sc", weight, cp),
-  mono: weight => () => latin("noto-sans-mono", weight)
+  sans: weight => cp => cp < 0x250 ? latin("noto-sans", weight) : subsetFile("noto-sans-sc", weight, cp)
 };
 
 /**

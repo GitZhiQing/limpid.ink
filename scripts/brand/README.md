@@ -22,7 +22,7 @@ npm run build
 | `apple-icon.png` | `src/app/apple-icon.png` |
 | `social-card.png` | `src/app/(public)/opengraph-image.png` |
 
-字体均为 SIL Open Font License 1.1：Gelasio（字标）、Noto Serif SC、Noto Sans SC、Noto Sans。
+字体均为 SIL Open Font License 1.1：Geist / Geist Sans（字标与拉丁界面）、Noto Sans SC、Noto Sans、Noto Sans Mono。
 
 ## README 截图
 
