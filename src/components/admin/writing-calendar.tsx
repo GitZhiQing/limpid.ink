@@ -38,6 +38,5 @@ export function WritingCalendar({ days }: { days: Day[] }) {
       <span className="lk-legend">少{[0, 1, 2, 3, 4].map(level => <i key={level} data-level={level} />)}多</span>
     </div>
     <p aria-live="polite">{describe(days[selected])}</p>
-    <details><summary>如何计算？</summary>按北京时间统计当天改过标题或正文的文章、新建的小记，同一篇每天只计一次。不含空草稿与回收站。颜色从浅至深对应 0、1、2、3、4 条及以上。</details>
   </section>;
 }

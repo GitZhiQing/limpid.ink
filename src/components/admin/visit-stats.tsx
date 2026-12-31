@@ -22,7 +22,6 @@ export function WebsiteVisits({ stats }: { stats: VisitStats }) {
     {!stats.started ? <p>尚未开启网站访问统计。开启后可查看浏览量和热门文章。{settings}</p> : <>
       <p>{!stats.enabled && "统计已关闭，保留历史数据。"}自 {date(stats.started)} 起统计，按北京时间计算。{!stats.enabled && settings}</p>
       <VisitTrend key={span} days={stats.days.slice(-span)} popular={stats.popular[span]} />
-      <details><summary>如何计算？</summary>读者打开或刷新一个公开页面，显示后计一次。全站包含首页、归档、文章、小记和关于页，文章页仅指文章正文。作者登录后的访问单独记为“作者访问”，不计入上方统计和热门文章；退出登录后按读者计算。不含预加载、站内筛选和加载更多。禁用脚本或拦截请求可能少计。只保存每日汇总，不识别读者。启停当天仅统计开启时段，今天截至本次加载。热门文章仅列当前公开的前五篇。</details>
     </>}
   </section>;
 }
