@@ -11,6 +11,7 @@ import { pastedImages } from "@/lib/media-upload";
 import { dateTimeInput, fullDateTime, parseDateTimeInput } from "@/lib/date-format";
 import { MediaGallery } from "@/components/public/media-gallery";
 import { useToast } from "./ui/toast";
+import { PageHeading } from "./admin-page";
 import { Menu, Popover } from "./ui/popover";
 import { Icon } from "../icon";
 import { overviewKey } from "./shell/new-article";
@@ -171,12 +172,14 @@ export function MomentsWorkspace({ initial, summary, focusId }: { initial: Admin
   }
 
   return <section className="lk-page lk-moments" aria-labelledby="moments-title">
+    <PageHeading title="小记" id="moments-title" summary={counts.data ? `共 ${counts.data.total} 条${filter === "all" ? "" : ` · 当前筛选 ${counts.data.matched} 条`}` : "正在统计…"} />
     <div className="lk-moments-layout">
       <div className="lk-moments-column">
         <MomentComposer initial={draft} submitLabel="发出" busy={posting} autoFocus={!focusId} keepsText pastedRef={pastedRef} onSubmit={post}
           onChange={value => { keepLocal(value); if (error) setError(""); }} />
         {error && <p className="lk-composer-error" role="alert">{error}</p>}
         {query.isPending && <p className="lk-moments-empty">正在加载…</p>}
+        {query.error && <p className="lk-inline-error" role="alert">{query.error instanceof Error ? query.error.message : "没能加载小记。"}<button type="button" className="lk-quiet-button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "重试中…" : "重试"}</button></p>}
         {!query.isPending && items.length > 0 && <ol className="moment-feed lk-timeline">
           {items.map(moment => <TimelineItem key={moment.id} moment={moment} editing={editing === moment.id} setEditing={value => setEditing(value ? moment.id : null)}
             save={async value => { const ok = await change(moment, { text: value.text, images: value.images, visibility: value.visibility }, "已保存修改"); if (ok) setEditing(null); return ok; }}
@@ -184,12 +187,10 @@ export function MomentsWorkspace({ initial, summary, focusId }: { initial: Admin
             time={value => void change(moment, { postedAt: value }, "已修改时间")}
             remove={() => void remove(moment)} expand={() => void expand(moment)} copy={() => void copyLink(moment)} />)}
         </ol>}
-        {!query.isPending && !items.length && <p className="lk-moments-empty">{filter === "all" ? "还没有小记。在上面写一句，Ctrl/⌘ Enter 发出。" : "没有符合筛选的小记。"}</p>}
+        {!query.isPending && !query.error && !items.length && <p className="lk-moments-empty">{filter === "all" ? "还没有小记。在上面写一句，Ctrl/⌘ Enter 发出。" : "没有符合筛选的小记。"}</p>}
         {query.hasNextPage && <p className="lk-moments-more"><button type="button" className="lk-link-button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "正在加载…" : "更早的小记"}</button></p>}
       </div>
       <aside className="lk-moments-info" aria-label="小记信息">
-        <h1 id="moments-title" className="lk-moments-title">小记</h1>
-        <p className="lk-moments-count">{counts.data ? `共 ${counts.data.total} 条${filter === "all" ? "" : ` · 当前筛选 ${counts.data.matched} 条`}` : "正在统计…"}</p>
         <section>
           <h2 className="lk-moments-label">统计</h2>
           <dl className="lk-moments-stats">

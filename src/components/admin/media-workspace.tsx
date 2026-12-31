@@ -87,23 +87,22 @@ export function MediaWorkspace({ initial, initialItem }: { initial: MediaList; i
   const { upload, error, count } = uploader;
 
   return <section className="lk-page lk-media media-drop-zone" data-dropping={dropping || undefined} data-drop-hint="松开即可上传图片" aria-labelledby="media-title" {...dropZone(uploader, setDropping)} onPaste={undefined}>
-    <PageHeading title="素材" id="media-title" />
+    <PageHeading title="素材" id="media-title">
+      <button type="button" className="btn btn-primary btn-sm" disabled={upload.isPending} onClick={() => file.current?.click()}>{upload.isPending ? (count.total > 1 ? `上传第 ${Math.min(count.done + 1, count.total)}/${count.total} 张…` : "上传中…") : "上传"}</button>
+      <input ref={file} type="file" accept="image/*" multiple hidden aria-label="上传图片" onChange={event => { void uploader.files(Array.from(event.target.files ?? [])).finally(() => { if (file.current) file.current.value = ""; }); }} />
+    </PageHeading>
     <div className="lk-media-toolbar">
-        {(items.length > 0 || selection.active) && <button type="button" className="lk-quiet-button" disabled={locked}
-          aria-pressed={selection.active} onClick={selection.active ? selection.close : selection.start}>{selection.active ? "取消选择" : "批量选择"}</button>}
-        <div className="lk-media-tools">
-          <div className="lk-segments" role="group" aria-label="显示范围">
-            {([["all", "全部", counts.all], ["unused", "未被使用", counts.unused]] as const).map(([value, label, total]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { selection.close(); setView(value); setPage(1); }}>{label}<span>{total}</span></button>)}
-          </div>
-          <label className="sr-only" htmlFor="media-search">搜索文件名</label>
-          <input id="media-search" type="search" placeholder="搜索文件名" value={keyword} onChange={event => { selection.close(); setKeyword(event.target.value); setPage(1); }} />
-          <button type="button" className="btn btn-primary btn-sm" disabled={upload.isPending} onClick={() => file.current?.click()}>{upload.isPending ? (count.total > 1 ? `上传第 ${Math.min(count.done + 1, count.total)}/${count.total} 张…` : "上传中…") : "上传"}</button>
-          <input ref={file} type="file" accept="image/*" multiple hidden aria-label="上传图片" onChange={event => { void uploader.files(Array.from(event.target.files ?? [])).finally(() => { if (file.current) file.current.value = ""; }); }} />
-        </div>
+      <div className="lk-segments" role="group" aria-label="显示范围">
+        {([["all", "全部", counts.all], ["unused", "未被使用", counts.unused]] as const).map(([value, label, total]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { selection.close(); setView(value); setPage(1); }}>{label}<span>{total}</span></button>)}
       </div>
+      {(items.length > 0 || selection.active) && <button type="button" className="lk-quiet-button" disabled={locked}
+        aria-pressed={selection.active} onClick={selection.active ? selection.close : selection.start}>{selection.active ? "取消选择" : "批量选择"}</button>}
+      <label className="sr-only" htmlFor="media-search">搜索文件名</label>
+      <div className="lk-media-search"><input id="media-search" type="search" placeholder="搜索文件名" value={keyword} onChange={event => { selection.close(); setKeyword(event.target.value); setPage(1); }} /></div>
+    </div>
     {upload.isPending && <p className="lk-media-progress" role="status"><span className="lk-media-progress-bar" aria-hidden="true"><span style={{ width: `${upload.progress}%` }} /></span>{upload.processing ? "处理派生尺寸…" : `上传 ${upload.progress}%`}</p>}
     {error && <p className="lk-media-error" role="alert">{error}</p>}
-    {query.error && <p className="lk-media-error" role="alert">{query.error.message}</p>}
+    {query.error && <p className="lk-inline-error" role="alert">{query.error.message}<button type="button" className="lk-quiet-button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "重试中…" : "重试"}</button></p>}
     {selection.active && <>
       <BulkBar selection={selection} available={eligible.length} label="全选本页" action="移到回收站" busy={locked} onAction={() => recycle.mutate(selection.selected)} />
       {items.some(item => item.references > 0) && <p className="lk-bulk-note">在用的图片不能回收，包括草稿、历史版本和回收站中的引用。退出批量选择后点图片可查看引用位置。</p>}
@@ -126,7 +125,7 @@ export function MediaWorkspace({ initial, initialItem }: { initial: MediaList; i
         </div>
       </li>;
     })}</ul>}
-    {!query.isFetching && !items.length && <p className="lk-trash-empty">{view === "unused" ? "所有图片都有地方在用。" : keyword ? "没有匹配的图片。" : <>还没有图片<br /><span>点“上传”，或把图片粘贴、拖到这里。</span></>}</p>}
+    {!query.isFetching && !query.error && !items.length && <p className="lk-trash-empty">{view === "unused" ? "所有图片都有地方在用。" : keyword ? "没有匹配的图片。" : <>还没有图片<br /><span>点“上传”，或把图片粘贴、拖到这里。</span></>}</p>}
     <footer className="lk-media-foot">
       {data.pages > 1 && <Pager label="素材分页" page={data.page} pages={data.pages} disabled={locked} go={next => { selection.close(); setPage(next); }} />}
       <span className="lk-media-quota" title="原图、派生图、回收站和失败的文件都计入">已用 {bytesLabel(data.usedBytes)} / {bytesLabel(data.quotaBytes)}<span className="quota-bar" aria-hidden="true"><span style={{ width: `${Math.max(share, 1)}%` }} /></span></span>

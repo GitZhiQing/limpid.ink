@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 // The visual field lives in globals.css so raw inputs and this wrapper share one language:
-// page forms use an editorial underline, dense admin tools override it with a quiet fill.
+// a quiet fill, a reserved focus border and one set of control sizes across public and admin.
 function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input data-slot="input" className={cn("w-full min-w-0", className)} {...props} />;
 }

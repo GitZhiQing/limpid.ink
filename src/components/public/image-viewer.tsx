@@ -136,7 +136,7 @@ export const ImageViewer = forwardRef<ImageViewerHandle>(function ImageViewer(_,
     if (start.view.scale === MIN && many && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { go(dx < 0 ? 1 : -1); return; }
     if (start.moved) return;
     if (start.onImage && !failed) { if (start.view.scale > MIN) setView(FIT); else zoomTo(CLICK_ZOOM, local(event.clientX, event.clientY)); }
-    else if (!start.onImage) dialog.current?.close();
+    else if (!start.onImage && start.view.scale === MIN) dialog.current?.close();
   }
 
   const percent = Math.round(view.scale * 100);

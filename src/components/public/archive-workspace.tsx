@@ -114,17 +114,17 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
         </div>
         {filtersOpen && filterPanel}
       </> : <>
-        <details className="archive-more">
-          <summary><Icon name="chevronDown" className="disclosure-chevron" />筛选</summary>
-          {filterPanel}
-        </details>
         <div className="results-toolbar">
           <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>
           {active && <Link href="/archive" className="text-button quiet">清除筛选</Link>}
         </div>
+        <details className="archive-more">
+          <summary><Icon name="chevronDown" className="disclosure-chevron" />筛选</summary>
+          {filterPanel}
+        </details>
       </>}
     </form>
-    {error && <p className="error" role="alert">{error} <button className="text-button quiet" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
+    {error && <p className="public-error" role="alert"><Icon name="warning" />{error}<button type="button" className="text-button quiet" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
     <div id="archive-list" aria-busy={!current && !error}>{current && <PostList items={current.items} label="归档文章" />}</div>
     {current && !current.items.length && <p className="empty-state">没有找到匹配的文章。可以换个词，或清除筛选。</p>}
     {/* Pages turn in place through /api/posts; the links only serve readers without JavaScript, so they are not prefetched. */}

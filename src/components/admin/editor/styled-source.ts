@@ -51,17 +51,17 @@ export const cjkEmphasis: MarkdownConfig = {
 
 const marks = "var(--editor-marker)";
 const sourceHighlight = HighlightStyle.define([
-  { tag: tags.heading1, fontSize: "var(--source-h1-size, 24px)", fontWeight: "600", color: "var(--color-ink)" },
-  { tag: tags.heading2, fontSize: "var(--source-h2-size, 20px)", fontWeight: "600", color: "var(--color-ink)" },
-  { tag: tags.heading3, fontSize: "var(--source-h3-size, 18px)", fontWeight: "600", color: "var(--color-ink)" },
-  { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "600", color: "var(--color-ink)" },
-  { tag: tags.strong, fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.heading1, fontSize: "var(--source-h1-size, 24px)", fontWeight: "600", color: "var(--foreground)" },
+  { tag: tags.heading2, fontSize: "var(--source-h2-size, 20px)", fontWeight: "600", color: "var(--foreground)" },
+  { tag: tags.heading3, fontSize: "var(--source-h3-size, 18px)", fontWeight: "600", color: "var(--foreground)" },
+  { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "600", color: "var(--foreground)" },
+  { tag: tags.strong, fontWeight: "600", color: "var(--foreground)" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.strikethrough, textDecoration: "line-through" },
-  { tag: tags.link, color: "var(--color-link)" },
+  { tag: tags.link, color: "var(--accent)" },
   { tag: tags.url, color: marks },
   { tag: tags.monospace, color: "var(--editor-code)", fontFamily: "var(--font-mono)", fontSize: "14px" },
-  { tag: tags.quote, color: "var(--color-muted-strong)" },
+  { tag: tags.quote, color: "var(--secondary-foreground)" },
   { tag: [tags.processingInstruction, tags.contentSeparator, tags.labelName, tags.meta, tags.string], color: marks }
 ]);
 

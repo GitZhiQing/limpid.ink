@@ -33,7 +33,7 @@ type SessionView = "active" | "all";
 /** The devices signed in to the admin, the current one first; any other can be signed out. */
 export function SettingsSessions() {
   const client = useQueryClient();
-  const [pending, setPending] = useState<AdminSession | "others" | null>(null), [error, setError] = useState("");
+  const [pending, setPending] = useState<AdminSession | "others" | null>(null), [confirmError, setConfirmError] = useState("");
   const [view, setView] = useState<SessionView>("active"), [showAll, setShowAll] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const sessions = useQuery({ queryKey: ["maintenance", "sessions"], queryFn: () => apiRequest<SessionList>("/api/admin/maintenance?view=sessions") });
@@ -45,12 +45,11 @@ export function SettingsSessions() {
   const shown = showAll ? visible : visible.slice(0, 10);
   const summary = <>
     <span className="sessions-status" role="status">{sessions.data && (others ? `还有 ${others} 个设备保持登录。` : "只有你现在用的这个设备在登录。")}</span>
-    {others > 0 && <button type="button" className="btn btn-secondary btn-sm danger-outline" disabled={revoke.isPending} onClick={event => { trigger.current = event.currentTarget; setPending("others"); }}>让其他设备全部退出</button>}
+    {others > 0 && <button type="button" className="btn btn-secondary btn-sm danger-outline" disabled={revoke.isPending} onClick={event => { trigger.current = event.currentTarget; setConfirmError(""); setPending("others"); }}>让其他设备全部退出</button>}
   </>;
   return <Card id="sessions" title="登录设备" className="account-sessions" aside={summary}>
     {expired.length > 0 && <FilterChips<SessionView> label="登录设备" value={view} onChange={next => { setView(next); setShowAll(false); }} options={[{ value: "active", label: "登录中", count: active.length }, { value: "all", label: "包括已过期", count: items.length }]} />}
     {sessions.isError && <p className="error" role="alert">未能读取登录设备。<button type="button" className="text-button" disabled={sessions.isFetching} onClick={() => void sessions.refetch()}>重试</button></p>}
-    {error && <p className="error" role="alert">{error}</p>}
     {shown.length > 0 && <table className="data-table session-table">
       <thead><tr><th scope="col">设备</th><th scope="col">最近使用</th><th scope="col">登录到期</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
       <tbody>{shown.map(item => <tr key={item.id} data-current={item.current || undefined}>
@@ -67,7 +66,7 @@ export function SettingsSessions() {
         </td>
         <SessionTime label="最近使用" value={item.updatedAt} />
         <SessionTime label="登录到期" value={item.expiresAt} />
-        <td className="cell-actions">{!item.current && <button className="btn-row danger" disabled={revoke.isPending} onClick={event => { trigger.current = event.currentTarget; setPending(item); }} aria-label={`让设备退出 ${item.id}`}>退出</button>}</td>
+        <td className="cell-actions">{!item.current && <button className="btn-row danger" disabled={revoke.isPending} onClick={event => { trigger.current = event.currentTarget; setConfirmError(""); setPending(item); }} aria-label={`让设备退出 ${item.id}`}>退出</button>}</td>
       </tr>)}</tbody>
     </table>}
     {sessions.isPending && <p className="data-table-empty" role="status">正在读取登录设备…</p>}
@@ -79,7 +78,8 @@ export function SettingsSessions() {
     <Dialog.Root open={!!pending} onOpenChange={value => { if (!value && !revoke.isPending) setPending(null); }}><Dialog.Content variant="confirm" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
       <Dialog.Title>{pending === "others" ? "让其他设备全部退出" : "让这个设备退出"}</Dialog.Title>
       <Dialog.Description>{pending === "others" ? `除你现在用的设备外，其余 ${items.filter(item => !item.current).length} 个登录会立即失效。` : `${pending ? deviceName(pending.userAgent) : ""} 的登录会立即失效。`}对方需要重新输入密码才能进入后台；密码和内容都不会改变。</Dialog.Description>
-      <div className="dialog-actions"><Dialog.Close asChild><button className="btn btn-secondary" disabled={revoke.isPending}>取消</button></Dialog.Close><button className="btn btn-danger" disabled={revoke.isPending} onClick={() => { if (pending) void revoke.mutateAsync(pending).then(() => { setPending(null); setError(""); return client.invalidateQueries({ queryKey: ["maintenance"] }); }).catch(failure => { setError(failure.message); setPending(null); }); }}>{revoke.isPending ? "正在处理…" : "确认退出"}</button></div>
+      {confirmError && <p className="form-error" role="alert">{confirmError}</p>}
+      <div className="dialog-actions"><Dialog.Close asChild><button className="btn btn-secondary" disabled={revoke.isPending}>取消</button></Dialog.Close><button className="btn btn-danger" disabled={revoke.isPending} onClick={() => { if (pending) void revoke.mutateAsync(pending).then(() => { setPending(null); setConfirmError(""); return client.invalidateQueries({ queryKey: ["maintenance"] }); }).catch(failure => setConfirmError(failure.message)); }}>{revoke.isPending ? "正在处理…" : "确认退出"}</button></div>
     </Dialog.Content></Dialog.Root>
   </Card>;
 }

@@ -1,5 +1,5 @@
 /* Category directory, the tag table and the statistics page share the page frame. */
-.lk-data { max-width: calc(1240px + 2 * var(--admin-gutter)); margin-inline: auto; padding: 32px var(--admin-gutter) 80px; }
+.lk-data { max-width: calc(var(--admin-frame) + 2 * var(--admin-gutter)); margin-inline: auto; padding: 32px var(--admin-gutter) 80px; }
 .lk-taxonomy .lk-directory-grid { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); border-top: 1px solid var(--lk-line); border-bottom: 1px solid var(--lk-line); }
 .lk-directory-list { padding: 18px 18px 16px 0; min-width: 0; }
 .lk-directory-list .lk-side-link { padding: 9px 34px 9px 11px; min-height: 42px; overflow-wrap: anywhere; }
@@ -27,16 +27,16 @@
 .lk-taxonomy-row .lk-cell-title { min-width: 0; overflow: hidden; }
 .lk-taxonomy-row .lk-row-tools { text-align: right; }
 .lk-taxonomy-row[data-dragging] { position: relative; z-index: 2; background: var(--lk-paper); box-shadow: var(--lk-shadow-pop); }
-.lk-drag-handle { display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; border-radius: var(--lk-radius); background: transparent; color: var(--lk-faint); cursor: grab; }
+.lk-drag-handle { display: grid; place-items: center; width: var(--control-sm); height: var(--control-sm); padding: 0; border: 0; border-radius: var(--lk-radius); background: transparent; color: var(--lk-faint); cursor: grab; }
 .lk-drag-handle:hover { background: var(--lk-hover); color: var(--lk-ink); }
 .lk-drag-handle:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
 .lk-taxonomy-new-category { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--lk-line); }
-.lk-taxonomy-new-category input { width: 100%; height: 32px !important; padding: 0 8px !important; font-size: 13px !important; }
+.lk-taxonomy-new-category input { width: 100%; height: var(--control-md); padding: 0 8px; font-size: var(--control-font); }
 .lk-taxonomy-new-category > div { display: flex; gap: 4px; }
 .lk-taxonomy-empty { margin: 48px 0; color: var(--lk-muted); font-size: 14px; text-align: center; }
 .lk-calendar button:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 2px; }
 /* Data: real, daily, timezone-normalized activity, with room to scroll on phones. */
-.lk-data time, .lk-data :is(p, details, small) { color: var(--lk-muted); font-size: 12px; font-weight: 400; }
+.lk-data time, .lk-data :where(p, details, small) { color: var(--lk-muted); font-size: 12px; font-weight: 400; }
 .lk-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 24px 0 30px; row-gap: 22px; }
 .lk-totals > :is(div, a:any-link) { font-size: 13px; color: var(--lk-ink-2); text-decoration: none; }
 .lk-totals > * + * { padding-left: clamp(12px, 2vw, 40px); border-left: 1px solid var(--lk-line); }
@@ -69,7 +69,6 @@
 .lk-data [data-level="2"] { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .lk-data [data-level="3"] { background: color-mix(in srgb, var(--accent) 72%, transparent); }
 .lk-data [data-level="4"] { background: var(--accent); }
-.lk-data summary { cursor: pointer; }
 
 /* Page views share the calendar's scale and paper, not a separate dashboard. */
 .lk-visits { font-variant-numeric: tabular-nums; }

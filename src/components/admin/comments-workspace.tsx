@@ -41,9 +41,9 @@ export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
         options={filters.map(([value, label]) => ({ value, label, count: data?.counts[value] }))} />
       <button type="button" className="text-button quiet" onClick={() => void query.refetch()} disabled={busy || query.isFetching}>刷新</button>
     </Toolbar>
-    {query.error && <p role="alert" className="form-error">{query.error.message}</p>}
+    {query.error && <p className="lk-inline-error" role="alert">{query.error.message}<button type="button" className="lk-quiet-button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "重试中…" : "重试"}</button></p>}
     {query.isPending && <p role="status">正在读取评论…</p>}
-    {data && !data.total && <p className="muted">{filter === "all" ? "还没有评论。" : "没有符合条件的评论。"}</p>}
+    {data && !data.total && <p className="lk-trash-empty">{filter === "all" ? "还没有评论。" : "没有符合条件的评论。"}</p>}
     {data?.items.map(item => {
       const change = (action: Moderation["action"]) => update.mutate({ id: item.id, action });
       return <article key={item.id} className="lk-comment">

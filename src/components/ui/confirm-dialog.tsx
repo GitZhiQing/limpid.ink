@@ -21,7 +21,7 @@ type ConfirmDialogProps = {
 // the committed action is a single solid button, and a busy request cannot be dismissed accidentally.
 export function ConfirmDialog({ open, onOpenChange, title, description, children, confirmLabel, cancelLabel = "取消", tone = "danger", busy = false, onConfirm, returnFocusTo }: ConfirmDialogProps) {
   return <Dialog open={open} onOpenChange={next => { if (!next && !busy) onOpenChange(false); }}>
-    <DialogContent variant="confirm" aria-describedby={description ? undefined : undefined} onCloseAutoFocus={event => {
+    <DialogContent variant="confirm" onCloseAutoFocus={event => {
       if (!returnFocusTo?.current) return;
       event.preventDefault();
       returnFocusTo.current.focus();

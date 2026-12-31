@@ -153,6 +153,8 @@ describe("Markdown图像排版与公开权限", () => {
     expect(result.html).toContain('width="1200"'); expect(result.html).toContain('height="800"'); expect(result.html).toContain("srcset="); expect(result.html).toContain("data-full-src=");
     expect(result.html).toContain("每次使用的图注");
     expect(result.html).not.toContain("图片中文描述 layout");
+    const four = await renderMarkdown(imagesMarkdown([use(first), use(second), use(first), use(second)], "gallery", 2), context);
+    expect(four.html).toContain("image-grid four");
   });
   it("同一图片可分别设置对齐与宽度，预览和公开页保留原图尺寸、来源与图注", async () => {
     const source = [

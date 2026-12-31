@@ -82,7 +82,7 @@ export function ArticleComments({ slug }: { slug: string }) {
     </form>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <p className="comment-help" role="status">{notice || (loading ? "正在加载评论…" : "")}</p>
-    {loadError && <p role="alert">{loadError} <button type="button" className="text-button quiet" onClick={() => setRequest({ ...request })}>重试</button></p>}
+    {loadError && <p className="public-error" role="alert"><Icon name="warning" />{loadError}<button type="button" className="text-button quiet" onClick={() => setRequest({ ...request })}>重试</button></p>}
     <div ref={list} tabIndex={-1} className="comment-list" aria-busy={loading}>
       {data?.items.map(item => <article className="reader-comment" key={item.id}>
         <header className="comment-row">

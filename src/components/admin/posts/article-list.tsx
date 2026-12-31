@@ -196,7 +196,7 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
     <h1 className="sr-only">文章</h1>
     {filterTitle}{toolbar}{search}
     {posts.error && <p className="error" role="alert">{posts.error.message}</p>}
-    {shown.length ? <table className="lk-table">
+    {shown.length ? <div className="lk-table-wrap"><table className="lk-table">
       <thead><tr><th scope="col">标题</th><th scope="col">分类</th><th scope="col">标签</th><th scope="col" className="lk-num">字数</th><th scope="col" className="lk-num">版本</th><th scope="col">状态</th><th scope="col">{filter.sort === "published" ? "首次发布" : "最后保存"}</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
       <tbody>{shown.map(item => <tr key={item.id} aria-current={openId === item.id ? "true" : undefined} onClick={event => { if (!(event.target as Element).closest("a, button")) void open(item.id); }}>
         <td className="lk-cell-title">{item.pinned && <><Icon name="pin" className="lk-pin" /><span className="sr-only">置顶：</span></>}<Link href={href(item.id)} onClick={() => setTable(false)} data-untitled={!item.title || undefined}>{titleOf(item)}</Link></td>
@@ -208,7 +208,7 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
         <td className="lk-date">{fullDay(filter.sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt)}</td>
         <td className="lk-row-tools"><Menu label={`《${titleOf(item)}》操作`} items={rowMenu(item, act, leave(item.id))} trigger={<button type="button" className="lk-icon-button" aria-label={`《${titleOf(item)}》操作`}><Icon name="more" /></button>} /></td>
       </tr>)}</tbody>
-    </table> : empty}
+    </table></div> : empty}
     <ContentTransfer articles={items} open={transfer} onOpenChange={setTransfer} />
   </section>;
 

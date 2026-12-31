@@ -15,6 +15,6 @@ export default async function MomentPage({ params }: { params: Promise<{ id: str
   const item = await read((await params).id);
   return <section><h1 className="page-heading">小记</h1>
     <div className="moment-feed"><MomentEntry item={item} /></div>
-    <footer className="article-end"><Link href="/moments" prefetch className="reading-return arrow-link"><Icon name="back" /><span className="arrow-link-label">返回小记</span></Link></footer>
+    <footer className="article-end moment-end"><Link href="/moments" prefetch className="reading-return arrow-link"><Icon name="back" /><span className="arrow-link-label">返回小记</span></Link></footer>
   </section>;
 }

@@ -92,18 +92,18 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
         }),
         EditorView.theme({
           // The editor grows with its text; the source pane around it scrolls (with the title above).
-          "&": { fontSize: "16px", backgroundColor: "transparent", color: "var(--color-ink)" },
+          "&": { fontSize: "16px", backgroundColor: "transparent", color: "var(--foreground)" },
           // Prose is written in the body face; code (inline and fenced) keeps the monospace face.
           ".cm-scroller": { fontFamily: "var(--font-sans)", lineHeight: "1.9", minWidth: "0" },
-          ".cm-content": { padding: "4px 0 40vh", caretColor: "var(--color-link)" },
+          ".cm-content": { padding: "4px 0 40vh", caretColor: "var(--accent)" },
           ".cm-line": { padding: "0 var(--source-pad, 28px)" },
           "&.cm-focused": { outline: "none" },
           ".cm-activeLine": { backgroundColor: "transparent" },
           "&.cm-focused .cm-activeLine": { backgroundColor: "var(--editor-active-line)" },
-          ".cm-cursor": { borderLeftColor: "var(--color-link)", borderLeftWidth: "2px" },
+          ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
           ".cm-placeholder": { color: "var(--editor-marker)", fontFamily: "var(--font-sans)" },
           ".cm-selectionBackground": { backgroundColor: "var(--editor-selection) !important" },
-          ".cm-dropCursor": { borderLeft: "2px solid var(--color-link)" }
+          ".cm-dropCursor": { borderLeft: "2px solid var(--accent)" }
         })
       ] })
     });
@@ -132,7 +132,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
   return <div className="markdown-surface">
     <div className="markdown-editor" ref={container} data-drop-hint="松开即可插入图片" />
     {view && !readOnly && !uploading && <BlockTools view={view} insertImage={setInserting} />}
-    <div className="editor-count" aria-hidden="true">{count.toLocaleString("zh-CN")} 字</div>
+    <div className="editor-count">{count.toLocaleString("zh-CN")} 字</div>
     {uploading > 0 && <span className="sr-only" role="status">图片上传中，完成后自动插入</span>}
     <ImagePopover view={view} target={image} onClose={() => setImage(null)} />
     <ImageInsert view={view} at={inserting} onClose={() => setInserting(null)} />

@@ -162,37 +162,43 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   const rail = page.locator(".lk-moments-info");
   const summary = async (filter = "all") => (await (await context.request.get(`/api/admin/moments/summary?filter=${filter}`)).json()) as { total: number; public: number; private: number; month: number; matched: number };
   const all = await summary();
-  await expect(rail.getByRole("heading", { level: 1, name: "小记" })).toBeVisible();
-  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条`);
+  await expect(page.getByRole("heading", { level: 1, name: "小记" })).toBeVisible();
+  const count = page.locator(".lk-page-summary");
+  await expect(count).toHaveText(`共 ${all.total} 条`);
   await expect(rail.locator(".lk-moments-stats dd")).toHaveText([String(all.total), String(all.public), String(all.private), String(all.month)]);
   await rail.getByRole("button", { name: "仅自己可见", exact: true }).click();
   await expect(page.locator(`#moment-${hidden.id}`)).toBeVisible();
   await expect(page.locator(".lk-timeline .lk-moment:not([data-private])")).toHaveCount(0);
-  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条 · 当前筛选 ${(await summary("private")).matched} 条`);
+  await expect(count).toHaveText(`共 ${all.total} 条 · 当前筛选 ${(await summary("private")).matched} 条`);
   await rail.getByRole("button", { name: "有图", exact: true }).click();
   await expect(page.locator(`#moment-${pictured.id}`)).toBeVisible();
   await expect(page.locator(".lk-timeline .lk-moment:not(:has(.moment-single, .image-grid))")).toHaveCount(0);
-  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条 · 当前筛选 ${(await summary("images")).matched} 条`);
+  await expect(count).toHaveText(`共 ${all.total} 条 · 当前筛选 ${(await summary("images")).matched} 条`);
   await rail.getByRole("button", { name: "全部", exact: true }).click();
   await expect(page.locator(`#moment-${open.id}`)).toBeVisible();
-  await expect(rail.locator(".lk-moments-count")).toHaveText(`共 ${all.total} 条`);
+  await expect(count).toHaveText(`共 ${all.total} 条`);
 
-  // Layout: the page frame is the shared one; inside it a 760px column sits beside a 380px rail once
-  // the window holds both, otherwise the rail is a short block above the column.
+  // Layout: the page is centred on the shared axis. It narrows to the 760px column until a 380px
+  // information rail fits beside it; then the rail sits to the right and sticks while scrolling.
   const expectLayout = async () => {
     const width = page.viewportSize()!.width;
     const main = (await page.locator(".lk-main").boundingBox())!;
+    const frame = (await page.locator(".lk-moments").boundingBox())!;
     const gutter = width <= 900 ? 16 : 32;
+    const pageLimit = (width >= 1446 ? 1172 : 760) + 2 * gutter;
+    expect(Math.abs(frame.x - (main.x + (main.width - Math.min(pageLimit, main.width)) / 2))).toBeLessThanOrEqual(1);
+    const contentWidth = frame.width - 2 * gutter;
     const column = (await page.locator(".lk-moments-column").boundingBox())!;
     const info = (await page.locator(".lk-moments-info").boundingBox())!;
-    expect(Math.abs(column.x - main.x - gutter)).toBeLessThanOrEqual(1);
-    expect(Math.abs(column.width - Math.min(760, main.width - 2 * gutter))).toBeLessThanOrEqual(1);
+    expect(Math.abs(frame.x + gutter - column.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(column.width - Math.min(760, contentWidth))).toBeLessThanOrEqual(1);
     expect((await page.locator(".lk-composer-text").first().boundingBox())!.height).toBeGreaterThanOrEqual(100);
     if (width >= 1446) {
       expect(Math.abs(info.x - (column.x + column.width + 32))).toBeLessThanOrEqual(1);
       expect(Math.abs(info.width - 380)).toBeLessThanOrEqual(1);
       expect(await rail.evaluate(element => getComputedStyle(element).position)).toBe("sticky");
     } else {
+      expect(Math.abs(info.x - column.x)).toBeLessThanOrEqual(1);
       expect(info.y + info.height).toBeLessThanOrEqual(column.y + 1);
     }
   };
@@ -200,6 +206,7 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   await page.screenshot({ path: artifact("moments-1280.png"), fullPage: true });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expectLayout();
+  await page.screenshot({ path: artifact("moments-1920.png"), fullPage: true });
   await expect(page.locator(".lk-rail")).toBeVisible();
   await expectLayout();
   for (const width of [390, 320]) {

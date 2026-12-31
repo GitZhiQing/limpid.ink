@@ -275,7 +275,8 @@ function mediaPlugin(records: ReturnType<typeof imageRecordMap>) {
         node.data ??= {}; node.data.hProperties = properties(node.url);
       }
       if (node.type === "containerDirective") {
-        node.data ??= {}; node.data.hName = "div"; node.data.hProperties = { className: ["image-grid", node.attributes?.columns === "3" ? "three" : "two"] };
+        const count = node.children.filter(child => child.type === "leafDirective").length;
+        node.data ??= {}; node.data.hName = "div"; node.data.hProperties = { className: ["image-grid", count === 4 ? "four" : node.attributes?.columns === "3" ? "three" : "two"] };
       }
       if (node.type === "leafDirective") {
         const attrs = directiveAttributes(node);

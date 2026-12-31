@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const schema = z.object({ email: z.email("请输入有效的邮箱。"), password: z.string().min(1, "请输入密码。") });
@@ -42,7 +41,7 @@ export function LoginForm() {
         {errors.password && <span className="login-error" id="login-password-error" role="alert">{errors.password.message}</span>}
       </div>
       {error && <p className="login-error" role="alert">{error}</p>}
-      <Button variant="primary" className="login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "登录中…" : "登录"}</Button>
+      <button className="btn btn-primary login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "登录中…" : "登录"}</button>
     </form>
     <details className="login-help disclosure">
       <summary>登录帮助</summary>
