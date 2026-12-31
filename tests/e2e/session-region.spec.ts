@@ -81,8 +81,15 @@ test("登录设备很多时只在表体内滚动，不撑高设置页", async ({
   const body = page.locator(".session-table-body");
   await expect(body.locator(".session-row")).toHaveCount(47);
   expect(await body.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
-  const heights = await page.evaluate(() => ({ page: document.documentElement.scrollHeight, app: Math.round(document.querySelector(".lk-app")!.getBoundingClientRect().height) }));
-  expect(heights.page).toBeLessThanOrEqual(heights.app + 1);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const heights = await page.evaluate(() => ({
+    page: document.documentElement.scrollHeight,
+    viewport: innerHeight,
+    main: Math.round(document.getElementById("admin-main")!.getBoundingClientRect().height),
+    scrolls: document.querySelector<HTMLElement>(".lk-main")!.scrollHeight > document.querySelector<HTMLElement>(".lk-main")!.clientHeight
+  }));
+  expect(heights.page).toBeLessThanOrEqual(heights.viewport);
+  expect(heights.main).toBeLessThanOrEqual(heights.viewport);
+  expect(heights.scrolls).toBe(true);
+  await page.locator(".lk-main").evaluate(element => { element.scrollTop = element.scrollHeight; });
   expect(Math.abs(await page.locator(".lk-rail").evaluate(element => Math.round(element.getBoundingClientRect().top)))).toBeLessThanOrEqual(1);
 });

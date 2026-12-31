@@ -103,14 +103,14 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(1);
     await reader.setViewportSize({ width: 390, height: 240 });
     await reader.locator("#archive-list .post-title").scrollIntoViewIfNeeded();
-    const listY = await reader.evaluate(() => window.scrollY);
+    const listY = await reader.locator(".reader-scroll").evaluate(element => element.scrollTop);
     expect(listY).toBeGreaterThan(0);
     await reader.locator("#archive-list .post-title").click();
     await expect(reader.getByRole("link", { name: "返回归档", exact: true }).first()).toHaveAttribute("href", new URL(filtered).pathname + new URL(filtered).search);
     await reader.getByRole("link", { name: "返回归档", exact: true }).first().click();
     await expect(reader).toHaveURL(filtered);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(1);
-    await expect.poll(async () => Math.abs((await reader.evaluate(() => window.scrollY)) - listY)).toBeLessThanOrEqual(2);
+    await expect.poll(async () => Math.abs((await reader.locator(".reader-scroll").evaluate(element => element.scrollTop)) - listY)).toBeLessThanOrEqual(2);
     await reader.setViewportSize({ width: 1280, height: 900 });
     await reader.reload();
     await expect(reader.locator("#archive-panel")).toBeVisible();

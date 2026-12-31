@@ -8,6 +8,7 @@ import { LinkLabel, PageLink } from "./links";
 import { Icon } from "../icon";
 
 const key = "limpid:reading-return";
+const readerScroller = () => document.querySelector<HTMLElement>(".reader-scroll");
 function validSource(value: string) {
   if (value === "/") return value;
   if (value.startsWith("/archive") && !value.startsWith("//")) {
@@ -19,7 +20,7 @@ function validSource(value: string) {
 export function ReadingLink({ slug, children, className, eager = false }: { slug: string; children: React.ReactNode; className?: string; eager?: boolean }) {
   return <PageLink href={`/posts/${slug}`} className={className} eager={eager} onClick={() => {
     if (location.pathname !== "/" && location.pathname !== "/archive") return;
-    try { sessionStorage.setItem(key, JSON.stringify({ target: `/posts/${slug}`, href: validSource(location.pathname + location.search), y: window.scrollY })); }
+    try { sessionStorage.setItem(key, JSON.stringify({ target: `/posts/${slug}`, href: validSource(location.pathname + location.search), y: readerScroller()?.scrollTop ?? window.scrollY })); }
     catch { /* Navigation and SSR reading still work without storage. */ }
   }}><LinkLabel>{children}</LinkLabel></PageLink>;
 }
@@ -50,7 +51,11 @@ export function RestoreReadingScroll({ ready = true }: { ready?: boolean }) {
       const stored = JSON.parse(sessionStorage.getItem("limpid:restore-scroll") ?? "null");
       if (stored && validSource(stored.href) === location.pathname + location.search && Number.isFinite(stored.y)) {
         sessionStorage.removeItem("limpid:restore-scroll");
-        frame = requestAnimationFrame(() => { window.scrollTo(0, Math.max(0, stored.y)); });
+        frame = requestAnimationFrame(() => {
+          const element = readerScroller();
+          if (element) element.scrollTop = Math.max(0, stored.y);
+          else window.scrollTo(0, Math.max(0, stored.y));
+        });
       }
     } catch { /* Native browser back/forward restoration remains available. */ }
     return () => cancelAnimationFrame(frame);

@@ -182,7 +182,7 @@ test("小记：输入 + Ctrl Enter 发出、本地暂存、原地编辑、可见
   // information rail fits beside it; then the rail sits to the right and sticks while scrolling.
   const expectLayout = async () => {
     const width = page.viewportSize()!.width;
-    const main = (await page.locator(".lk-main").boundingBox())!;
+    const main = await page.locator(".lk-main").evaluate(element => ({ x: element.getBoundingClientRect().left, width: element.clientWidth }));
     const frame = (await page.locator(".lk-moments").boundingBox())!;
     const gutter = width <= 900 ? 16 : 32;
     const pageLimit = (width >= 1446 ? 1172 : 760) + 2 * gutter;

@@ -72,6 +72,6 @@ export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
         </footer>
       </article>;
     })}
-    {data && <Pager page={data.page} pages={data.pages} label="评论分页" disabled={busy} go={value => { setPage(value); window.scrollTo(0, 0); }} />}
+    {data && <Pager page={data.page} pages={data.pages} label="评论分页" disabled={busy} go={value => { setPage(value); document.getElementById("admin-main")?.scrollTo({ top: 0 }); }} />}
   </section>;
 }

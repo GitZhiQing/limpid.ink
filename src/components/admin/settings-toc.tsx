@@ -12,6 +12,7 @@ export function SettingsToc() {
 
   useEffect(() => {
     let frame = 0;
+    const scroller = document.getElementById("admin-main");
     const update = () => {
       frame = 0;
       const stacked = window.matchMedia("(max-width: 1150px)").matches;
@@ -22,17 +23,19 @@ export function SettingsToc() {
         const element = document.getElementById(id);
         if (element && element.getBoundingClientRect().top <= line) current = id;
       }
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = ids[ids.length - 1];
+      if (scroller) {
+        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) current = ids[ids.length - 1];
+      } else if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = ids[ids.length - 1];
       setActive(previous => previous === current ? previous : current);
     };
     const request = () => { if (!frame) frame = window.requestAnimationFrame(update); };
     update();
-    window.addEventListener("scroll", request, { passive: true });
+    scroller?.addEventListener("scroll", request, { passive: true });
     window.addEventListener("resize", request);
     window.addEventListener("hashchange", request);
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", request);
+      scroller?.removeEventListener("scroll", request);
       window.removeEventListener("resize", request);
       window.removeEventListener("hashchange", request);
     };

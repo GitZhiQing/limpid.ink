@@ -112,8 +112,12 @@
 /* ---------- Shell ----------
    A permanently compact 64px rail; labels appear as tooltips on hover or keyboard focus. The page
    title bar belongs to the page and carries the global tools as small icon buttons. */
-.lk-app { --lk-rail-width: 64px; --admin-gutter: 32px; display: grid; grid-template-columns: var(--lk-rail-width) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; background: var(--lk-paper); color: var(--lk-ink); font: 400 var(--fs-base)/1.7 var(--font-sans); }
-.lk-main { min-width: 0; }
+.lk-app { --lk-rail-width: 64px; --admin-gutter: 32px; display: grid; grid-template-columns: var(--lk-rail-width) minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; background: var(--lk-paper); color: var(--lk-ink); font: 400 var(--fs-base)/1.7 var(--font-sans); }
+/* The rail stays fixed; each page scrolls inside the main column, whose reserved right gutter keeps
+   long and short pages aligned and never changes the rail or the surrounding window. */
+.lk-main { position: relative; min-width: 0; min-height: 0; height: 100vh; height: 100dvh; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.lk-main:has(.article-workspace) { overflow: hidden; scrollbar-gutter: auto; }
+@media (min-width: 1101px) { .lk-main:has(.lk-posts) { overflow: hidden; scrollbar-gutter: auto; } }
 .lk-main:focus { outline: none; }
 .lk-skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 8px 12px; border: 1px solid var(--lk-line-2); border-radius: var(--radius-control); background: var(--lk-paper); color: var(--lk-link); font-size: 13px; text-decoration: none; transform: translateY(-160%); }
 .lk-skip-link:focus { transform: none; outline: 2px solid var(--lk-link); outline-offset: 2px; }
@@ -195,9 +199,10 @@
 
 .lk-mobile-bar { display: none; }
 @media (max-width: 900px) {
-  .lk-app { display: block; --admin-gutter: 16px; }
+  .lk-app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; --admin-gutter: 16px; }
   .lk-rail { display: none; }
-  .lk-mobile-bar { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 var(--admin-gutter); border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
+  .lk-mobile-bar { position: sticky; top: 0; z-index: 35; display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 var(--admin-gutter); border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
+  .lk-main { flex: 1; height: auto; }
   .lk-mobile-brand, .lk-mobile-brand:visited { display: inline-flex; align-items: center; gap: 6px; color: var(--lk-ink); font: 600 18px/1.3 var(--font-sans); letter-spacing: -.03em; text-decoration: none; }
   .lk-mobile-brand .icon { font-size: 13px; color: var(--lk-muted); }
   .lk-mobile-tools { display: flex; align-items: center; gap: 2px; }
@@ -350,7 +355,9 @@
   .lk-posts-main .editor-breadcrumb { display: flex; }
 }
 @media (max-width: 900px) {
-  .lk-list { min-height: calc(100dvh - 52px); }
+  .lk-posts { height: 100%; min-height: 0; }
+  .lk-posts-main { height: 100%; }
+  .lk-list { min-height: 100%; }
   .lk-list-more { opacity: 1; }
   .lk-list-link { padding-top: 11px; padding-bottom: 11px; }
 }
@@ -694,8 +701,8 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 }
 @media (max-width: 900px) {
   .lk-page.lk-settings { padding-top: 0; }
-  .lk-settings-side { top: 56px; padding-top: 16px; }
-  .lk-settings-group, .lk-settings-content [id] { scroll-margin-top: 180px; }
+  .lk-settings-side { top: 0; padding-top: 16px; }
+  .lk-settings-group, .lk-settings-content [id] { scroll-margin-top: 124px; }
 }
 .lk-page-summary { margin: 2px 0 0; color: var(--lk-muted); font-size: 13px; }
 .lk-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

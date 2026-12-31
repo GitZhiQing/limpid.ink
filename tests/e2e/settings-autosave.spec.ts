@@ -19,7 +19,7 @@ test("设置自动保存：停顿和失焦保存，网络失败可重试，其�
     await expect(page).toHaveURL(/\/admin\/settings#settings-account$/);
     await expect(directory.getByRole("link", { name: "账号与安全" })).toHaveAttribute("aria-current", "location");
     expect(Math.abs((await side.boundingBox())!.y - before.y)).toBeLessThanOrEqual(1);
-    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator(".lk-main").evaluate(element => { element.scrollTop = 0; });
     const title = page.getByRole("textbox", { name: "站名", exact: true });
     const description = page.getByRole("textbox", { name: "站点描述", exact: true });
     const toast = page.locator(".lk-toast");

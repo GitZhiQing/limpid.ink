@@ -431,7 +431,7 @@
   .editor-crumb { display: none; }
 }
 @media (max-width: 900px) {
-  .article-workspace { height: calc(100dvh - 52px); }
+  .article-workspace { height: 100%; }
   .editor-body[data-mode="split"] { grid-template-columns: minmax(0, 1fr) !important; }
   .editor-body[data-mode="split"] :is(.preview-pane, .editor-splitter) { display: none; }
   .editor-modes [data-mode-choice="split"] { display: none; }

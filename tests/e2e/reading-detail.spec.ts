@@ -73,7 +73,7 @@ test("阅读细节：无衬线层级、目录轨道、h2 发丝线、代码块�
   await expect.poll(() => page.locator(".toc-progress").evaluate(element => parseFloat(getComputedStyle(element).height))).toBeGreaterThan(0);
   await links.nth(3).click();
   await expect.poll(async () => side.locator("li").nth(3).getAttribute("data-state")).toBe("current");
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator(".reader-scroll").evaluate(element => { element.scrollTop = 0; });
   await expect.poll(async () => side.locator("li").first().getAttribute("data-state")).toBe("current");
   expect(await side.locator("li").first().locator("a").getAttribute("aria-current")).toBe("location");
 
@@ -108,6 +108,13 @@ test("阅读细节：无衬线层级、目录轨道、h2 发丝线、代码块�
   await page.locator("#fn-1 a[data-footnote-backref]").click();
   await expect(page).toHaveURL(/#fnref-1$/);
   expect(await page.locator("#fnref-1").evaluate(element => element.closest("sup")?.classList.contains("is-target") ?? false)).toBe(true);
+
+  // "Back to top" scrolls the reading container, not the (fixed) window.
+  const reader = page.locator(".reader-scroll");
+  await reader.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  expect(await reader.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await page.locator(".article-top").click();
+  await expect.poll(() => reader.evaluate(element => element.scrollTop)).toBeLessThanOrEqual(1);
 
   // Shared audit: control sizes, focus visibility, public semantic roles and overflow stay in the system.
   await auditControls(page, [`/posts/${slug}`], [1280, 390]);

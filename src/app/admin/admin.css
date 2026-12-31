@@ -264,24 +264,14 @@
 .media-drop-zone[data-dropping] { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .media-drop-zone[data-dropping]::after { position: fixed; top: 24px; }
 
-/* ---------- The page's scrollbar strip ----------
-   The page always keeps room for its scrollbar (globals.css). The admin's sidebar starts at the left
-   edge, so the room is reserved on the right only. Nothing can be drawn over that strip: it shows the
-   root background, so the root takes the colour of whatever sits next to it — the canvas, a white
-   drawer, or the dimmed page behind a dialog — and the strip never shows as a seam. */
-html:root:has(.lk-app) { scroll-padding-top: 0; scrollbar-gutter: stable; background-color: var(--background); }
+/* ---------- The window frame ----------
+   Admin pages fill the viewport and scroll inside .lk-main (workspace.css), so the window itself has
+   no scrollbar to reserve and dialogs cannot move any column sideways. The login shell still scrolls
+   with the window on short screens and keeps its right gutter. */
+html:root:has(.lk-app) { overflow: hidden; background-color: var(--background); }
 html:root:has(.login-shell) { scrollbar-gutter: stable; background-color: var(--background); }
-html:root:has(.lk-app):has(:is(.dialog-overlay, .lk-sheet-overlay)) { background-color: color-mix(in srgb, var(--overlay) 45%, var(--background)); }
-/* The ⌘K menu dims the page less (workspace.css), so the strip dims less with it. */
-html:root:has(.lk-app):has(.lk-command-overlay) { background-color: color-mix(in srgb, var(--overlay) 25%, var(--background)); }
-/* The editor fills the window and does not scroll by design: no strip there, so its top bar reaches the
-   edge. It is a different layout from the list pages, so there is nothing to line up with. */
-html:root:has(.article-workspace) { scrollbar-gutter: auto; }
 .dialog-overlay { position: fixed; inset: 0; z-index: 60; background: var(--overlay); }
-/* Radix dialogs lock the page by hiding its scrollbar and adding the same width as margin on <body>.
-   Where the page already keeps that room, the margin would push everything left by a scrollbar's
-   width: keep the lock, drop the margin. (The editor keeps no room, so there the margin is right.) */
-html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right: 0 !important; }
+body[data-scroll-locked] { margin-right: 0 !important; }
 .confirm-dialog { position: fixed; top: 50%; left: 50%; z-index: 61; transform: translate(-50%, -50%); width: calc(100% - 32px); max-width: 480px; max-height: calc(100vh - 32px); overflow: auto; padding: 24px 28px; border: 1px solid var(--admin-border); border-radius: var(--radius-overlay); background: var(--admin-card); color: var(--admin-text); font: var(--fs-base)/1.8 var(--font-sans); box-shadow: var(--shadow-pop); }
 .confirm-dialog h2 { margin-bottom: 8px; font: 600 var(--fs-md)/1.5 var(--font-sans); }
 .confirm-dialog p { margin-bottom: 12px; font: var(--fs-base)/1.8 var(--font-sans); }

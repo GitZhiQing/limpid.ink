@@ -143,7 +143,8 @@
 }
 
 * { box-sizing: border-box; }
-html { background: var(--background); scroll-padding-top: calc(var(--header-height) + 24px); scrollbar-color: var(--scrollbar) transparent; }
+html { background: var(--background); scrollbar-color: var(--scrollbar) transparent; }
+html:root:has(.sheet) { overflow: hidden; }
 body { margin: 0; color: var(--foreground); background: var(--background); font: 16px/1.7 var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 ::selection { background: var(--selection); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -255,8 +256,15 @@ html[data-theme="dark"] .theme-icon-dark { display: inline-block; }
 .pager-gap { visibility: hidden; }
 
 /* ---------- Reader shell ---------- */
-.sheet { min-height: 100vh; background: var(--background); }
-.site-header { position: sticky; top: 0; z-index: 40; width: 100%; border-bottom: 1px solid var(--border); background: var(--background); }
+.sheet { --owner-bar-offset: 0px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; background: var(--background); }
+.sheet:has(.owner-bar) { --owner-bar-offset: 36px; }
+@media (pointer: coarse) { .sheet:has(.owner-bar) { --owner-bar-offset: 44px; } }
+.site-header { position: sticky; top: 0; z-index: 40; flex: none; width: 100%; border-bottom: 1px solid var(--border); background: var(--background); }
+/* The page frame stays outside this scroller. Reserving the right gutter here keeps the reading
+   column still across short and long pages without narrowing the header or owner bar; the column
+   itself spans the full viewport and stays aligned with the header at every width. */
+.reader-scroll { position: relative; flex: 1; min-height: 0; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: 24px; scrollbar-gutter: stable; }
+.reader-top { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: var(--header-height); max-width: var(--page-width); margin: 0 auto; padding: 0 var(--page-pad); }
 .brand { display: flex; align-items: baseline; min-width: 0; margin: 0; line-height: 1.3; white-space: nowrap; }
 .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 600 18px/1.3 var(--font-sans); letter-spacing: -.02em; }
@@ -270,12 +278,12 @@ a.brand-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px
 .navigation a[aria-current="page"]::after { content: ""; position: absolute; right: 12px; bottom: 4px; left: 12px; height: 2px; background: var(--accent); }
 .navigation a:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
 
-.owner-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; padding: 0 max(var(--page-pad), calc((100% - var(--page-width)) / 2 + var(--page-pad))); border-bottom: 1px solid var(--border); background: var(--surface-muted); color: var(--muted-foreground); font: var(--fs-xs)/1 var(--font-sans); white-space: nowrap; }
+.owner-bar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; padding: 0 max(var(--page-pad), calc((100% - var(--page-width)) / 2 + var(--page-pad))); border-bottom: 1px solid var(--border); background: var(--surface-muted); color: var(--muted-foreground); font: var(--fs-xs)/1 var(--font-sans); white-space: nowrap; }
 .owner-bar-links { --owner-bar-gap: 16px; display: flex; align-items: center; gap: var(--owner-bar-gap); min-width: 0; overflow: hidden; }
 .owner-bar a, .owner-bar a:visited { display: inline-flex; align-items: center; min-height: var(--control-sm); color: var(--secondary-foreground); text-decoration: none; }
 .owner-bar a:hover { color: var(--accent); }
 .owner-bar a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 0; }
-.reader-main { width: 100%; max-width: var(--page-width); margin: 0 auto; padding: 40px var(--page-pad) 80px; }
+.reader-main { width: 100vw; max-width: var(--page-width); margin-left: max(0px, calc((100vw - var(--page-width)) / 2)); margin-right: 0; padding: 40px var(--page-pad) 80px; }
 .page-heading { margin-bottom: 20px; font: 600 var(--page-title-size)/1.35 var(--font-sans); letter-spacing: -.01em; }
 .home-more { margin-top: 24px; font-size: var(--fs-sm); }
 
@@ -355,7 +363,7 @@ a.brand-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px
 /* ---------- Moments ---------- */
 /* The rail lives in the left margin, so the entry body stays on the same left edge as the heading. */
 .moment-feed { --moment-rail: 24px; --moment-gap: 24px; --moment-time-line: 18px; --moment-dot: 7px; }
-.moment { position: relative; margin: 0; padding: 0; scroll-margin-top: calc(var(--header-height) + 24px); }
+.moment { position: relative; margin: 0; padding: 0; scroll-margin-top: 24px; }
 .moment + .moment { margin-top: var(--moment-gap); }
 .moment::before { content: ""; position: absolute; z-index: 1; top: calc((var(--moment-time-line) - var(--moment-dot)) / 2); left: calc(var(--moment-rail) * -1); width: var(--moment-dot); height: var(--moment-dot); border: 1px solid var(--border-strong); border-radius: 50%; background: var(--background); }
 .moment:not(:last-child)::after { content: ""; position: absolute; top: calc(var(--moment-time-line) / 2); bottom: calc(var(--moment-gap) * -1 - var(--moment-time-line) / 2); left: calc(var(--moment-rail) * -1 + (var(--moment-dot) - 1px) / 2); border-left: 1px solid var(--border); }
@@ -423,7 +431,7 @@ a.moment-time:focus-visible { outline: 2px solid var(--ring); outline-offset: 2p
 .disclosure-chevron { flex: none; font-size: 12px; transition: transform .15s ease; }
 .toc-inline[open] .disclosure-chevron { transform: rotate(180deg); }
 @media (min-width: 1280px) {
-  .toc-side { display: block; position: fixed; top: calc(var(--header-height) + 40px); left: max(24px, calc(50% - var(--reader-width) / 2 - 224px)); z-index: 15; width: 180px; max-height: calc(100vh - var(--header-height) - 64px); overflow-y: auto; font: 12px/1.5 var(--font-sans); }
+  .toc-side { display: block; position: fixed; top: calc(var(--header-height) + var(--owner-bar-offset) + 40px); left: max(24px, calc(50% - var(--reader-width) / 2 - 224px)); z-index: 15; width: 180px; max-height: calc(100vh - var(--header-height) - var(--owner-bar-offset) - 64px); overflow-y: auto; font: 12px/1.5 var(--font-sans); }
   .toc-inline { display: none; }
 }
 

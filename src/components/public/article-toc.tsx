@@ -14,6 +14,7 @@ export function ArticleToc({ items }: { items: TocEntry[] }) {
 
   useEffect(() => {
     let frame = 0;
+    const scroller = document.querySelector<HTMLElement>(".reader-scroll");
     const update = () => {
       frame = 0;
       const header = document.querySelector(".site-header");
@@ -23,16 +24,18 @@ export function ArticleToc({ items }: { items: TocEntry[] }) {
         const heading = document.getElementById(item.id);
         if (heading && heading.getBoundingClientRect().top <= line) index = position;
       });
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) index = items.length - 1;
+      if (scroller) {
+        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) index = items.length - 1;
+      } else if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) index = items.length - 1;
       setActive(previous => previous === index ? previous : index);
     };
     const request = () => { if (!frame) frame = window.requestAnimationFrame(update); };
     update();
-    window.addEventListener("scroll", request, { passive: true });
+    scroller?.addEventListener("scroll", request, { passive: true });
     window.addEventListener("resize", request);
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", request);
+      scroller?.removeEventListener("scroll", request);
       window.removeEventListener("resize", request);
     };
   }, [items]);
