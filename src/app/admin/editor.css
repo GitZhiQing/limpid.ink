@@ -76,8 +76,63 @@
 .editor-body:has(.editor-splitter[data-dragging]) { cursor: col-resize; user-select: none; }
 
 /* The writing area itself (CodeMirror). */
-.markdown-surface { position: relative; }
+.markdown-surface { position: relative; container-type: inline-size; }
 .markdown-editor { position: relative; min-width: 0; }
+/* Find/replace: a compact card with a capped width; rows keep their action buttons right-aligned,
+   and long queries wrap the field vertically instead of stretching the card. */
+.markdown-editor .cm-panels, .markdown-editor .cm-panels-top { padding: 8px 12px; border-bottom: 0; background: var(--lk-paper); color: var(--lk-ink); }
+.markdown-editor .cm-panel.lk-search {
+  display: grid; gap: 6px; width: 100%; max-width: 640px; margin-inline: auto; padding: 8px;
+  border: 1px solid var(--lk-line-2); border-radius: var(--radius-overlay); background: var(--lk-paper);
+  box-shadow: var(--lk-shadow-pop); font: 400 12px/1.4 var(--font-sans);
+}
+.lk-search-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.lk-search-row[hidden] { display: none; }
+.lk-search-field { position: relative; display: flex; flex: 1 1 auto; min-width: 0; }
+.lk-search-input {
+  width: 100%; min-width: 0; min-height: var(--control-sm); height: auto; margin: 0; padding: 5px 8px;
+  border: 2px solid transparent; border-radius: var(--radius-field); background: var(--field-bg); color: var(--foreground);
+  font: 400 13px/1.4 var(--font-sans); box-shadow: none; resize: none; field-sizing: content;
+  overflow-y: auto; max-height: 160px;
+}
+.lk-search-find-field .lk-search-input { padding-right: 80px; }
+.lk-search-find-field:has(.lk-search-status:not(:empty)) .lk-search-input { padding-right: calc(80px + 3.4em); }
+.lk-search-input:hover:not(:disabled) { background: var(--field-bg-hover); }
+.lk-search-input:focus { border-color: var(--ring); background: var(--field-bg-focus); outline: none; box-shadow: none; }
+.lk-search-input::placeholder { color: var(--placeholder); opacity: 1; }
+.lk-search-toggles { position: absolute; top: 0; right: 2px; display: flex; align-items: center; gap: 1px; height: var(--control-sm); }
+.lk-search-toggle {
+  display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--lk-muted); font: 500 12px/1 var(--font-sans); cursor: pointer;
+}
+.lk-search-toggle[data-option="word"] { text-decoration: underline; text-underline-offset: 2px; }
+.lk-search-toggle:hover { background: var(--lk-hover); color: var(--lk-ink); }
+.lk-search-toggle[aria-pressed="true"] { background: var(--lk-selected); color: var(--lk-link); }
+.lk-search-status {
+  position: absolute; top: 0; right: 80px; display: flex; align-items: center; height: var(--control-sm);
+  color: var(--lk-muted); font: 400 12px/1 var(--font-sans); white-space: nowrap; pointer-events: none;
+}
+.lk-search-status:empty { display: none; }
+.lk-search-actions { flex: none; display: flex; align-items: center; gap: 2px; padding-top: calc((var(--control-sm) - 28px) / 2); }
+.lk-search-action {
+  display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--lk-muted); cursor: pointer;
+}
+.lk-search-action svg { width: 16px; height: 16px; }
+.lk-search-action:hover { background: var(--lk-hover); color: var(--lk-ink); }
+.lk-search-toggle:focus-visible, .lk-search-action:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+@media (pointer: coarse), (max-width: 640px) {
+  .lk-search-input { font-size: 16px; }
+  .lk-search-toggles { right: 4px; }
+  .lk-search-toggle { width: 28px; height: 28px; }
+  .lk-search-status { right: 94px; }
+  .lk-search-find-field .lk-search-input { padding-right: 94px; }
+  .lk-search-find-field:has(.lk-search-status:not(:empty)) .lk-search-input { padding-right: calc(94px + 3.4em); }
+}
+@container (max-width: 420px) {
+  .lk-search-status { display: none; }
+  .lk-search-find-field .lk-search-input, .lk-search-find-field:has(.lk-search-status:not(:empty)) .lk-search-input { padding-right: 94px; }
+}
 .markdown-editor .cm-line.cm-code-line, .markdown-editor .cm-line.cm-math-line { background-color: color-mix(in srgb, var(--foreground) 4%, transparent); font-family: var(--font-mono); font-size: 14px; }
 .markdown-editor .cm-line.cm-directive-line { color: var(--editor-marker); font: 13px/1.9 var(--font-mono); }
 .markdown-editor .cm-line.cm-h1 { padding-top: .5em; }
@@ -98,7 +153,7 @@
 /* The bar over selected text. */
 .markdown-editor .cm-tooltip.cm-format-bar { display: flex; border: 0; gap: 1px; padding: 3px; border-radius: 6px; background: #2b2b27; box-shadow: var(--lk-shadow-pop); animation: lk-in var(--lk-ease); }
 /* The selection bar must not cover the find/replace panel. */
-.markdown-editor:has(.cm-search) .cm-tooltip.cm-format-bar { display: none !important; }
+.markdown-editor:has(.lk-search) .cm-tooltip.cm-format-bar { display: none !important; }
 .cm-format-bar button { min-width: 30px; height: 28px; padding: 0 8px; border-radius: 4px; color: #f4f4f0; font: 13px/28px var(--font-sans); }
 .cm-format-bar button:hover { background: rgba(255, 255, 255, .14); }
 .cm-format-bar button:focus-visible { outline: 2px solid #9cb8f5; outline-offset: -2px; }

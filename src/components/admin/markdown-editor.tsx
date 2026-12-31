@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Compartment, EditorSelection, EditorState, Prec } from "@codemirror/state";
 import { EditorView, drawSelection, highlightActiveLine, highlightSpecialChars, keymap, placeholder } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, redo } from "@codemirror/commands";
-import { openSearchPanel, search, searchKeymap, highlightSelectionMatches } from "@codemirror/search";
+import { search, searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { markdown } from "@codemirror/lang-markdown";
 import { imageUploads } from "./editor/image-uploads";
 import { cjkEmphasis, styledSource } from "./editor/styled-source";
@@ -15,10 +15,11 @@ import { format, paragraphBreak } from "./editor/markdown-commands";
 import { BlockTools, moveBlock } from "./editor/block-tools";
 import { ImagePopover, type ImageTarget } from "./editor/image-popover";
 import { ImageInsert } from "./editor/image-insert";
+import { compactSearchPanel } from "./editor/search-panel";
 
 /** What the article editor can do with the text from outside: jump to a line (the preview's double
  *  click, the outline), open find, and read positions for scroll syncing. */
-export type EditorHandle = { view: EditorView; goToLine: (line: number) => void; find: () => void };
+export type EditorHandle = { view: EditorView; goToLine: (line: number) => void };
 
 const characters = (text: string) => Array.from(text.replace(/\s/g, "")).length;
 
@@ -50,7 +51,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
       parent: container.current,
       state: EditorState.create({ doc: value, extensions: [
         history(), markdown({ extensions: cjkEmphasis }), styledSource, drawSelection(), highlightActiveLine(), highlightSpecialChars(),
-        EditorView.lineWrapping, highlightSelectionMatches(), search({ top: true }),
+        EditorView.lineWrapping, highlightSelectionMatches(), search({ top: true, createPanel: compactSearchPanel }),
         imageUploads(pending => { setUploading(pending); callbacks.current.onUploads?.(pending); }),
         imageThumbs((number, anchor) => setImage({ line: number, anchor })),
         selectionToolbar,
@@ -115,8 +116,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
         const target = created.state.doc.line(Math.max(1, Math.min(number, created.state.doc.lines)));
         created.dispatch({ selection: EditorSelection.cursor(target.from), effects: EditorView.scrollIntoView(target.from, { y: "start", yMargin: 96 }) });
         created.focus();
-      },
-      find() { openSearchPanel(created); }
+      }
     };
     return () => { created.destroy(); if (handleRef) handleRef.current = null; setView(null); };
     // One persistent CodeMirror instance keeps the selection and undo history across view modes.
