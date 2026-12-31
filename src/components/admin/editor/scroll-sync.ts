@@ -43,7 +43,11 @@ export function useScrollSync({ source, preview, view, active }: {
       const editor = viewRef.current();
       if (!editor) return;
       const to: Side = from === "source" ? "preview" : "source";
-      const target = Math.round(mapScroll(anchors(editor, sides.source, sides.preview), sides[from].scrollTop, from));
+      const sourceEnd = sides.source.scrollHeight - sides.source.clientHeight;
+      // Reaching the bottom should bring the preview all the way down as well; the last segment is
+      // steep because the preview keeps bottom room, so a few pixels short would leave it far behind.
+      const fromValue = from === "source" && sides.source.scrollTop >= sourceEnd - 8 ? sourceEnd : sides[from].scrollTop;
+      const target = Math.round(mapScroll(anchors(editor, sides.source, sides.preview), fromValue, from));
       if (Math.abs(sides[to].scrollTop - target) <= 1) return;
       sides[to].scrollTop = target;
       // Lines far from where the source was are only estimated until shown; check again once measured.
@@ -61,10 +65,16 @@ export function useScrollSync({ source, preview, view, active }: {
       sides[side].addEventListener("scroll", scrolls[side], { passive: true });
     }
     follow.current = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; align(driver); }); };
+    // CodeMirror measures off-screen lines as they are revealed, so the source height can settle a few
+    // pixels after the scroll event; follow again when either pane's content changes size.
+    const watch = new ResizeObserver(() => follow.current());
+    watch.observe(sides.source.querySelector(".source-column") ?? sides.source);
+    watch.observe(sides.preview.querySelector(".preview-shell") ?? sides.preview);
     follow.current();
     return () => {
       cancelAnimationFrame(frame); cancelAnimationFrame(settle);
       follow.current = () => undefined;
+      watch.disconnect();
       for (const side of ["source", "preview"] as const) {
         for (const name of events) sides[side].removeEventListener(name, claims[side], { capture: true });
         sides[side].removeEventListener("scroll", scrolls[side]);
