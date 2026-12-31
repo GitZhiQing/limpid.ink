@@ -7,7 +7,8 @@
 
 export const TOAST_MS = 8000;
 export type ToastLink = { label: string; href: string; external?: boolean };
-export type ToastInput = { message: string; undo?: () => Promise<void>; link?: ToastLink; tone?: "default" | "error" };
+export type ToastAction = { label: string; run: () => void | Promise<void> };
+export type ToastInput = { message: string; undo?: () => Promise<void>; link?: ToastLink; action?: ToastAction; tone?: "default" | "error" };
 export type Toast = ToastInput & { id: number; tone: "default" | "error" };
 export type ToastState = { toast: Toast | null; undoing: boolean };
 

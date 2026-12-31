@@ -269,7 +269,7 @@
    edge, so the room is reserved on the right only. Nothing can be drawn over that strip: it shows the
    root background, so the root takes the colour of whatever sits next to it — the canvas, a white
    drawer, or the dimmed page behind a dialog — and the strip never shows as a seam. */
-html:root:has(.lk-app) { scrollbar-gutter: stable; background-color: var(--background); }
+html:root:has(.lk-app) { scroll-padding-top: 0; scrollbar-gutter: stable; background-color: var(--background); }
 html:root:has(.login-shell) { scrollbar-gutter: stable; background-color: var(--background); }
 html:root:has(.lk-app):has(:is(.dialog-overlay, .lk-sheet-overlay)) { background-color: color-mix(in srgb, var(--overlay) 45%, var(--background)); }
 /* The ⌘K menu dims the page less (workspace.css), so the strip dims less with it. */
@@ -295,7 +295,7 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .diff-source > span { display: block; }
 .diff-source [data-kind="removed"] { color: var(--muted-foreground); text-decoration: line-through; }
 .diff-source [data-kind="added"] { color: var(--accent); }
-.merge-dialog { position: fixed; top: 50%; left: 50%; z-index: 65; display: flex; flex-direction: column; width: calc(100% - 40px); max-width: 1080px; max-height: calc(100dvh - 40px); overflow: hidden; padding: 0; border: 1px solid var(--admin-border); border-radius: var(--radius-overlay); background: var(--admin-card); color: var(--admin-text); font: var(--fs-sm)/1.8 var(--font-sans); box-shadow: var(--shadow-pop); }
+.merge-dialog { position: fixed; top: 50%; left: 50%; z-index: 65; display: flex; flex-direction: column; width: calc(100% - 40px); max-width: 1080px; max-height: calc(100dvh - 40px); overflow: hidden; padding: 0; border: 1px solid var(--admin-border); border-radius: var(--radius-overlay); background: var(--admin-card); color: var(--admin-text); font: var(--fs-sm)/1.8 var(--font-sans); box-shadow: var(--shadow-pop); transform: translate(-50%, -50%); }
 .merge-lead { margin: 12px 0 16px; color: var(--lk-muted); font-size: 13px; }
 .merge-dialog .dialog-actions { flex-wrap: wrap; align-items: center; }
 .merge-dialog .dialog-actions .muted { margin-right: auto; }

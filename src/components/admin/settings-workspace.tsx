@@ -43,7 +43,7 @@ export function SettingsWorkspace({ initial, pinned, origin, agentKeys, account 
     savedState.current = auto.state;
     if (auto.state === "saved") toast.show({ message: "设置已保存" });
     if (auto.state === "error" && auto.error) {
-      toast.show({ message: `设置未保存：${auto.error.message}`, tone: "error", link: auto.error.retry ? undefined : { label: "重新加载", href: `/admin/settings${location.hash}` } });
+      toast.show({ message: `设置未保存：${auto.error.message}`, tone: "error", action: auto.error.retry ? undefined : { label: "重新加载", run: () => auto.reload() } });
     }
   }, [auto.state, auto.error, toast]);
 
