@@ -329,7 +329,9 @@ html:root:not(:has(.article-workspace)) body[data-scroll-locked] { margin-right:
 .session-table-head span { padding: 0 12px; white-space: nowrap; }
 .session-table-head span:first-child { padding-left: 0; }
 .session-table-head span:last-child { padding-right: 0; }
-.session-table-body { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
+/* Relative so absolutely positioned screen-reader text inside off-screen rows is clipped here
+   instead of extending the page scroll height. */
+.session-table-body { position: relative; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
 .session-table-body:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 2px; }
 .session-row { min-height: 44px; padding-block: 12px; border-bottom: 1px solid var(--lk-line); }
 .session-row:last-child { border-bottom: 0; }

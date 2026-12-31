@@ -66,3 +66,23 @@ test("登录设备：读取失败可重试，多设备和过期记录按需展�
   await devices.getByRole("button", { name: /登录中/ }).click();
   await expect(rows).toHaveCount(2);
 });
+
+test("登录设备很多时只在表体内滚动，不撑高设置页", async ({ page, context }) => {
+  await session(context);
+  const endpoint = "/api/admin/maintenance?view=sessions";
+  const { items } = await (await context.request.get(endpoint)).json();
+  const current = items.find((item: { current: boolean }) => item.current);
+  const many = Array.from({ length: 47 }, (_, index) => ({
+    ...current, current: index === 0, id: `device-${index}`, userAgent: "Edge · Windows", ipAddress: "127.0.0.1", ipRegion: null
+  }));
+  await page.route("**/api/admin/maintenance?view=sessions", route => route.fulfill({ json: { currentId: current.id, total: many.length, items: many } }));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin/settings#settings-account");
+  const body = page.locator(".session-table-body");
+  await expect(body.locator(".session-row")).toHaveCount(47);
+  expect(await body.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  const heights = await page.evaluate(() => ({ page: document.documentElement.scrollHeight, app: Math.round(document.querySelector(".lk-app")!.getBoundingClientRect().height) }));
+  expect(heights.page).toBeLessThanOrEqual(heights.app + 1);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect(Math.abs(await page.locator(".lk-rail").evaluate(element => Math.round(element.getBoundingClientRect().top)))).toBeLessThanOrEqual(1);
+});
