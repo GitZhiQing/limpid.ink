@@ -671,9 +671,9 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 .lk-settings-side { position: sticky; top: 32px; align-self: start; z-index: 5; min-width: 0; }
 .lk-settings-side .lk-page-head { display: block; min-height: 0; margin: 0 0 24px; }
 .lk-settings-toc { display: grid; gap: 2px; }
-.lk-settings-toc a { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--radius-control); color: var(--lk-muted); font-size: 14px; text-decoration: none; }
+.lk-settings-toc a, .lk-settings-toc a:visited { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--radius-control); color: var(--lk-muted); font-size: 14px; text-decoration: none; }
 .lk-settings-toc a:hover { background: var(--lk-hover); color: var(--lk-ink); text-decoration: none; }
-.lk-settings-toc a[aria-current="location"] { background: var(--lk-selected); color: var(--lk-link); }
+.lk-settings-toc a[aria-current="location"], .lk-settings-toc a[aria-current="location"]:visited { background: var(--lk-selected); color: var(--lk-link); }
 .lk-settings-toc a:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
 .lk-settings-content { min-width: 0; }
 .lk-settings-group { scroll-margin-top: 24px; }
