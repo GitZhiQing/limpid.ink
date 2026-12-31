@@ -142,6 +142,10 @@ test("三种视图：快捷键切换并按设备记住、预览里改标题、�
   await page.keyboard.press("ControlOrMeta+Alt+2");
   await expect(view("分栏")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".preview-shell .prose h2")).toHaveCount(8);
+  // The first server-rendered frame already uses the saved view, so refreshing split does not flash edit.
+  expect(await (await context.request.get(page.url())).text()).toContain('class="editor-body" data-mode="split"');
+  await page.reload();
+  await expect(view("分栏")).toHaveAttribute("aria-pressed", "true");
 
   // Switching views keeps the place: what was at the top stays at the top.
   await scrollTo(page, ".source-pane", ".cm-line", "## 第 6 节");

@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { clampSplit } from "@/lib/editor-view";
 
 /** The share of the split view the source takes, kept per browser. */
-export const SPLIT_KEY = "limpid:editor-split";
 const MIN = 0.3, MAX = 0.7;
-export const clampSplit = (value: number) => Math.min(MAX, Math.max(MIN, Number.isFinite(value) ? value : 0.5));
 
 /** The line between source and preview. Drag it, use ← → (Home for the middle), or double-click it. */
 export function Splitter({ value, onChange }: { value: number; onChange: (value: number, done: boolean) => void }) {

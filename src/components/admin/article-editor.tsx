@@ -25,18 +25,23 @@ import { useToast } from "./ui/toast";
 import { ArticleHeading } from "./editor/article-heading";
 import { liveCategories, liveTags, useTaxonomy } from "./editor/taxonomy-state";
 import { useScrollSync } from "./editor/scroll-sync";
-import { SPLIT_KEY, Splitter, clampSplit } from "./editor/splitter";
+import { Splitter } from "./editor/splitter";
+import { EDITOR_SPLIT_COOKIE, EDITOR_SPLIT_KEY, EDITOR_VIEW_COOKIE, EDITOR_VIEW_KEY, clampSplit, editorViews, type EditorView } from "@/lib/editor-view";
 import { EditorOutline } from "./editor/outline";
 import type { EditorHandle } from "./markdown-editor";
 import { Icon } from "../icon";
 
 const MarkdownEditor = dynamic(() => import("./markdown-editor"), { ssr: false, loading: () => <p className="editor-loading">正在加载编辑器…</p> });
-type Mode = "edit" | "split" | "preview";
+type Mode = EditorView;
 /** The view is kept per browser, not per article. */
-const VIEW_KEY = "limpid:editor-view";
-const modes: Mode[] = ["edit", "split", "preview"];
+const modes = editorViews;
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 type Action = "publish" | "unpublish" | "recycle";
+/** Save a browser preference for both the next page load and the server-rendered first paint. */
+function persistPreference(storageKey: string, cookie: string, value: string) {
+  try { localStorage.setItem(storageKey, value); } catch { /* the default is fine */ }
+  document.cookie = `${cookie}=${encodeURIComponent(value)}; Max-Age=31536000; Path=/; SameSite=Lax`;
+}
 const recoverySchema = z.object({ version: z.number().int().positive(), baseRevisionId: z.uuid().optional(), draft: draftSchema.extend({ slug: z.string().max(100) }) });
 // The draft as the form holds it: the address may be empty while it follows the title.
 const formSchema = draftSchema.extend({ slug: z.string().trim().max(100) });
@@ -56,12 +61,12 @@ function aboutDocument({ version, markdown, changed }: AboutData): EditorDocumen
     draft: { id: String(version), title: "关于", slug: "about", markdown, categoryId: null, tagIds: [], pinned: false, publishedAt: null }
   };
 }
-type EditorProps = { initialLineBreaks: LineBreaks } & (
+type EditorProps = { initialLineBreaks: LineBreaks; initialView: EditorView; initialSplit: number } & (
   | { initial: ArticleData; initialTaxonomy: TaxonomyOverview; about?: never }
   | { about: AboutData; initial?: never; initialTaxonomy?: never }
 );
 export function ArticleEditor(props: EditorProps) {
-  const { initialTaxonomy, initialLineBreaks } = props;
+  const { initialTaxonomy, initialLineBreaks, initialView, initialSplit } = props;
   const isAbout = !!props.about;
   const initial = props.about ? aboutDocument(props.about) : props.initial;
   const router = useRouter();
@@ -107,13 +112,13 @@ export function ArticleEditor(props: EditorProps) {
   // Live categories and tags, shared with the sidebar and the tag table (one query).
   const taxonomyQuery = useTaxonomy(initialTaxonomy);
   const taxonomy: Taxonomy = { categories: liveCategories(taxonomyQuery.data), tags: liveTags(taxonomyQuery.data) };
-  const [mode, setModeState] = useState<Mode>("edit");
+  const [mode, setModeState] = useState<Mode>(initialView);
   const listQuery = useSearchParams().toString();
   const listHref = `/admin/posts${listQuery ? `?${listQuery}` : ""}`;
   // Read by the shortcuts, whose listener is not renewed on every view change.
   const modeRef = useRef(mode);
   modeRef.current = mode;
-  const [split, setSplit] = useState(0.5);
+  const [split, setSplit] = useState(initialSplit);
   const [cursorLine, setCursorLine] = useState<number | null>(null);
   const editorHandle = useRef<EditorHandle | null>(null);
   const sourcePane = useRef<HTMLDivElement>(null);
@@ -163,19 +168,22 @@ export function ArticleEditor(props: EditorProps) {
     const line = topLine();
     reveal.current = line === null ? null : { line, until: Date.now() + 2000 };
     setModeState(next);
-    try { localStorage.setItem(VIEW_KEY, next); } catch { /* the default is fine */ }
+    persistPreference(EDITOR_VIEW_KEY, EDITOR_VIEW_COOKIE, next);
   }
   useEffect(() => {
     let stored: string | null = null, ratio: string | null = null;
-    try { stored = localStorage.getItem(VIEW_KEY); ratio = localStorage.getItem(SPLIT_KEY); } catch { /* defaults */ }
-    if (ratio) setSplit(clampSplit(Number(ratio)));
+    try { stored = localStorage.getItem(EDITOR_VIEW_KEY); ratio = localStorage.getItem(EDITOR_SPLIT_KEY); } catch { /* defaults */ }
     const single = window.matchMedia("(max-width: 900px)");
-    const wanted = modes.includes(stored as Mode) ? stored as Mode : "edit";
-    const sync = () => setModeState(current => single.matches && current === "split" ? "edit" : current);
+    const wanted = modes.includes(stored as Mode) ? stored as Mode : initialView;
     setModeState(wanted === "split" && single.matches ? "edit" : wanted);
+    persistPreference(EDITOR_VIEW_KEY, EDITOR_VIEW_COOKIE, wanted);
+    const value = ratio ? clampSplit(Number(ratio)) : initialSplit;
+    setSplit(value);
+    persistPreference(EDITOR_SPLIT_KEY, EDITOR_SPLIT_COOKIE, String(value));
+    const sync = () => setModeState(current => single.matches && current === "split" ? "edit" : current);
     single.addEventListener("change", sync);
     return () => single.removeEventListener("change", sync);
-  }, []);
+  }, [initialSplit, initialView]);
   /** The first source line showing at the top of the visible side; 0 when that side is at its top. */
   function topLine(): number | null {
     const view = editorHandle.current?.view;
@@ -570,7 +578,7 @@ export function ArticleEditor(props: EditorProps) {
         </section>
         {mode === "split" && <Splitter value={split} onChange={(value, done) => {
           setSplit(value);
-          if (done) try { localStorage.setItem(SPLIT_KEY, String(value)); } catch { /* the default is fine */ }
+          if (done) persistPreference(EDITOR_SPLIT_KEY, EDITOR_SPLIT_COOKIE, String(value));
         }} />}
         <MarkdownPreview draft={draft} taxonomy={taxonomy} composing={composing} publishedAt={article.firstPublishedAt} enabled={mode !== "edit"}
           header={isAbout ? <h1 className="page-heading">关于</h1> : mode === "preview" ? heading : undefined} scrollRef={previewPane} currentLine={mode === "split" ? cursorLine : null} onLine={toLine} onRendered={() => { if (mode === "preview") showReveal("preview"); else follow.current(); }} />
