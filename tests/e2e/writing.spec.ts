@@ -216,7 +216,7 @@ test("写作日历、段落操作和未发布改动筛选", async ({ page, conte
   await list.getByRole("button", { name: /^已发布/ }).click();
   await expect(list.getByRole("link", { name: new RegExp(suffix) })).toContainText("有未发布改动");
   await list.getByRole("button", { name: "筛选文章", exact: true }).click();
-  await page.getByRole("checkbox", { name: /未发布/ }).check();
+  await page.getByRole("checkbox", { name: /未发布/ }).click();
   await expect(page).toHaveURL(/status=changed/);
   await expect(list.getByRole("link", { name: new RegExp(suffix) })).toBeVisible();
   await page.keyboard.press("Escape");
