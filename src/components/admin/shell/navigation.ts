@@ -20,7 +20,7 @@ export const navItems: Record<NavKey, NavItem> = {
     match: under("/admin/posts")
   },
   moments: {
-    key: "moments", label: "小记", href: "/admin/moments", icon: "bookOpen", keywords: ["xiaoji", "moments", "notes"],
+    key: "moments", label: "小记", href: "/admin/moments", icon: "moments", keywords: ["xiaoji", "moments", "notes"],
     match: under("/admin/moments")
   },
   comments: {

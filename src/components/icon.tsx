@@ -2,16 +2,15 @@
    uses, so every icon is an official Lucide component rather than a hand-drawn SVG. The CSS `.icon`
    contract still controls size, colour and stroke weight. */
 import {
-  AlignCenter, AlignRight, AlignLeft, ArrowUp, ArrowUpRight, BookOpen, CalendarDays, ChartColumn, Check, ChevronDown, ChevronLeft, ChevronRight,
+  AlignCenter, AlignRight, AlignLeft, ArrowUp, ArrowUpRight, CalendarDays, ChartNoAxesColumn, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleAlert, Clock, Ellipsis, FileText, Folder, GripVertical, Image, ListFilter, Maximize, Maximize2, Menu, MessageSquare,
   Monitor, Moon, Pencil, Pin, Plus, PanelLeft, Search, Settings, SlidersHorizontal, StickyNote, Sun, Tags, Trash2,
   User, X, ZoomIn, ZoomOut, type LucideIcon
 } from "lucide-react";
 
 const icons = {
-  data: ChartColumn,
+  data: ChartNoAxesColumn,
   posts: FileText,
-  bookOpen: BookOpen,
   comments: MessageSquare,
   moments: StickyNote,
   media: Image,
