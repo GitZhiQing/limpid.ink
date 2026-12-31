@@ -117,7 +117,7 @@
 .lk-rail-brand { position: relative; display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--radius-control); text-decoration: none; }
 .lk-rail-brand:hover { background: var(--lk-hover); }
 .lk-rail-brand:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
-.lk-rail-brand img { display: block; width: 28px; height: 28px; }
+.lk-rail-brand .lk-brand-icon { display: block; width: 28px; height: 28px; }
 .lk-rail-brand:hover .lk-rail-tip, .lk-rail-brand:focus-visible .lk-rail-tip { opacity: 1; visibility: visible; transform: translate(0, -50%); }
 .lk-rail-nav { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding-top: 12px; }
 .lk-rail-bottom { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; margin-top: auto; padding-top: 12px; }

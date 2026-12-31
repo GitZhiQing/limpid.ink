@@ -62,32 +62,30 @@ for (const [name, ink, accent] of [["wordmark.svg", C.ink, C.blue], ["wordmark-d
   write(name, svg(Math.ceil(mark.width + pad * 2), height, mark.markup, "Limpid.Ink"));
 }
 
-// ---------- Icon: an ink square, a white sans L and the blue drop ----------
-function icon(size) {
-  const s = size, glyphSize = s * 0.66, weight = 600;
-  const L = setText("L", { family: "geist", weight, size: glyphSize, x: 0, y: 0 });
-  const box = L.boxes[0], r = s * 0.062;
-  const groupWidth = (box.maxX - box.minX) + r * 2.7;
-  const lx = (s - groupWidth) / 2 - box.minX;
-  const baseline = s / 2 + metrics("geist", weight, glyphSize).cap / 2;
-  const placed = setText("L", { family: "geist", weight, size: glyphSize, x: lx, y: baseline });
-  return `<rect width="${s}" height="${s}" fill="${C.ink}"/>`
-    + `<path fill="${C.nightInk}" d="${placed.d}"/>${drop(placed.boxes[0].maxX + r * 1.55, baseline - r, r, C.nightBlue)}`;
+// ---------- Icons: a broken frame and the blue square at the open corner ----------
+// The frame is one continuous outline so its three right-angle corners stay seamless at every size.
+// Dark mode uses the ink tile, light mode swaps in the paper surface with an ink frame and lighter blue.
+const ICON_PALETTES = [
+  { suffix: "", bg: C.ink, frame: C.nightInk, square: C.nightBlue },
+  { suffix: "-light", bg: C.surface, frame: C.ink, square: C.blue },
+];
+function icon(size, palette) {
+  const f = n => Number((n * size / 512).toFixed(2));
+  return `<rect width="${size}" height="${size}" fill="${palette.bg}"/>`
+    + `<path fill="${palette.frame}" d="M${f(68)} ${f(68)}H${f(420)}V${f(256)}H${f(394)}V${f(94)}H${f(94)}V${f(394)}H${f(256)}V${f(420)}H${f(68)}Z"/>`
+    + `<rect x="${f(292)}" y="${f(292)}" width="${f(152)}" height="${f(152)}" fill="${palette.square}"/>`;
 }
-write("icon.svg", svg(512, 512, icon(512), "Limpid.Ink"));
-// Small sizes (favicon): a heavier L that fills the square; the drop is enlarged to stay visible at 16 px.
-function smallIcon(s) {
-  const glyphSize = s * 0.9, weight = 700;
-  const L = setText("L", { family: "geist", weight, size: glyphSize, x: 0, y: 0 });
-  const box = L.boxes[0], r = s * 0.105;
-  const groupWidth = (box.maxX - box.minX) + r * 2.4;
-  const lx = (s - groupWidth) / 2 - box.minX;
-  const baseline = s / 2 + metrics("geist", weight, glyphSize).cap / 2;
-  const placed = setText("L", { family: "geist", weight, size: glyphSize, x: lx, y: baseline });
-  return `<rect width="${s}" height="${s}" fill="${C.ink}"/>`
-    + `<path fill="${C.nightInk}" d="${placed.d}"/>${drop(placed.boxes[0].maxX + r * 1.4, baseline - r, r, C.nightBlue)}`;
+// Small sizes (favicon): the same frame with heavier strokes and a larger square so corners stay readable at 16 px.
+function smallIcon(size, palette) {
+  const f = n => Number((n * size / 64).toFixed(2));
+  return `<rect width="${size}" height="${size}" fill="${palette.bg}"/>`
+    + `<path fill="${palette.frame}" d="M${f(8.5)} ${f(8.5)}H${f(52.5)}V${f(32)}H${f(49.25)}V${f(11.75)}H${f(11.75)}V${f(49.25)}H${f(32)}V${f(52.5)}H${f(8.5)}Z"/>`
+    + `<rect x="${f(36.5)}" y="${f(36.5)}" width="${f(19)}" height="${f(19)}" fill="${palette.square}"/>`;
 }
-write("icon-small.svg", svg(64, 64, smallIcon(64), "Limpid.Ink"));
+for (const palette of ICON_PALETTES) {
+  write(`icon${palette.suffix}.svg`, svg(512, 512, icon(512, palette), "Limpid.Ink"));
+  write(`icon${palette.suffix}-small.svg`, svg(64, 64, smallIcon(64, palette), "Limpid.Ink"));
+}
 
 // ---------- Banner: full-bleed edit grid, not a sheet on a desk ----------
 function banner({ dark }) {
@@ -133,6 +131,7 @@ write("social-card.svg", socialCard());
 (async () => {
   const png = async (source, name, width) => sharp(Buffer.from(fs.readFileSync(path.join(out, source))), { density: 300 }).resize({ width }).png({ compressionLevel: 9 }).toFile(path.join(out, name));
   await png("icon.svg", "icon-512.png", 512);
+  await png("icon-light.svg", "icon-light-512.png", 512);
   await png("icon.svg", "apple-icon.png", 180);
   await png("social-card.svg", "social-card.png", 1200);
   await png("banner.svg", "banner.png", 1280);

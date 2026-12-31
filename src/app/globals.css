@@ -64,6 +64,10 @@
   --primary-hover: light-dark(#0865d9, #2b83ee);
   --primary-foreground: #ffffff;
   --ring: light-dark(#0a7aff, #5aa5ff);
+  /* The app icon follows the active theme: paper tile in light mode, ink tile in dark mode. */
+  --brand-icon-bg: light-dark(#f5f5f5, #0a0a0a);
+  --brand-icon-frame: light-dark(#0a0a0a, #f5f5f5);
+  --brand-icon-accent: light-dark(#0a7aff, #5aa5ff);
   --selection: light-dark(color-mix(in srgb, #0a7aff 16%, transparent), color-mix(in srgb, #5aa5ff 26%, transparent));
   --hover-fill: color-mix(in srgb, var(--foreground) 6%, transparent);
   --selected-fill: color-mix(in srgb, var(--accent) 12%, transparent);

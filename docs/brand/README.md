@@ -2,7 +2,7 @@
 
 <p align="center"><img src="wordmark.svg" alt="Limpid.Ink" width="360"></p>
 
-Limpid.Ink 的界面是“编辑网格”：全宽背景、无衬线文字、发丝线与大留白，唯一的强调色是亮蓝。品牌符号只保留一件事——把站名里的句点画成一滴墨。字标和图标是固定的品牌资产，不随界面字号或组件变化。
+Limpid.Ink 的界面是“编辑网格”：全宽背景、无衬线文字、发丝线与大留白，唯一的强调色是亮蓝。字标把站名里的句点画成一滴墨；图标沿用编辑网格的语言——方框缺一个角，蓝方块像放大的句点落在开口处。字标和图标是固定的品牌资产，不随界面字号或组件变化。
 
 > **Limpid**（清澈）+ **Ink**（墨水）：至清。句点那一滴墨，是“清”与“墨”相遇的地方。
 
@@ -27,14 +27,18 @@ Limpid.Ink 的界面是“编辑网格”：全宽背景、无衬线文字、发
 
 <table>
 <tr>
-<td align="center"><img src="icon.svg" alt="大尺寸图标" width="128"><br><sub>大尺寸 · <code>icon.svg</code> / <code>icon-512.png</code></sub></td>
-<td align="center"><img src="icon-small.svg" alt="小尺寸图标" width="64"><br><sub>小尺寸 · <code>icon-small.svg</code></sub></td>
+<td align="center"><img src="icon-light.svg" alt="浅色模式大尺寸图标" width="112"><br><sub>浅色 · <code>icon-light.svg</code> / <code>icon-light-512.png</code></sub></td>
+<td align="center"><img src="icon-light-small.svg" alt="浅色模式小尺寸图标" width="56"><br><sub>浅色 · <code>icon-light-small.svg</code></sub></td>
+<td align="center"><img src="icon.svg" alt="深色模式大尺寸图标" width="112"><br><sub>深色 · <code>icon.svg</code> / <code>icon-512.png</code></sub></td>
+<td align="center"><img src="icon-small.svg" alt="深色模式小尺寸图标" width="56"><br><sub>深色 · <code>icon-small.svg</code></sub></td>
 </tr>
 </table>
 
-- **大尺寸**（64px 以上：应用图标、Apple 触控图标、社交头像）：墨色方形底上放无衬线大写 L 与亮蓝墨滴。
-- **小尺寸**（16–48px：浏览器标签页）：同样的墨色方形、白色 L 和放大的墨滴，在浅色和深色标签栏上都能分辨。
-- 站点通过 Next.js 的文件约定自动使用：`src/app/favicon.ico`（16/32/48）、`src/app/icon.svg`、`src/app/apple-icon.png`（180×180）。
+- **两套配色**：浅色模式用 `#f5f5f5` 底、`#0a0a0a` 方框和 `#0a7aff` 方块；深色模式用 `#0a0a0a` 底、`#f5f5f5` 方框和 `#5aa5ff` 方块。两者结构完全一致：方框在右下角断开，蓝方块落在断角外；方框由一条连续路径勾出，三个直角保持连贯。
+- **大尺寸**（64px 以上：应用图标、Apple 触控图标、社交头像）：以上两套结构的大尺寸版本。
+- **小尺寸**（16–48px：浏览器标签页）：同样的断角结构，框线与蓝方块加粗放大，在浅色和深色标签栏上都能分辨。
+- **不要**：补全断角、改变方块颜色、把框线拆成几段矩形，或给图标加圆角、阴影与渐变。
+- **站点使用**：浏览器标签页图标由 `src/app/layout.tsx` 按主题选择 `public/icons/favicon-light.svg` 或 `favicon-dark.svg`（`public/favicon.ico` 为 16/32/48 回退），切换主题时同步替换；后台侧栏内联同一个断角图标，颜色由主题变量决定；`src/app/apple-icon.png`（180×180）使用深色底。
 
 ## 色彩
 
@@ -81,8 +85,10 @@ Limpid.Ink 的界面是“编辑网格”：全宽背景、无衬线文字、发
 | 文件 | 尺寸 | 用途 |
 | --- | --- | --- |
 | `wordmark.svg` / `wordmark-dark.svg` | 矢量 | 字标，浅色 / 深色背景 |
-| `icon.svg` / `icon-512.png` | 512×512 | 大尺寸图标 |
-| `icon-small.svg` | 64×64 | 小尺寸图标（favicon 的来源） |
+| `icon-light.svg` / `icon-light-512.png` | 512×512 | 浅色模式大尺寸图标 |
+| `icon-light-small.svg` | 64×64 | 浅色模式小尺寸图标（浅色 favicon 的来源） |
+| `icon.svg` / `icon-512.png` | 512×512 | 深色模式大尺寸图标 |
+| `icon-small.svg` | 64×64 | 深色模式小尺寸图标（深色 favicon 的来源） |
 | `banner.svg` / `banner-dark.svg` | 1280×360 | README 横幅 |
 | `social-card.svg` / `social-card.png` | 1200×630 | 社交分享图 |
 | `screens/*.png` | 2560 宽 | README 截图（演示数据） |

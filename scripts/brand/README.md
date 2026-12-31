@@ -16,9 +16,10 @@ npm run build
 
 | 生成的文件 | 复制到 |
 | --- | --- |
-| `wordmark.svg`、`wordmark-dark.svg`、`icon.svg`、`icon-small.svg`、`icon-512.png`、`banner.svg`、`banner-dark.svg`、`social-card.svg`、`social-card.png` | `docs/brand/` |
-| `favicon.ico` | `src/app/favicon.ico` |
-| `icon-small.svg` | `src/app/icon.svg` |
+| `wordmark.svg`、`wordmark-dark.svg`、`icon.svg`、`icon-small.svg`、`icon-light.svg`、`icon-light-small.svg`、`icon-512.png`、`icon-light-512.png`、`banner.svg`、`banner-dark.svg`、`social-card.svg`、`social-card.png` | `docs/brand/` |
+| `icon-small.svg` | `public/icons/favicon-dark.svg` |
+| `icon-light-small.svg` | `public/icons/favicon-light.svg` |
+| `favicon.ico` | `public/favicon.ico` |
 | `apple-icon.png` | `src/app/apple-icon.png` |
 | `social-card.png` | `src/app/(public)/opengraph-image.png` |
 

@@ -50,7 +50,11 @@ export function Sidebar() {
   return <>
     <aside className="lk-rail" aria-label="侧栏">
       <Link href="/" target="_blank" rel="noopener" className="lk-rail-brand" aria-label="查看前台">
-        <img src="/icon.svg" alt="" width={28} height={28} />
+        <svg className="lk-brand-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <rect width="64" height="64" fill="var(--brand-icon-bg)" />
+          <path fill="var(--brand-icon-frame)" d="M8.5 8.5H52.5V32H49.25V11.75H11.75V49.25H32V52.5H8.5Z" />
+          <rect x="36.5" y="36.5" width="19" height="19" fill="var(--brand-icon-accent)" />
+        </svg>
         <span className="lk-rail-tip" aria-hidden="true">查看前台</span>
       </Link>
       <nav className="lk-rail-nav" aria-label="后台导航">
