@@ -24,7 +24,7 @@ const pages: Page[] = [
   { label: "素材", href: "/admin/media", keywords: ["sucai", "meiti", "tupian", "media", "images"] },
   { label: "分类与标签", href: "/admin/categories", keywords: ["fenlei", "biaoqian", "categories", "tags", "taxonomy"] },
   { label: "回收站", href: "/admin/trash", keywords: ["huishouzhan", "trash", "recycled"] },
-  { label: "统计", href: "/admin/data", keywords: ["shuju", "tongji", "data", "activity", "数据"] },
+  { label: "数据", href: "/admin/data", keywords: ["shuju", "tongji", "data", "activity", "数据", "统计"] },
   { label: "设置", href: "/admin/settings/site", keywords: ["shezhi", "settings", "设置", "zhandian", "zhanming", "site", "全站评论", "网站访问统计"] },
   { label: "写作与首页", href: "/admin/settings/writing", keywords: ["xiezuo", "shouye", "writing", "home"] },
   { label: lineBreakLabel, href: "/admin/settings/writing#writing", keywords: ["yangehuanhang", "huanhang", "换行设置", "duannei", "markdown", "breaks"] },

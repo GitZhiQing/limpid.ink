@@ -32,15 +32,13 @@ test("⌘K 命令面板：跳转页面、搜索内容；编辑器里留给“插
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin/posts");
 
-  // The page bar's search icon and the shortcut open the same menu; Esc closes it.
-  const search = page.getByRole("button", { name: /^搜索与跳转/ });
-  await search.click();
+  // The shortcut opens the menu; Esc closes it, and the shortcut opens it again.
   const menu = page.getByRole("dialog", { name: "搜索与跳转" });
+  await page.keyboard.press("Control+k");
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("combobox", { name: "搜索" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await expect(search).toBeFocused();
   await page.keyboard.press("Control+k");
   await expect(menu).toBeVisible();
 

@@ -19,8 +19,8 @@ test("分类目录筛选、同屏切换文章、行操作即时生效可撤销�
   await page.goto("/admin/posts");
 
   const sidebar = page.getByRole("complementary", { name: "侧栏" });
-  await expect(sidebar.locator(".lk-rail-nav a")).toHaveText(["文章", "小记", "评论", "素材", "分类与标签", "回收站"]);
-  await expect(sidebar.locator(".lk-rail-bottom a")).toHaveText(["统计", "设置"]);
+  await expect(sidebar.locator(".lk-rail-nav a")).toHaveText(["文章", "小记", "数据", "评论", "分类与标签", "素材", "回收站"]);
+  await expect(sidebar.locator(".lk-rail-bottom a")).toHaveText(["设置"]);
   await sidebar.getByRole("link", { name: "分类与标签", exact: true }).click();
   const directory = page.locator(".lk-directory-list");
   await directory.getByRole("link", { name: new RegExp(`^三栏${suffix}`) }).click();

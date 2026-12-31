@@ -7,7 +7,6 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { PLACE_COOKIE } from "@/lib/admin-place";
 import { Icon } from "../../icon";
 import { ThemeMenu } from "../../ui/theme-menu";
-import { useCommandMenu } from "../command-menu";
 import { bottomNav, contentNav, navGroups, navItems, navKeyForPath, primaryNav, type NavItem } from "./navigation";
 import { useNewArticle } from "./new-article";
 
@@ -28,7 +27,6 @@ function SheetLink({ item, current, onNavigate }: { item: NavItem; current: bool
 export function Sidebar() {
   const path = usePathname();
   const params = useSearchParams();
-  const menu = useCommandMenu();
   const newArticle = useNewArticle();
   const [menuOpen, setMenuOpen] = useState(false);
   const current = navKeyForPath(path);
@@ -55,10 +53,6 @@ export function Sidebar() {
         <img src="/icon.svg" alt="" width={28} height={28} />
         <span className="lk-rail-tip" aria-hidden="true">查看前台</span>
       </Link>
-      {menu && <button type="button" className="lk-rail-item" aria-label="搜索与跳转（Ctrl K）" onClick={menu.open}>
-        <Icon name="search" /><span className="lk-rail-tip" aria-hidden="true">搜索</span>
-      </button>}
-      <span className="lk-rail-divider" aria-hidden="true" />
       <nav className="lk-rail-nav" aria-label="后台导航">
         <div className="lk-rail-group">
           {primaryNav.map(item => <RailLink key={item.key} item={item} current={current === item.key} />)}
@@ -72,7 +66,6 @@ export function Sidebar() {
           <ThemeMenu className="lk-rail-theme" />
           <span className="lk-rail-tip" aria-hidden="true">主题</span>
         </div>
-        <RailLink item={navItems.data} current={current === "data"} />
         <RailLink item={navItems.settings} current={current === "settings"} />
       </div>
     </aside>
@@ -80,7 +73,6 @@ export function Sidebar() {
     <header className="lk-mobile-bar">
       <Link href="/" target="_blank" rel="noopener" className="lk-mobile-brand">Limpid.Ink <Icon name="external" /></Link>
       <div className="lk-mobile-tools">
-        {menu && <button type="button" className="lk-icon-button" aria-label="搜索与跳转（Ctrl K）" onClick={menu.open}><Icon name="search" /></button>}
         <button type="button" className="lk-icon-button" aria-label="打开后台菜单" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>
       </div>
     </header>

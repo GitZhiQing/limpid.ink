@@ -40,7 +40,7 @@ export const navItems: Record<NavKey, NavItem> = {
     match: under("/admin/trash")
   },
   data: {
-    key: "data", label: "统计", href: "/admin/data", icon: "data", keywords: ["shuju", "tongji", "data", "activity", "统计", "数据"],
+    key: "data", label: "数据", href: "/admin/data", icon: "data", keywords: ["shuju", "tongji", "data", "activity", "数据", "统计"],
     match: under("/admin/data")
   },
   settings: {
@@ -49,9 +49,9 @@ export const navItems: Record<NavKey, NavItem> = {
   }
 };
 
-export const primaryNav: NavItem[] = [navItems.posts, navItems.moments];
-export const contentNav: NavItem[] = [navItems.comments, navItems.media, navItems.taxonomy, navItems.trash];
-export const siteNav: NavItem[] = [navItems.data, navItems.settings];
+export const primaryNav: NavItem[] = [navItems.posts, navItems.moments, navItems.data];
+export const contentNav: NavItem[] = [navItems.comments, navItems.taxonomy, navItems.media, navItems.trash];
+export const siteNav: NavItem[] = [navItems.settings];
 export const navGroups = [
   { label: "内容", items: contentNav },
   { label: "站点", items: siteNav }
