@@ -161,9 +161,8 @@ test("选区工具条、/ 菜单、撤销重做、查找替换和专注模式使
   await editor.press("ControlOrMeta+e");
   expect(await savedSource()).toBe(`\`${initialMarkdown}\``);
   await editor.press("ControlOrMeta+z");
-  // Find and replace: from ⋯, or Ctrl/⌘ F in the text.
-  await page.getByRole("button", { name: "更多操作" }).click();
-  await page.getByRole("menuitem", { name: /^查找替换/ }).click();
+  // Find and replace: Ctrl/⌘ F in the text.
+  await editor.press("ControlOrMeta+f");
   await page.getByRole("textbox", { name: "查找", exact: true }).fill("需要");
   const replacement = page.getByRole("textbox", { name: "替换为", exact: true });
   await replacement.fill("值得");
@@ -223,8 +222,7 @@ test("选区工具条、/ 菜单、撤销重做、查找替换和专注模式使
   // Focus mode (⋯ or Ctrl/⌘ \) hides the sidebar and the article list; Esc or the shortcut brings them back.
   await expect(page.getByRole("complementary", { name: "侧栏" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "文章列表" })).toBeVisible();
-  await page.getByRole("button", { name: "更多操作" }).click();
-  await page.getByRole("menuitem", { name: /^专注写作/ }).click();
+  await page.locator(".editor-bar").getByRole("button", { name: "专注写作", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "侧栏" })).toBeHidden();
   await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
   expect(await editor.innerText()).toBe(beforeFocus);

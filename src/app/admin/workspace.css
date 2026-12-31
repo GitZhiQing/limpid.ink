@@ -43,6 +43,10 @@
 .lk-menu-item[data-disabled] { color: var(--lk-faint); cursor: default; background: none; }
 .lk-menu-item[data-tone="danger"] { color: var(--lk-danger); }
 .lk-menu-hint { margin-left: auto; padding-left: 12px; color: var(--lk-faint); font-size: 12px; }
+.lk-menu-switch { gap: 10px; }
+.lk-menu-switch > span:first-child { flex: 1; }
+.lk-menu-switch .lk-menu-hint { margin-left: auto; padding-left: 8px; }
+.lk-menu-switch-control { pointer-events: none; }
 .lk-menu-separator { height: 1px; margin: 4px 0; background: var(--lk-line); }
 .lk-menu-label { padding: 6px 8px 2px; color: var(--lk-faint); font-size: 11px; }
 .lk-pop-note { padding: 4px 8px 6px; color: var(--lk-muted); font-size: 12px; }
@@ -414,7 +418,6 @@
 .lk-dialog-body .muted { font-size: 12px; }
 @media (max-width: 640px) {
   .lk-dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
-  .lk-dialog.lk-break-dialog { width: calc(100% - 32px); max-width: 320px; height: auto; max-height: calc(100dvh - 48px); border: 1px solid var(--lk-line-2); border-radius: var(--radius-overlay); }
 }
 /* Categories in the sidebar: a row is the link plus ⋯ on hover; rows can be dragged. */
 .lk-side-row { position: relative; border-radius: var(--lk-radius); touch-action: none; }
@@ -429,9 +432,6 @@
 }
 .lk-side-more:hover, .lk-side-more[data-state="open"] { background: var(--lk-hover); color: var(--lk-ink); }
 .lk-side-more:focus-visible { outline: 2px solid var(--lk-link); outline-offset: -2px; }
-.lk-side-edit, .lk-side-new-category { display: grid; gap: 2px; padding: 1px 4px 1px 16px; }
-.lk-side-edit input, .lk-side-new-category input { width: 100%; height: var(--control-sm); padding: 0 6px; background: var(--lk-paper); font-size: var(--control-font); }
-.lk-side-new-category input.mono { color: var(--lk-muted); font-family: var(--font-mono); }
 
 /* ---------- Tag and category management tables ---------- */
 .lk-duplicate-groups { border-top: 1px solid var(--lk-line); }
@@ -682,7 +682,6 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 .lk-settings-group .lk-section:not(:has(.lk-section-head)) > :is(.settings-fields, .lk-data-action):first-child { padding-top: 0; }
 .lk-settings-content [id] { scroll-margin-top: 24px; }
 .account-workspace .settings-fields { max-width: none; }
-.lk-settings-head { align-items: flex-start; }
 @media (max-width: 1150px) {
   .lk-settings-layout { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
   .lk-settings-side { z-index: 20; padding: 8px 0 0; background: var(--lk-paper); border-bottom: 1px solid var(--lk-line); }
@@ -721,7 +720,6 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
   .lk-data-action .btn { width: 100%; }
 }
 @media (max-width: 640px) {
-  .lk-settings-head { flex-wrap: wrap; }
   .lk-toolbar input[type="search"] { flex: 1 1 100%; width: 100%; }
   .lk-article-table .lk-table :is(th, td):is(:nth-child(4), :nth-child(5), :nth-child(7)) { display: none; }
 }

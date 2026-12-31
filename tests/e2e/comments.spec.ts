@@ -79,14 +79,22 @@ test("文章评论：开关、两个浏览器的隐私、回复与后台管理",
     await expect(row).toHaveCount(0);
     await page.goto(`/admin/posts/${post.id}`);
     await page.getByRole("button", { name: "更多操作" }).click();
-    await page.getByRole("menuitem", { name: "关闭本文评论" }).click();
+    const commentsSwitch = page.getByRole("menuitemcheckbox", { name: /^本文评论/ });
+    await expect(commentsSwitch).toHaveAttribute("aria-checked", "true");
+    await commentsSwitch.click();
+    await expect(commentsSwitch).toHaveAttribute("aria-checked", "false");
     await expect(page.getByText("已关闭本文评论", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await reader.reload();
     await expect(reader.locator("#comments")).toHaveCount(0);
     expect((await request.post(api, { headers: sameOrigin, data: { name: "读者", markdown: "关闭后不可发" } })).status()).toBe(403);
     await page.getByRole("button", { name: "更多操作" }).click();
-    await page.getByRole("menuitem", { name: "开启本文评论" }).click();
+    const commentsSwitchAgain = page.getByRole("menuitemcheckbox", { name: /^本文评论/ });
+    await expect(commentsSwitchAgain).toHaveAttribute("aria-checked", "false");
+    await commentsSwitchAgain.click();
+    await expect(commentsSwitchAgain).toHaveAttribute("aria-checked", "true");
     await expect(page.getByText("已开启本文评论", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await reader.reload();
     await expect(reader.locator(".comment-content")).toHaveText("多谢分享");
   } finally {

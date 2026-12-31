@@ -30,20 +30,13 @@ test("换行设置：不改原文，在分栏、发布页、单篇接口和 RSS 
     await expect(reader.locator(".prose p br")).toHaveCount(1);
     await expect(reader.locator(".prose strong")).toHaveText("《小王子》");
     const toggle = page.getByRole("switch", { name: "严格换行", exact: true });
-    const chooseStrict = async () => {
-      await page.getByRole("button", { name: "更多操作" }).click();
-      const menuItem = page.getByRole("menuitem", { name: /^严格换行/ });
-      await expect(menuItem).toContainText("已关闭");
-      await menuItem.click();
-      await expect(toggle).not.toBeChecked();
-      await expect(toggle).toHaveAccessibleDescription(/单个换行视为空格/);
-      await toggle.check();
-    };
-    await chooseStrict();
-    await page.getByRole("button", { name: "取消", exact: true }).click();
-    await expect(preview.locator("br")).toHaveCount(1);
-    await chooseStrict();
-    await page.getByRole("button", { name: "应用到全站" }).click();
+    await page.getByRole("button", { name: "更多操作" }).click();
+    const breakSwitch = page.getByRole("menuitemcheckbox", { name: /^严格换行/ });
+    await expect(breakSwitch).toHaveAttribute("aria-checked", "false");
+    await breakSwitch.click();
+    await expect(breakSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator(".lk-toast")).toContainText("严格换行：已开启");
+    await page.keyboard.press("Escape");
     await expect(preview.locator("br")).toHaveCount(0);
     await expect(preview.locator("p")).toHaveCount(2);
     expect(await saved()).toMatchObject({ markdown, id: article.draft.id });

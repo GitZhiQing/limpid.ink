@@ -43,6 +43,7 @@ export function AnchoredPopover({ anchor, within, open, onOpenChange, closed, ch
 export type MenuEntry =
   | { kind?: "item"; label: string; onSelect: () => void; hint?: string; disabled?: boolean; tone?: "danger" }
   | { kind: "link"; label: string; href: string; external?: boolean; hint?: string }
+  | { kind: "switch"; label: string; checked: boolean; onChange: (checked: boolean) => void; hint?: string; disabled?: boolean }
   | { kind: "separator" }
   | { kind: "label"; label: string };
 
@@ -63,6 +64,11 @@ export function Menu({ trigger, items, align = "end", label, onCloseAutoFocus }:
           if (item.kind === "link") return <RadixMenu.Item key={index} asChild className="lk-menu-item">
             <a href={item.href} {...(item.external && { target: "_blank", rel: "noopener" })}>{item.label}{item.external && <Icon name="external" className="external" />}{item.hint && <span className="lk-menu-hint">{item.hint}</span>}</a>
           </RadixMenu.Item>;
+          if (item.kind === "switch") return <RadixMenu.CheckboxItem key={index} className="lk-menu-item lk-menu-switch" checked={item.checked} disabled={item.disabled}
+            onCheckedChange={item.onChange} onSelect={event => event.preventDefault()}>
+            <span>{item.label}</span>{item.hint && <span className="lk-menu-hint">{item.hint}</span>}
+            <span className="lk-menu-switch-control" data-checked={item.checked || undefined} aria-hidden="true" />
+          </RadixMenu.CheckboxItem>;
           return <RadixMenu.Item key={index} className="lk-menu-item" disabled={item.disabled} data-tone={item.tone} onSelect={item.onSelect}>
             {item.label}{item.hint && <span className="lk-menu-hint">{item.hint}</span>}
           </RadixMenu.Item>;

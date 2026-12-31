@@ -8,7 +8,6 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AboutData, LineBreaks, SettingsData } from "@/lib/management";
-import { LineBreakDialog } from "./editor/line-break-dialog";
 import { lineBreakLabel } from "./line-break-options";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api-client";
@@ -68,17 +67,26 @@ export function ArticleEditor(props: EditorProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [breakDialog, setBreakDialog] = useState(false);
   const settings = useQuery({
     queryKey: ["site-settings"], queryFn: ({ signal }) => apiRequest<SettingsData>("/api/admin/settings", { signal }),
     refetchOnWindowFocus: "always", staleTime: 30_000
   });
   const lineBreaks = settings.data?.values.lineBreaks ?? initialLineBreaks;
-  async function openBreakDialog() {
-    const result = await settings.refetch();
-    if (!result.isSuccess) { toast.show({ message: "读取换行设置失败，请重试。", tone: "error" }); return; }
-    setBreakDialog(true);
-  }
+  const lineBreaksSave = useMutation({
+    mutationFn: async (next: LineBreaks) => {
+      const result = await settings.refetch();
+      if (!result.isSuccess || !result.data) throw new Error("读取换行设置失败，请重试。");
+      const { aboutMarkdown: _, ...preferences } = result.data.values;
+      return apiRequest<SettingsData>("/api/admin/settings", {
+        method: "PUT", body: JSON.stringify({ expectedVersion: result.data.version, values: { ...preferences, lineBreaks: next } })
+      });
+    },
+    onSuccess: result => {
+      queryClient.setQueryData(["site-settings"], result);
+      toast.show({ message: `${lineBreakLabel}：${result.values.lineBreaks === "strict" ? "已开启" : "已关闭"}` });
+    },
+    onError: failure => toast.show({ message: failure instanceof Error ? failure.message : "保存换行设置失败。", tone: "error" })
+  });
   const form = useForm<z.input<typeof formSchema>, unknown, DraftInput>({ resolver: zodResolver(formSchema), defaultValues: draftValues(initial.draft) });
   const watched = useWatch({ control: form.control });
   const draft = complete(watched as z.input<typeof draftSchema>);
@@ -500,17 +508,14 @@ export function ArticleEditor(props: EditorProps) {
     set={set} setSlug={(slug, mode) => { setSlugError(""); setSlugMode(mode); slugModeRef.current = mode; form.setValue("slug", slug, { shouldDirty: true }); }}
     toBody={() => { if (mode === "preview") setMode("edit"); requestAnimationFrame(() => bodyFocus.current()); }} />;
   const more: MenuEntry[] = [
-    { label: focused ? "退出专注" : "专注写作", hint: "Ctrl \\", onSelect: () => setFocused(value => !value) },
-    { label: "查找替换", hint: "Ctrl F", onSelect: () => { if (mode === "preview") setMode("edit"); requestAnimationFrame(() => editorHandle.current?.find()); } },
-    { label: lineBreakLabel, hint: lineBreaks === "strict" ? "已开启" : "已关闭", onSelect: () => void openBreakDialog() },
+    { kind: "switch", label: lineBreakLabel, checked: lineBreaks === "strict", disabled: lineBreaksSave.isPending, onChange: checked => lineBreaksSave.mutate(checked ? "strict" : "preserve") },
     isAbout ? { kind: "link", label: "查看关于页", href: publicHref, external: true } : { label: "版本历史", onSelect: () => setHistory(true) },
     { label: "导出 Markdown", onSelect: exportDraft }
   ];
   if (!isAbout) more.push({
-    label: commentsEnabled ? "关闭本文评论" : "开启本文评论", hint: settings.data && !settings.data.values.commentsEnabled ? "全站已关闭" : undefined,
-    disabled: toggleComments.isPending, onSelect: () => toggleComments.mutate(!commentsEnabled)
+    kind: "switch", label: "本文评论", checked: commentsEnabled, hint: settings.data && !settings.data.values.commentsEnabled ? "全站已关闭" : undefined,
+    disabled: toggleComments.isPending, onChange: enabled => toggleComments.mutate(enabled)
   });
-  if (!isAbout && publishedNow) more.push({ kind: "link", label: "查看公开版", href: publicHref, external: true });
   if (publishedNow) more.push({ label: "复制公开链接", onSelect: () => { void navigator.clipboard?.writeText(new URL(publicHref, location.origin).href).then(() => toast.show({ message: "已复制公开链接" })); } });
   if (!isAbout) more.push({ kind: "separator" }, publishedNow
     ? { label: "撤回", tone: "danger", disabled: busy || composing, onSelect: () => void run("unpublish") }
@@ -571,10 +576,5 @@ export function ArticleEditor(props: EditorProps) {
           header={isAbout ? <h1 className="page-heading">关于</h1> : mode === "preview" ? heading : undefined} scrollRef={previewPane} currentLine={mode === "split" ? cursorLine : null} onLine={toLine} onRendered={() => { if (mode === "preview") showReveal("preview"); else follow.current(); }} />
       </div>}
     {mergeOpen && mergeBase.current && <ArticleMerge id={initial.id} baseRevisionId={mergeBase.current} localDraft={complete(form.getValues())} taxonomy={taxonomy} close={() => setMergeOpen(false)} saved={result => { adopt(result, true); setMergeOpen(false); setError(""); void queryClient.invalidateQueries({ queryKey: ["revisions", initial.id] }); }} />}
-    {breakDialog && settings.data && <LineBreakDialog initial={settings.data} close={() => setBreakDialog(false)} saved={result => {
-      queryClient.setQueryData(["site-settings"], result);
-      setBreakDialog(false);
-      toast.show({ message: `${lineBreakLabel}：${result.values.lineBreaks === "strict" ? "已开启" : "已关闭"}` });
-    }} />}
   </section></PreviewLineBreaks.Provider>;
 }
