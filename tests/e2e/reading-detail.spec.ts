@@ -29,6 +29,7 @@ test("阅读细节：无衬线层级、目录轨道、h2 发丝线、代码块�
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/posts/${slug}`);
+  await expect(page.getByRole("navigation", { name: "博客导航" }).locator("a[aria-current]")).toHaveCount(0);
 
   // The edit grid is sans throughout: brand, article title, body, meta and contents share the same
   // type family; only code and dates switch to mono.
