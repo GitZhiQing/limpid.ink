@@ -9,7 +9,7 @@ import { PostList } from "./post-list";
 import { RestoreReadingScroll } from "./reading-links";
 import { Icon } from "../icon";
 
-type ArchiveResult = { items: PublicPost[]; matched: number; total: number; page: number; pages: number };
+type ArchiveResult = { items: PublicPost[]; matched: number; total: number; page: number; pages: number; yearCounts: Record<string, number> };
 type ArchiveTaxonomy = { categories: TaxonomyItem[]; tags: TaxonomyItem[]; months: string[] };
 export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initial: ArchiveResult; initialFilters: ArchiveFilters; taxonomy: ArchiveTaxonomy }) {
   const params = useSearchParams();
@@ -79,7 +79,7 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   const shownTags = [...taxonomy.tags, ...filters.tags.filter(slug => !taxonomy.tags.some(item => item.slug === slug)).map(slug => ({ id: slug, name: `未收录：${slug}`, slug }))];
   const months = [...new Set([...taxonomy.months, ...(filters.month ? [filters.month] : [])])].sort().reverse();
   const active = Boolean(filters.month || filters.category || filters.tags.length || filters.q || filters.order === "asc");
-  const status = current ? `${current.matched} / ${current.total} 篇` : error ? "读取失败" : "筛选中…";
+  const status = error ? "读取失败" : "筛选中…";
   function clearFilters() {
     composing.current = false;
     setFiltersOpen(false);
@@ -103,10 +103,10 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   </div>;
   return <section><h1 className="page-heading">归档</h1>
     <form action="/archive" method="get" className="archive-form" onSubmit={event => { event.preventDefault(); navigate({ q: keyword }); }}>
-      <label className="archive-search form-field">关键词 · 标题与正文<input type="search" enterKeyHint="search" name="q" value={keyword} onChange={event => { setKeyword(event.target.value); if (!composing.current && !(event.nativeEvent as InputEvent).isComposing) navigate({ q: event.target.value }, true); }} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={event => { composing.current = false; setKeyword(event.currentTarget.value); navigate({ q: event.currentTarget.value }, true); }} onBlur={() => { searchSession.current = false; }} onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); navigate({ q: keyword }, true); searchSession.current = false; } }} placeholder="找一篇文章……" autoComplete="off" aria-controls="archive-list" /></label>
+      <label className="archive-search form-field"><span className="sr-only">搜索文章</span><input type="search" enterKeyHint="search" name="q" value={keyword} onChange={event => { setKeyword(event.target.value); if (!composing.current && !(event.nativeEvent as InputEvent).isComposing) navigate({ q: event.target.value }, true); }} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={event => { composing.current = false; setKeyword(event.currentTarget.value); navigate({ q: event.currentTarget.value }, true); }} onBlur={() => { searchSession.current = false; }} onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); navigate({ q: keyword }, true); searchSession.current = false; } }} placeholder="找一篇文章……" autoComplete="off" aria-controls="archive-list" /></label>
       {hydrated ? <>
         <div className="results-toolbar">
-          <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>
+          {(!current || error) && <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>}
           <div className="archive-actions">
             <button ref={filterToggle} type="button" className="archive-filter-toggle" aria-expanded={filtersOpen} aria-controls="archive-panel" onClick={() => setFiltersOpen(value => !value)}><Icon name="chevronDown" className="disclosure-chevron" />筛选</button>
             {active && <button type="button" className="text-button quiet" onClick={clearFilters}>清除筛选</button>}
@@ -114,10 +114,9 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
         </div>
         {filtersOpen && filterPanel}
       </> : <>
-        <div className="results-toolbar">
-          <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>
-          {active && <Link href="/archive" className="text-button quiet">清除筛选</Link>}
-        </div>
+        {active && <div className="results-toolbar">
+          <div className="archive-actions"><Link href="/archive" className="text-button quiet">清除筛选</Link></div>
+        </div>}
         <details className="archive-more">
           <summary><Icon name="chevronDown" className="disclosure-chevron" />筛选</summary>
           {filterPanel}
@@ -125,7 +124,7 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
       </>}
     </form>
     {error && <p className="public-error" role="alert"><Icon name="warning" />{error}<button type="button" className="text-button quiet" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
-    <div id="archive-list" aria-busy={!current && !error}>{current && <PostList items={current.items} label="归档文章" />}</div>
+    <div id="archive-list" aria-busy={!current && !error}>{current && <PostList items={current.items} label="归档文章" yearCounts={current.yearCounts} />}</div>
     {current && !current.items.length && <p className="empty-state">没有找到匹配的文章。可以换个词，或清除筛选。</p>}
     {/* Pages turn in place through /api/posts; the links only serve readers without JavaScript, so they are not prefetched. */}
     {current && current.pages > 1 && <nav className="pager archive-pagination" aria-label="文章分页">

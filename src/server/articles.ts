@@ -335,6 +335,12 @@ export function articleService(context: DatabaseContext = getDatabase()) {
   function countPublicPosts(conditions: SQL[]) {
     return db.select({ count: sql<number>`count(*)` }).from(articles).innerJoin(articleRevisions, and(eq(articles.publishedRevisionId, articleRevisions.id), eq(articles.id, articleRevisions.articleId))).where(and(isNotNull(articles.publishedRevisionId), ...conditions)).get()?.count ?? 0;
   }
+  /** Matching articles per displayed year (Beijing time), for the archive's year headings. */
+  function countPublicPostsByYear(conditions: SQL[]) {
+    const year = sql<string>`strftime('%Y', ${articles.firstPublishedAt} / 1000, 'unixepoch', '+8 hours')`;
+    const rows = db.select({ year, count: sql<number>`count(*)` }).from(articles).innerJoin(articleRevisions, and(eq(articles.publishedRevisionId, articleRevisions.id), eq(articles.id, articleRevisions.articleId))).where(and(isNotNull(articles.publishedRevisionId), ...conditions)).groupBy(year).all();
+    return Object.fromEntries(rows.flatMap(row => row.year ? [[row.year, row.count]] : []));
+  }
   function listPublicPosts(filters: ArchiveFilters, limit = 30) {
     const resolve = resolveTaxonomy(context);
     const conditions = publicConditions(filters, resolve);
@@ -345,7 +351,7 @@ export function articleService(context: DatabaseContext = getDatabase()) {
     const page = Math.min(filters.page, pages);
     const order = filters.order === "asc" ? asc(articles.firstPublishedAt) : desc(articles.firstPublishedAt);
     const items = publicRows(conditions).orderBy(order, asc(articles.id)).limit(pageSize).offset((page - 1) * pageSize).all().map(found => toPublic(found, resolve));
-    return { items, matched, total, page, pages };
+    return { items, matched, total, page, pages, yearCounts: countPublicPostsByYear(conditions) };
   }
   /** A page of public posts in publication order for callers that need an empty page past the end
       rather than the archive's return to the last page. */

@@ -3,22 +3,23 @@ import { randomUUID } from "node:crypto";
 import { createArticle, origin, publishArticle, sameOrigin, session } from "./support";
 import { artifact } from "../support/scratch";
 
-test("文章列表按显示日期的年份分组，时间列只显示月日", async ({ page, context }) => {
+test("文章列表按显示日期的年份分组，归档年份后显示整年数量", async ({ page, context }) => {
   await session(context);
   const suffix = randomUUID().slice(0, 6);
-  const posts = [["旧年", "2024-05-06"], ["跨年", "2025-01-02"], ["今年", "2026-03-04"]];
-  for (const [name, day] of posts) {
+  const posts = [["旧年", "2024-05-06"], ["跨年", "2025-01-02"], ["今年", "2026-03-04"], ["今年末", "2026-06-07"]];
+  for (const [index, [name, day]] of posts.entries()) {
     await publishArticle(context.request, await createArticle(context.request, {
-      title: `${name} ${suffix}`, slug: `year-${suffix}-${day.slice(0, 4)}`, publishedAt: `${day}T08:00:00+08:00`
+      title: `${name} ${suffix}`, slug: `year-${suffix}-${index}`, publishedAt: `${day}T08:00:00+08:00`
     }));
   }
   await page.goto(`${origin}/archive?q=${suffix}`);
   const list = page.locator("#archive-list");
-  await expect(list.locator(".post-year")).toHaveText(["2026", "2025", "2024"]);
-  await expect(list.locator(".post-row time")).toHaveText(["03.04", "01.02", "05.06"]);
+  await expect(page.locator(".archive-summary")).toHaveCount(0);
+  await expect(list.locator(".post-year")).toHaveText(["2026 (2)", "2025 (1)", "2024 (1)"]);
+  await expect(list.locator(".post-row time")).toHaveText(["06.07", "03.04", "01.02", "05.06"]);
   await page.goto(`${origin}/archive?q=${suffix}&order=asc`);
-  await expect(list.locator(".post-year")).toHaveText(["2024", "2025", "2026"]);
-  await expect(list.locator(".post-row time")).toHaveText(["05.06", "01.02", "03.04"]);
+  await expect(list.locator(".post-year")).toHaveText(["2024 (1)", "2025 (1)", "2026 (2)"]);
+  await expect(list.locator(".post-row time")).toHaveText(["05.06", "01.02", "03.04", "06.07"]);
 });
 
 // The home settings: how the rest of the articles are ordered, and the pinned ones listed in the order

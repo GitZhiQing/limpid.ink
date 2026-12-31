@@ -62,7 +62,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
     await expect(reader.locator("#archive-panel")).toHaveCount(0);
     await expect(reader.locator(".archive-more")).toHaveCount(0);
-    await expect(reader.locator(".archive-summary")).toHaveText(/^\d+ \/ \d+ 篇$/);
+    await expect(reader.locator(".post-year").first()).toHaveText(/^\d{4} \(\d+\)$/);
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toBeVisible();
     await expect(reader.getByRole("searchbox")).toBeVisible();
     const closedToggle = (await filterToggle.boundingBox())!;
@@ -78,7 +78,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await reader.getByRole("button", { name: "文字测试", exact: true }).click();
     await reader.getByRole("button", { name: "排版测试", exact: true }).click();
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(1);
-    await expect(reader.locator(".archive-summary")).toContainText("1 /");
+    await expect(reader.locator(".post-year")).toHaveText(/^\d{4} \(1\)$/);
     expect(new URL(reader.url()).searchParams.getAll("tag")).toEqual([tagA.slug, tagB.slug].sort());
     const filtered = reader.url();
     const keyword = reader.getByRole("searchbox");
@@ -122,15 +122,15 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(reader.getByRole("button", { name: "排版测试", exact: true })).toHaveAttribute("aria-pressed", "true");
     await reader.goto(`${origin}/archive?category=unrecorded-${suffix}`);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(0);
-    await expect(reader.locator(".archive-summary")).toHaveText(/^0 \/ \d+ 篇$/);
+    await expect(reader.locator(".post-year")).toHaveCount(0);
     await reader.getByRole("button", { name: "清除筛选", exact: true }).click();
     await expect(reader).toHaveURL(`${origin}/archive`);
-    await expect(reader.locator(".archive-summary")).toHaveText(/^\d+ \/ \d+ 篇$/);
+    await expect(reader.locator(".post-year").first()).toHaveText(/^\d{4} \(\d+\)$/);
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toHaveCount(0);
     await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
     await filterToggle.click();
     await reader.locator("#archive-panel select[name=order]").selectOption("asc");
-    await expect(reader.locator(".archive-summary")).toHaveText(/^\d+ \/ \d+ 篇$/);
+    await expect(reader.locator(".post-year").first()).toHaveText(/^\d{4} \(\d+\)$/);
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toBeVisible();
     await reader.locator("#archive-panel select[name=order]").selectOption("desc");
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toHaveCount(0);
@@ -142,7 +142,8 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(reader.locator(".archive-summary")).toContainText("读取失败");
     await reader.unroute("**/api/posts?**");
     await reader.getByRole("button", { name: "重试", exact: true }).click();
-    await expect(reader.locator(".archive-summary")).toContainText("0 /");
+    await expect(reader.locator(".archive-summary")).toHaveCount(0);
+    await expect(reader.locator("#archive-list .post-row")).toHaveCount(0);
 
     // Moments: type and Ctrl/⌘ Enter posts at once; an edit in place that fails keeps the text and
     // changes nothing public; "仅自己可见" takes it off the public timeline.
@@ -317,7 +318,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
       }
       await reader.setViewportSize({ width, height: 850 });
       await reader.goto(filtered);
-      await expect(reader.locator(".archive-summary")).toContainText("1 /");
+      await expect(reader.locator(".post-year")).toHaveText(/^\d{4} \(1\)$/);
       expect(await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       await reader.screenshot({ path: artifact(`archive-interactive-${width}.png`), fullPage: true });
     }
