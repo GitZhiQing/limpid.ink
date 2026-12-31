@@ -37,7 +37,7 @@ let envValues: Record<string, string> = { LIMPID_IMAGE: imageTag, APP_URL: origi
 function environment(values: Partial<typeof envValues> = {}) { envValues = { ...envValues, ...values } as typeof envValues; file(`${root}/compose.env`, Object.entries(envValues).map(([key, value]) => `${key}=${value}`).join("\n") + "\n"); }
 environment();
 let overlay: string | null = null, cookie = "", caddyName = "", caddyNetwork = "";
-function compose(args: string[], expected = 0) { return linux(["docker", "compose", "--project-name", project, "--project-directory", repository, "--env-file", `${root}/compose.env`, "-f", `${repository}/compose.yaml`, ...(overlay ? ["-f", overlay] : []), ...args], undefined, expected); }
+function compose(args: string[], expected = 0) { return linux(["docker", "compose", "--project-name", project, "--env-file", `${root}/compose.env`, "-f", `${repository}/deploy/compose.yaml`, ...(overlay ? ["-f", overlay] : []), ...args], undefined, expected); }
 function exec(code: string) { return compose(["exec", "-T", "app", "node", "--input-type=module", "-e", code]); }
 function run(code: string) { return compose(["run", "--rm", "--no-deps", "app", "node", "--input-type=module", "-e", code]); }
 const checks: string[] = [];
@@ -58,7 +58,7 @@ try {
   assert.equal(shape.ReadonlyRootfs, true); assert.ok(shape.CapDrop.includes("ALL"));
   const native = JSON.parse(exec("import Database from 'better-sqlite3'; import sharp from 'sharp'; const db=new Database(process.env.DATABASE_PATH,{readonly:true}); console.log(JSON.stringify({uid:process.getuid(),platform:process.platform,node:process.versions.node,sqlite:db.prepare('SELECT sqlite_version() AS v').get().v,wal:db.pragma('journal_mode',{simple:true}),migrations:db.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get().n,sharp:sharp.versions.sharp,users:db.prepare('SELECT count(*) AS n FROM users').get().n})); db.close();"));
   const developmentTools = JSON.parse(exec("import fs from 'node:fs'; console.log(JSON.stringify(['vitest','typescript','drizzle-kit','@playwright/test'].filter(name=>fs.existsSync('/app/node_modules/'+name))));")); assert.deepEqual(developmentTools, []);
-  assert.equal(native.uid, 1000); assert.equal(native.platform, "linux"); assert.equal(native.wal, "wal"); assert.equal(native.users, 0); assert.ok(native.migrations >= 7);
+  assert.equal(native.uid, 1000); assert.equal(native.platform, "linux"); assert.equal(native.wal, "wal"); assert.equal(native.users, 0); assert.equal(native.migrations, 1);
   // Release metadata: OCI labels on the image, and the same version/commit from /api/health.
   const labels = JSON.parse(linux(["docker", "image", "inspect", imageTag, "--format", "{{json .Config.Labels}}"])) as Record<string, string>;
   assert.equal(labels["org.opencontainers.image.source"], "https://github.com/GitZhiQing/limpid.ink");
@@ -135,7 +135,7 @@ try {
   linux(["docker", "network", "create", caddyNetwork]);
   file(`${root}/Caddyfile`, `{\n\tadmin off\n\tauto_https disable_redirects\n}\nhttps://localhost:8443 {\n\ttls internal\n\treverse_proxy limpid-ink:3000 {\n\t\theader_up X-Limpid-Client-IP {client_ip}\n\t\theader_up X-Limpid-Proxy-Key {env.LIMPID_PROXY_SECRET}\n\t}\n}\n`);
   file(`${root}/caddy.env`, `LIMPID_PROXY_SECRET=${proxySecret}\n`);
-  overlay = `${repository}/compose.caddy.yaml`;
+  overlay = `${repository}/deploy/compose.caddy.yaml`;
   environment({ APP_URL: tlsOrigin, CADDY_NETWORK: caddyNetwork, CADDY_UPSTREAM_ALIAS: "limpid-ink" });
   compose(["config", "--quiet"]);
   compose(["up", "--detach", "--no-build", "--wait", "--wait-timeout", "90"]);

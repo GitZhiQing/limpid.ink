@@ -3,7 +3,8 @@ services:
   app:
     image: ${LIMPID_IMAGE:-limpid-ink:local}
     build:
-      context: .
+      context: ..
+      dockerfile: deploy/Dockerfile
       args:
         LIMPID_REVISION: ${LIMPID_REVISION:-}
     init: true
@@ -51,7 +52,7 @@ services:
         max-file: "3"
 secrets:
   auth_secret:
-    file: ${AUTH_SECRET_SOURCE:-./deploy/secrets/auth-secret}
+    file: ${AUTH_SECRET_SOURCE:-./secrets/auth-secret}
 volumes:
   blog_data:
   blog_backups:

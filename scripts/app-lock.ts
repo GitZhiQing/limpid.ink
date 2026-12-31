@@ -13,7 +13,7 @@ export function runExclusively(usage: string) {
   const result = spawnSync("flock", ["-n", "-E", "75", lock, process.execPath, ...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, LIMPID_LOCK_HELD: lock } });
   if (result.error) { console.error(`无法获取数据目录锁 ${lock}（需要 util-linux 的 flock）。未做任何修改。`); process.exit(1); }
   if (result.status === 75) {
-    console.error(`应用正在运行并持有数据目录锁（${lock}），这个命令需要先停止应用，未做任何修改：\n  docker compose stop app\n  ${usage}\n  docker compose up -d`);
+    console.error(`应用正在运行并持有数据目录锁（${lock}），这个命令需要先停止应用，未做任何修改：\n  docker compose --env-file deploy/compose.env -f deploy/compose.yaml stop app\n  ${usage}\n  docker compose --env-file deploy/compose.env -f deploy/compose.yaml up -d`);
     process.exit(75);
   }
   process.exit(result.status ?? 1);

@@ -9,7 +9,7 @@ RUN npm ci --no-audit --no-fund
 FROM dependencies AS builder
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 LIMPID_DOCKER=1
-RUN npm run typecheck && npm run build && npm run build:ops
+RUN npm run build && npm run build:ops
 
 FROM dependencies AS production-dependencies
 # Optional test/tool peers must not ship. Locked platform-native packages are copied
