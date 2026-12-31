@@ -18,7 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## 项目
 
-Limpid.Ink 是单机部署的 Markdown 博客：Next.js App Router + SQLite。前台、后台、数据、接口和部署规则见 `docs/specification.md`，改了行为要同步更新。界面文字、提交信息和文档用简体中文，代码注释用英文。
+Limpid.Ink 是单机部署的 Markdown 博客：Next.js App Router + SQLite。前台、后台、数据、接口和部署规则见 `docs/specification.md`，发版流程与 Release Notes 约定见 `docs/release.md`，改了行为要同步更新。界面文字、提交信息和文档用简体中文，代码注释用英文。
 
 ## 分支
 

@@ -65,7 +65,7 @@ npm run dev
 
 ## 文档
 
-[部署与运维](docs/deployment.md) · [产品与技术规格](docs/specification.md) · [品牌规范](docs/brand/README.md)
+[部署与运维](docs/deployment.md) · [发布流程](docs/release.md) · [产品与技术规格](docs/specification.md) · [品牌规范](docs/brand/README.md)
 
 ## 许可
 

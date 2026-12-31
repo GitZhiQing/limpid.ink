@@ -1,17 +1,17 @@
 # 部署与运维
 
-写给用 Docker 部署 Limpid.Ink 的人。所有配置都在 `deploy/compose.env`（从 `deploy/compose.env.example` 复制）和 compose 文件里，应用本身不提供部署方面的设置界面。
+写给用 Docker 部署 Limpid.Ink 的人。部署相关文件都在 `deploy/`：Dockerfile、compose 与反向代理 overlay、入口脚本、密钥初始化、配置和反向代理样例。所有配置都在 `deploy/compose.env`（从 `deploy/compose.env.example` 复制）和 compose 文件里，应用本身不提供部署方面的设置界面。
 
 ## 1. 使用发布的镜像
 
 推荐直接使用[发布的镜像](https://github.com/GitZhiQing/limpid.ink/pkgs/container/limpid.ink) `ghcr.io/gitzhiqing/limpid.ink`，支持 linux/amd64 与 linux/arm64。每个版本都经过完整的类型检查、单元测试和浏览器测试后才发布。服务器上不用安装依赖，也不用构建，内存小的机器也能部署。
 
-每次发版会推送三个标签。以 `v0.11.1` 为例：
+每次发版会推送三个标签。以 `v0.16.0` 为例：
 
 | 镜像标签 | 含义 |
 | --- | --- |
-| `0.11.1` | 固定版本，**推荐**。升级和回滚时明确指定版本 |
-| `0.11` | 跟随这个次版本的最新修复 |
+| `0.16.0` | 固定版本，**推荐**。升级和回滚时明确指定版本 |
+| `0.16` | 跟随这个次版本的最新修复 |
 | `latest` | 最新发布 |
 
 `deploy/compose.env.example` 里的 `LIMPID_IMAGE` 已固定到所在版本的镜像。检出哪个版本的仓库，复制出来的配置就指向哪个版本的镜像，compose 文件和镜像自然配套。不建议使用 `latest`：一次 `pull` 可能跨过需要迁移的版本，回滚时也找不到原来的镜像。
@@ -55,7 +55,7 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 1. 在[发布页](https://github.com/GitZhiQing/limpid.ink/releases)选定版本。以下命令在同一个终端执行，`VERSION` 填不带 `v` 的版本号：
 
    ```bash
-   VERSION=0.11.1
+   VERSION=0.16.0
    git clone --branch "v${VERSION}" https://github.com/GitZhiQing/limpid.ink.git
    cd limpid.ink
    ```
@@ -81,8 +81,8 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 4. 拉取镜像并启动：
 
    ```bash
-   docker compose --env-file deploy/compose.env -f compose.yaml pull
-   docker compose --env-file deploy/compose.env -f compose.yaml up -d
+   docker compose --env-file deploy/compose.env -f deploy/compose.yaml pull
+   docker compose --env-file deploy/compose.env -f deploy/compose.yaml up -d
    ```
 
 5. 浏览器打开 `/admin`，创建唯一的作者账号。这个页面先到先得，启动后请立即完成；账号创建后页面关闭，以后从登录页进入。
@@ -92,7 +92,7 @@ LIMPID_BACKUP_VOLUME=/srv/limpid/backups
 忘记密码时在服务器上重设，同时让所有设备退出登录：
 
 ```bash
-docker compose --env-file deploy/compose.env -f compose.yaml exec -it app node ops/admin.mjs reset
+docker compose --env-file deploy/compose.env -f deploy/compose.yaml exec -it app node ops/admin.mjs reset
 ```
 
 ## 5. 接在反向代理后面
@@ -102,11 +102,11 @@ docker compose --env-file deploy/compose.env -f compose.yaml exec -it app node o
 | 位置 | 要写的内容 |
 | --- | --- |
 | `deploy/compose.env` | `APP_URL` 写公开的 HTTPS 地址；`PROXY_SECRET_SOURCE` 指向 proxy-secret 文件；`CADDY_NETWORK` 写 Caddy 所在的 Docker 网络 |
-| 启动命令 | 叠加 `-f compose.caddy.yaml`：它打开可信代理模式、不再向宿主机发布端口、把应用接入 Caddy 的网络 |
+| 启动命令 | 叠加 `-f deploy/compose.caddy.yaml`：它打开可信代理模式、不再向宿主机发布端口、把应用接入 Caddy 的网络 |
 | Caddy | 参考 `deploy/Caddyfile.example`：`reverse_proxy limpid-ink:3000`，并用 `header_up` 带上 `X-Limpid-Client-IP {client_ip}` 和 `X-Limpid-Proxy-Key`；后者的值是 proxy-secret 文件的内容，例如放进 Caddy 的环境变量 `LIMPID_PROXY_SECRET` |
 
 ```bash
-docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.yaml up -d
+docker compose --env-file deploy/compose.env -f deploy/compose.yaml -f deploy/compose.caddy.yaml up -d
 ```
 
 应用只在代理密钥对上时才采用 `X-Limpid-Client-IP`，所以访客伪造这个头没有用。
@@ -140,26 +140,26 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 2. 将解压文件命名为 `dbip-city-lite.mmdb`，放到数据卷根目录 `/app/data/dbip-city-lite.mmdb`，文件需对运行用户（uid 1000）可读。使用命名卷时在项目根目录执行并核对：
 
    ```bash
-   docker compose --env-file deploy/compose.env -f compose.yaml cp ./data/dbip-city-lite.mmdb app:/app/data/dbip-city-lite.mmdb
-   docker compose --env-file deploy/compose.env -f compose.yaml exec app ls -l /app/data/dbip-city-lite.mmdb
+   docker compose --env-file deploy/compose.env -f deploy/compose.yaml cp ./data/dbip-city-lite.mmdb app:/app/data/dbip-city-lite.mmdb
+   docker compose --env-file deploy/compose.env -f deploy/compose.yaml exec app ls -l /app/data/dbip-city-lite.mmdb
    ```
 
-   使用宿主机目录挂载（设置了 `LIMPID_DATA_VOLUME`）时，直接把文件放到宿主机数据根目录，例如 `/srv/limpid/data/dbip-city-lite.mmdb`。上面的 `ls -l` 应能列出文件且其他用户有读权限；没有时执行 `docker compose --env-file deploy/compose.env -f compose.yaml exec -u 0 app chmod 644 /app/data/dbip-city-lite.mmdb`。
+   使用宿主机目录挂载（设置了 `LIMPID_DATA_VOLUME`）时，直接把文件放到宿主机数据根目录，例如 `/srv/limpid/data/dbip-city-lite.mmdb`。上面的 `ls -l` 应能列出文件且其他用户有读权限；没有时执行 `docker compose --env-file deploy/compose.env -f deploy/compose.yaml exec -u 0 app chmod 644 /app/data/dbip-city-lite.mmdb`。
 3. 打开「设置 → 账号与安全 → 登录设备」，公网 IP 前应显示属地（如 `中国香港 103.151.172.34`），表格下方出现“IP 属地仅供参考。数据来自 DB-IP”。更新库时先校验新文件，再完整替换，最多等 60 秒（读库缓存）或重启应用后刷新页面。缺失、损坏、路径放错或无匹配时只保留原 IP，不影响设备退出等操作。数据库按月发布。
 
 数据来自 [DB-IP](https://db-ip.com/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。应用只在展示时做地名中文匹配，不修改原库；使用结果的页面需保留来源链接。离线文件不随仓库、镜像或博客备份分发。
 
 ## 6. 升级与迁移
 
-先查看目标版本的发布说明。`v0.11.0` 新增评论表，早于该版本的站点升级时需要迁移；`v0.11.0` 升到 `v0.11.1` 无需再次迁移。已有站点保持 `LIMPID_INITIALIZE_DATABASE=0`，它只用于在空数据卷上首次建库。
+先查看目标版本的发布说明，以「升级提示」里的“数据库迁移”一行为准。迁移基线收拢后的版本（v0.17.0 起）把历史迁移合并成单一基线：从 v0.16.0 升级只需显式执行一次迁移确认，应用只登记基线记录，不改写业务数据；v0.16.0 之前的数据库请先升级到 v0.16.0，再升级到 v0.17.0 或更高版本。已有站点保持 `LIMPID_INITIALIZE_DATABASE=0`，它只用于在空数据卷上首次建库。
 
 1. 在后台「设置 → 备份与导出」点「立即备份」，等待校验通过。若设置尚未保存，先保存或撤销。
-2. 检出目标版本（例如 `git fetch --tags && git checkout v0.11.1`），对照新版 `deploy/compose.env.example` 补齐新增配置，不要覆盖已有的 `deploy/compose.env`。
+2. 检出目标版本（例如 `git fetch --tags && git checkout v0.16.0`），对照新版 `deploy/compose.env.example` 补齐新增配置，不要覆盖已有的 `deploy/compose.env`。
 3. 把 `deploy/compose.env` 里 `LIMPID_IMAGE` 的版本号改成新版本，然后：
 
    ```bash
-   docker compose --env-file deploy/compose.env -f compose.yaml pull
-   docker compose --env-file deploy/compose.env -f compose.yaml up -d
+   docker compose --env-file deploy/compose.env -f deploy/compose.yaml pull
+   docker compose --env-file deploy/compose.env -f deploy/compose.yaml up -d
    ```
 
 旧镜像会留在本机，回滚时把版本号改回去、恢复配套的数据即可；镜像和数据要配套，不要混用。
@@ -172,9 +172,9 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 - 停掉应用后单独执行：
 
   ```bash
-  docker compose --env-file deploy/compose.env -f compose.yaml stop app
-  docker compose --env-file deploy/compose.env -f compose.yaml run --rm app node ops/migrate.mjs
-  docker compose --env-file deploy/compose.env -f compose.yaml up -d
+  docker compose --env-file deploy/compose.env -f deploy/compose.yaml stop app
+  docker compose --env-file deploy/compose.env -f deploy/compose.yaml run --rm app node ops/migrate.mjs
+  docker compose --env-file deploy/compose.env -f deploy/compose.yaml up -d
   ```
 
 应用运行时持有数据目录锁（`/app/data/.app.lock`）。迁移命令拿不到这把锁时会拒绝执行并提示先停机，用 `run` 还是 `exec` 都一样；第二个应用实例也会因此拒绝启动并说明原因（退出码 75）。
@@ -191,7 +191,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 查看历史、单独校验、导出完整副本和恢复均在服务器执行，不需要原站后台能打开。容器里用 `node ops/backup.mjs <操作>`：
 
 ```bash
-docker compose --env-file deploy/compose.env -f compose.yaml exec app node ops/backup.mjs create
+docker compose --env-file deploy/compose.env -f deploy/compose.yaml exec app node ops/backup.mjs create
 ```
 
 | 操作 | 作用 |
@@ -214,7 +214,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml exec app node ops/b
 - 发布镜像带有 OCI 标签 `org.opencontainers.image.version` 和 `org.opencontainers.image.revision`。检查当前运行的镜像：
 
   ```bash
-  docker compose --env-file deploy/compose.env -f compose.yaml images app
+  docker compose --env-file deploy/compose.env -f deploy/compose.yaml images app
   ```
 
   需要查看完整标签时，用上面列出的镜像 ID 执行 `docker image inspect 镜像ID --format '{{json .Config.Labels}}'`。
@@ -239,5 +239,5 @@ LIMPID_REVISION=<git rev-parse HEAD 的输出>
 启动时加上 `--build`：
 
 ```bash
-docker compose --env-file deploy/compose.env -f compose.yaml up -d --build
+docker compose --env-file deploy/compose.env -f deploy/compose.yaml up -d --build
 ```
