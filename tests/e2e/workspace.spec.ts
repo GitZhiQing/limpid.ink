@@ -22,15 +22,12 @@ test("分类目录筛选、同屏切换文章、行操作即时生效可撤销�
   await expect(sidebar.locator(".lk-rail-nav a")).toHaveText(["文章", "小记", "数据", "评论", "分类与标签", "素材", "回收站"]);
   await expect(sidebar.locator(".lk-rail-bottom a")).toHaveText(["设置"]);
   await sidebar.getByRole("link", { name: "分类与标签", exact: true }).click();
-  const directory = page.locator(".lk-directory-list");
-  await directory.getByRole("link", { name: new RegExp(`^三栏${suffix}`) }).click();
-  await expect(page.locator(".lk-directory-preview h2")).toContainText(`三栏${suffix}`);
-  const activeCategory = directory.locator(".lk-side-link[aria-current=page]");
-  await expect(activeCategory).toHaveCSS("box-shadow", "none");
-  // Selected rows use a low-opacity accent tint rather than the old fixed pale blue.
-  await expect.poll(() => activeCategory.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(page.locator(".lk-directory-post")).toHaveCount(2);
-  await page.getByRole("link", { name: "在文章页筛选" }).click();
+  const directory = page.getByLabel("分类目录");
+  const categoryRow = directory.locator(`[data-category="${category.id}"]`);
+  await expect(categoryRow).toContainText(`三栏${suffix}`);
+  await expect(categoryRow.locator(".lk-num")).toHaveText(["1", "2"]);
+  await categoryRow.getByRole("button", { name: `分类“三栏${suffix}”的操作`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "查看文章" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/posts\\?category=columns-${suffix}$`));
   const list = page.getByRole("navigation", { name: "文章列表" });
   await expect(list.getByRole("heading", { level: 2 })).toContainText(`三栏${suffix}`);

@@ -17,7 +17,7 @@ test("备份接口保留访问限制，网页只提供时间和创建操作", as
   expect(read.status()).toBe(401); expect(read.headers()["cache-control"]).toContain("no-store");
   expect((await request.post("/api/admin/backups", { headers: sameOrigin, data: { action: "create" } })).status()).toBe(401);
   expect((await request.post("/api/admin/maintenance", { headers: sameOrigin, data: { action: "check" } })).status()).toBe(401);
-  const page = await request.get("/admin/settings/maintenance", { maxRedirects: 0 });
+  const page = await request.get("/admin/settings", { maxRedirects: 0 });
   expect(page.status()).toBe(307); expect(page.headers().location).toBe("/admin/login");
   expect((await request.post("/api/admin/backups", { headers: { Origin: "https://elsewhere.example" }, data: { action: "create" } })).status()).toBe(403);
   expect((await request.get("/data/backups/manifest.json")).status()).toBe(404);
@@ -33,9 +33,9 @@ test("备份接口保留访问限制，网页只提供时间和创建操作", as
 test("设置分段：旧入口、自动保存、导出和备份失败重试", async ({ page, context }) => {
   await session(context);
   for (const [from, to] of [
-    ["/admin/maintenance?tab=sessions", "/admin/settings/account#sessions"],
-    ["/admin/settings/sessions", "/admin/settings/account#sessions"],
-    ...["/admin/maintenance", "/admin/maintenance?tab=audit", "/admin/settings/maintenance#checks", "/admin/settings/checks", "/admin/settings/audit", "/admin/settings/backups?item=x"].map(from => [from, "/admin/settings/backup#data"])
+    ["/admin/maintenance?tab=sessions", "/admin/settings#sessions"],
+    ["/admin/settings/sessions", "/admin/settings#sessions"],
+    ...["/admin/maintenance", "/admin/maintenance?tab=audit", "/admin/settings/maintenance#checks", "/admin/settings/checks", "/admin/settings/audit", "/admin/settings/backups?item=x"].map(from => [from, "/admin/settings#data"])
   ]) {
     await page.goto(from); await expect(page).toHaveURL(origin + to);
   }

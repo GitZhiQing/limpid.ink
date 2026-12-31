@@ -52,7 +52,7 @@ test("设置自动保存：停顿和失焦保存，网络失败可重试，其�
     await title.fill("本地冲突修改");
     await title.blur();
     await expect(toast).toContainText("另一个窗口更新");
-    await toast.getByRole("link", { name: "重新加载", exact: true }).click();
+    await toast.getByRole("button", { name: "重新加载", exact: true }).click();
     await expect(toast).toHaveCount(0);
     await expect(title).toHaveValue("等待重试的标题");
     await expect(description).toHaveValue("另一个窗口写入");

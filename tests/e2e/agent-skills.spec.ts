@@ -18,8 +18,8 @@ test("Agent Skills：开启即生效，创建一次性密钥、安装提示词�
   const publicMomentData = await publicMoment.json(), privateMomentData = await privateMoment.json();
 
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
-  await page.goto("/admin/settings/agent");
-  await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["Agent Skills"]);
+  await page.goto("/admin/settings#settings-agent");
+  await expect(page.locator("#settings-agent").getByRole("heading", { level: 2 })).toHaveText("Agent Skills");
   const toggle = page.getByRole("switch", { name: "允许 Agent 访问" });
   await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
   await expect(toggle).not.toBeChecked();

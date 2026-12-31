@@ -16,14 +16,15 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     expect((await anonymous.request.post(`${origin}/api/admin/moments`, { headers: { Origin: origin }, data: { id: randomUUID(), text: "不应写入" } })).status()).toBe(401);
     // Category management lives on its own page, not in the primary navigation.
     await page.goto("/admin/categories");
-    const sidebar = page.locator(".lk-directory");
+    const directory = page.getByLabel("分类目录");
     await page.getByRole("button", { name: "新建分类" }).click();
-    await auditFocus(page, "目录新建分类", sidebar.locator(".lk-side-new-category"));
-    await sidebar.getByRole("textbox", { name: "新分类名称" }).fill("随笔管理测试");
-    await sidebar.getByRole("textbox", { name: "新分类网址名" }).fill(`essay-${suffix}`);
-    await sidebar.getByRole("textbox", { name: "新分类网址名" }).press("Enter");
-    await expect(sidebar.getByRole("link", { name: /^随笔管理测试/ })).toBeVisible();
+    await auditFocus(page, "目录新建分类", page.locator(".lk-taxonomy-new-category"));
+    await directory.getByRole("textbox", { name: "新分类名称" }).fill("随笔管理测试");
+    await directory.getByRole("textbox", { name: "新分类网址名" }).fill(`essay-${suffix}`);
+    await directory.getByRole("textbox", { name: "新分类网址名" }).press("Enter");
     const category = (await (await context.request.get("/api/admin/taxonomy")).json()).categories.find((item: { slug: string }) => item.slug === `essay-${suffix}`);
+    const categoryRow = () => directory.locator(`[data-category="${category.id}"]`);
+    await expect(categoryRow()).toContainText("随笔管理测试");
     const tagA = await (await context.request.post("/api/admin/taxonomy", { headers: { Origin: origin }, data: { kind: "tag", name: "文字测试", slug: `text-${suffix}` } })).json();
     const tagB = await (await context.request.post("/api/admin/taxonomy", { headers: { Origin: origin }, data: { kind: "tag", name: "排版测试", slug: `type-${suffix}` } })).json();
     const postIds: string[] = [];
@@ -35,18 +36,19 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     }
     // A category in use cannot be deleted.
     expect((await context.request.delete(`/api/admin/taxonomy/${category.id}`, { headers: { Origin: origin }, data: { kind: "category" } })).status()).toBe(409);
-    // Double-click renames in place; the address stays; the toast offers undo.
+    // Clicking a name renames in place; the address stays; the toast offers undo.
     await page.reload();
-    await sidebar.getByRole("link", { name: /^随笔管理测试/ }).dblclick();
-    await sidebar.getByRole("textbox", { name: "分类名称" }).fill("随笔新名称");
-    await sidebar.getByRole("textbox", { name: "分类名称" }).press("Enter");
+    await categoryRow().getByRole("button", { name: "随笔管理测试", exact: true }).click();
+    await directory.getByRole("textbox", { name: "分类名称" }).fill("随笔新名称");
+    await directory.getByRole("textbox", { name: "分类名称" }).press("Enter");
     await expect(page.locator(".lk-toast")).toContainText("已改名为“随笔新名称”");
-    await expect(sidebar.getByRole("link", { name: /^随笔新名称/ })).toContainText("3");
+    await expect(categoryRow()).toContainText("随笔新名称");
+    await expect(categoryRow().locator(".lk-num").first()).toHaveText("3");
     const renamed = (await (await context.request.get("/api/admin/taxonomy?full=1")).json()).categories.find((item: { id: string }) => item.id === category.id);
     expect(renamed.slug).toBe(`essay-${suffix}`); expect(renamed.name).toBe("随笔新名称");
     // The ⋯ menu says why it cannot be deleted.
-    await sidebar.getByRole("link", { name: /^随笔新名称/ }).hover();
-    await sidebar.getByRole("button", { name: "分类“随笔新名称”的操作", exact: true }).click();
+    await categoryRow().hover();
+    await categoryRow().getByRole("button", { name: "分类“随笔新名称”的操作", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /^删除（3 篇在用）/ })).toHaveAttribute("data-disabled", "");
     await page.keyboard.press("Escape");
     // The old combined page leads to the tag table, which lists the tags with their counts.
@@ -223,23 +225,23 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     } finally { await noJS.close(); }
 
     const originalSettings = await (await context.request.get("/api/admin/settings")).json();
-    // Settings is one destination with top tabs; account and backups are sections inside it.
+    // Settings is one page with a sticky directory; account and backups are sections inside it.
     await page.goto("/admin/settings");
-    await expect(page).toHaveURL(/\/admin\/settings\/site$/);
+    await expect(page).toHaveURL(/\/admin\/settings$/);
     await expect(page.locator(".lk-settings-nav")).toHaveCount(0);
     await expect(page.locator(".lk-rail").getByRole("link", { name: "账号与安全" })).toHaveCount(0);
     await expect(page.locator(".lk-rail-bottom").getByRole("link", { name: "设置" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("navigation", { name: "设置分段" }).getByRole("link", { name: "站点" })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["基本信息", "互动与访问"]);
+    await expect(page.getByRole("navigation", { name: "设置目录" }).getByRole("link", { name: "站点" })).toHaveAttribute("aria-current", "location");
+    await expect(page.locator(".settings-form").getByRole("heading", { level: 2 })).toHaveText(["站点", "写作与首页", "Agent Skills", "备份与导出", "账号与安全"]);
     await expect(page.locator("#settings-aboutMarkdown")).toHaveCount(0);
     await expect(page.locator(".save-bar, .management-save-status")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");
     await expect(page.locator(".lk-toast")).toContainText("设置已保存");
     expect((await (await context.request.get("/api/admin/settings")).json()).values.title).toBe("Limpid.Ink 测试");
-    // Writing and home settings live on their own top tab; every pinned article goes on the home page.
-    await page.getByRole("navigation", { name: "设置分段" }).getByRole("link", { name: "写作与首页" }).click();
-    await expect(page).toHaveURL(/\/admin\/settings\/writing$/);
+    // Writing and home settings share the second section; every pinned article goes on the home page.
+    await page.getByRole("navigation", { name: "设置目录" }).getByRole("link", { name: "写作与首页" }).click();
+    await expect(page).toHaveURL(/\/admin\/settings#settings-writing$/);
     const strict = page.locator("#writing").getByRole("switch", { name: "严格换行", exact: true });
     await expect(strict).toBeVisible();
     await expect(strict).not.toBeChecked();
@@ -255,7 +257,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect.poll(async () => (await (await context.request.get("/api/admin/settings")).json()).values.homeRecentCount).toBe(originalCount);
     // The old addresses of the home and about pages lead to their sections.
     await page.goto("/admin/settings/home");
-    await expect(page).toHaveURL(/\/admin\/settings\/writing#home$/);
+    await expect(page).toHaveURL(/\/admin\/settings#home$/);
     await page.goto("/admin/settings/about");
     await expect(page).toHaveURL(/\/admin\/posts\/about$/);
     await expect(page.locator(".lk-about-title")).toHaveText("关于");
@@ -279,10 +281,10 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     const ownerEmail = owner.email, ownerPassword = owner.password;
     expect((await anonymous.request.get(`${origin}/api/admin/account`)).status()).toBe(401);
     await page.goto("/admin/account");
-    await expect(page).toHaveURL(/\/admin\/settings\/account$/);
+    await expect(page).toHaveURL(/\/admin\/settings#settings-account$/);
     await expect(page.locator(".account-current")).toContainText(ownerEmail);
     // The signed-in devices are part of the account page.
-    await expect(page.locator("#sessions").getByRole("heading", { name: "登录设备", level: 2 })).toBeVisible();
+    await expect(page.locator("#sessions").getByRole("heading", { name: "登录设备", level: 3 })).toBeVisible();
     await expect(page.locator(".session-table")).toContainText("当前设备");
     const emailSection = page.locator("form", { has: page.getByRole("heading", { name: "登录邮箱" }) });
     await emailSection.getByRole("textbox", { name: "新邮箱", exact: true }).fill(`renamed-${suffix}@example.test`);
