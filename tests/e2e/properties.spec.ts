@@ -41,6 +41,8 @@ test("属性行：分类数字键、标签行内输入与防重复、网址自�
   await expect(pin).toBeChecked();
   await pin.uncheck();
   await page.keyboard.press("Escape");
+  await expect(page.locator(".lk-post-options")).toHaveCount(0);
+  await expect(options).toBeFocused();
 
   // Tab from the title reaches the category; digits pick by position, 0 clears.
   await title.press("Tab");
