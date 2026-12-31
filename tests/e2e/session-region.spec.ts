@@ -54,13 +54,13 @@ test("登录设备：读取失败可重试，多设备和过期记录按需展�
   await page.goto("/admin/settings/account#sessions");
   const devices = page.locator("#sessions");
   await devices.getByRole("button", { name: "重试" }).click();
-  const rows = devices.locator("tbody tr");
+  const rows = devices.locator(".session-table-body .session-row");
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("当前设备");
   await expect(devices.getByRole("button", { name: "让其他设备全部退出" })).toBeEnabled();
-  await devices.getByRole("button", { name: /包括已过期/ }).click();
-  await expect(rows).toHaveCount(3);
-  await expect(rows.last()).toContainText("已过期");
+  await devices.getByRole("button", { name: /已过期/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("已过期");
   await expect(devices.getByRole("link", { name: "DB-IP" })).toHaveCount(0);
   expect(await devices.evaluate(section => section.scrollWidth <= section.clientWidth + 1)).toBe(true);
   await devices.getByRole("button", { name: /登录中/ }).click();
