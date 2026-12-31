@@ -15,15 +15,8 @@
 .lk-app:has(.article-workspace[data-focus="true"]) > .lk-rail, .lk-posts:has(.article-workspace[data-focus="true"]) > .lk-list { display: none; }
 .lk-posts:has(.article-workspace[data-focus="true"]) { grid-template-columns: minmax(0, 1fr); min-height: 100dvh; }
 
-/* The split view needs the width: below 1760px the article list steps aside while it is on;
-   the edit and preview views bring it back. */
-@media (max-width: 1759px) {
-  .lk-posts:has(.editor-body[data-mode="split"]) { grid-template-columns: minmax(0, 1fr); }
-  .lk-posts:has(.editor-body[data-mode="split"]) > .lk-list { display: none; }
-}
-
 /* Keep the view switch centered until the controls actually need the space. */
-.editor-command-bar { flex: none; display: flex; align-items: center; min-height: 52px; padding: 8px 20px; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
+.editor-command-bar { flex: none; display: flex; align-items: center; min-height: 52px; padding: 6px 20px; border-bottom: 1px solid var(--lk-line); background: var(--lk-paper); }
 .editor-bar { --tool-size: max(32px, var(--control-sm)); display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 12px; width: 100%; min-width: 0; }
 .editor-breadcrumb, .editor-crumb { grid-column: 1; justify-self: start; }
 .editor-breadcrumb { display: none; align-items: center; margin-left: -8px; }
@@ -49,9 +42,6 @@
 .save-status { margin-right: 8px; color: var(--lk-muted); font-size: 12px; }
 .save-status:is([data-state="dirty"], [data-state="saving"]) .icon { color: var(--lk-warn); }
 .save-status.error, .save-status.error .icon { color: var(--lk-danger); }
-.editor-public-link { position: relative; min-height: var(--tool-size); margin-left: 12px; gap: 3px; }
-.editor-public-link::before { content: ""; position: absolute; left: -7px; top: 50%; transform: translateY(-50%); width: 1px; height: 14px; background: var(--lk-line-2); }
-.editor-public-link .icon.external { width: 16px; height: 16px; margin: 0; opacity: 1; }
 .editor-actions .editor-focus-exit { margin-right: 10px; }
 
 /* One line under the bar for what needs attention: a failed save, a conflict, a local copy. */
@@ -347,6 +337,13 @@
 .editor-body[data-mode="edit"] .lk-title-field { margin-bottom: 8px; }
 .editor-body[data-mode="edit"] .cm-quiet-mark { font-size: 0 !important; letter-spacing: 0; }
 .editor-body[data-mode="edit"] .cm-line.cm-heading-line { padding-top: .6em; }
+
+/* In split view the source uses the public reading scale so both panes read at the same size. */
+.editor-body[data-mode="split"] { --source-h1-size: 18px; --source-h2-size: 18px; --source-h3-size: 16px; }
+.editor-body[data-mode="split"] .markdown-editor .cm-editor { font-size: 15px; }
+.editor-body[data-mode="split"] .markdown-editor .cm-scroller { line-height: 1.8; }
+.editor-body[data-mode="split"] .lk-title { font: 600 22px/1.35 var(--font-sans); letter-spacing: -.01em; }
+.editor-body[data-mode="split"] .lk-meta { font-size: 12px; }
 .cm-format-strike { text-decoration: line-through; }
 .lk-block-tools { display: flex; align-items: center; position: absolute; left: 3px; height: 30px; z-index: 3; color: var(--lk-muted); }
 .lk-block-tools button { display: grid; place-items: center; width: 23px; height: 26px; padding: 0; border-radius: 4px; color: inherit; }
@@ -362,10 +359,7 @@
 @container writing (max-width: 620px) {
   .editor-body[data-mode="edit"] { --source-pad: 20px; }
   .editor-body[data-mode="edit"] .lk-heading { padding-top: 24px; padding-bottom: 14px; }
-  .lk-block-tools, .editor-actions .editor-focus-exit, .editor-public-link span { display: none; }
-  .editor-public-link { width: var(--tool-size); margin-left: 8px; }
-  .editor-public-link::before { left: -4px; }
-  .editor-public-link .icon.external { width: 20px; height: 20px; }
+  .lk-block-tools, .editor-actions .editor-focus-exit { display: none; }
   .save-status { margin-right: 4px; }
   .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

@@ -123,8 +123,6 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
     await expect(page.locator(".lk-about-title")).toHaveText("关于");
     await expect(page.getByRole("textbox", { name: "文章标题" })).toHaveCount(0);
     const bar = page.locator(".editor-bar");
-    const publicLink = bar.getByRole("link", { name: "查看公开版" });
-    await expect(publicLink).toHaveAttribute("href", "/about");
     await expect(bar.locator(".editor-published")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(bar.getByTestId("save-status")).toHaveCSS("position", "absolute");
     const centerOffset = await bar.evaluate(element => {
@@ -133,6 +131,7 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
     });
     expect(centerOffset).toBeLessThanOrEqual(1);
     await page.getByRole("button", { name: "更多操作" }).click();
+    await expect(page.getByRole("menuitem", { name: "查看关于页" })).toHaveAttribute("href", "/about");
     await expect(page.getByRole("menuitem", { name: /撤回|移到回收站|版本历史/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await body.click(); await body.press("ControlOrMeta+a"); await page.keyboard.insertText(markdown);
@@ -166,9 +165,9 @@ test("固定关于页：复用文章工作区，草稿私有，更新后只改�
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 720 });
       await expect(body).toContainText(tag);
-      await expect(publicLink).toBeVisible();
-      await expect(publicLink.locator("span")).toBeHidden();
-      await expect(publicLink).toHaveCSS("width", "44px");
+      await page.getByRole("button", { name: "更多操作" }).click();
+      await expect(page.getByRole("menuitem", { name: "查看关于页" })).toBeVisible();
+      await page.keyboard.press("Escape");
       expect(await bar.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     }

@@ -124,7 +124,7 @@ test("选区工具条、/ 菜单、撤销重做、查找替换和专注模式使
   await page.getByRole("button", { name: "分栏", exact: true }).click();
   const editor = page.locator(".cm-content");
   await expect(editor).toHaveText(initialMarkdown);
-  expect(await editor.evaluate(element => getComputedStyle(element).fontSize)).toBe("16px");
+  expect(await editor.evaluate(element => getComputedStyle(element).fontSize)).toBe("15px");
   // There is no fixed toolbar any more.
   await expect(page.getByRole("toolbar", { name: "Markdown 格式工具" })).toHaveCount(0);
   // Ctrl/⌘ S still saves at once, wherever focus is.
@@ -216,8 +216,8 @@ test("选区工具条、/ 菜单、撤销重做、查找替换和专注模式使
   await editor.press("ControlOrMeta+k");
   await editor.pressSequentially("https://example.test");
   expect(await savedSource()).toContain("](https://example.test)");
-  // The split view sets the article list aside below 1760px; the edit view brings it back.
-  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeHidden();
+  // Switching to split keeps the article list beside the editor instead of entering focus mode.
+  await expect(page.getByRole("navigation", { name: "文章列表" })).toBeVisible();
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   const beforeFocus = await editor.innerText();
   // Focus mode (⋯ or Ctrl/⌘ \) hides the sidebar and the article list; Esc or the shortcut brings them back.

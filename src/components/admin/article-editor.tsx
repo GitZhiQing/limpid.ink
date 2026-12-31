@@ -510,6 +510,7 @@ export function ArticleEditor(props: EditorProps) {
     label: commentsEnabled ? "关闭本文评论" : "开启本文评论", hint: settings.data && !settings.data.values.commentsEnabled ? "全站已关闭" : undefined,
     disabled: toggleComments.isPending, onSelect: () => toggleComments.mutate(!commentsEnabled)
   });
+  if (!isAbout && publishedNow) more.push({ kind: "link", label: "查看公开版", href: publicHref, external: true });
   if (publishedNow) more.push({ label: "复制公开链接", onSelect: () => { void navigator.clipboard?.writeText(new URL(publicHref, location.origin).href).then(() => toast.show({ message: "已复制公开链接" })); } });
   if (!isAbout) more.push({ kind: "separator" }, publishedNow
     ? { label: "撤回", tone: "danger", disabled: busy || composing, onSelect: () => void run("unpublish") }
@@ -534,12 +535,9 @@ export function ArticleEditor(props: EditorProps) {
             <Icon name={saveProblem ? "warning" : saving ? "clock" : "check"} />
             <span className="save-label">{savingLabel}</span>{savingLabel === "已保存" && <span className="sr-only">到 SQLite</span>}
           </span>
-          {primary.quiet ? <>
-            <button type="button" className="editor-published" disabled title="公开版就是当前草稿"><Icon name="check" />{primary.label}</button>
-            <a className="lk-nav editor-public-link" href={publicHref} target="_blank" rel="noopener" aria-label="查看公开版" title="查看公开版">
-              <span>查看公开版</span><Icon name="external" className="external" />
-            </a>
-          </> : <button type="button" className="btn btn-primary" title={article.status === "changed" ? "有未发布的修改" : undefined}
+          {primary.quiet
+            ? <button type="button" className="editor-published" disabled title="公开版就是当前草稿"><Icon name="check" />{primary.label}</button>
+            : <button type="button" className="btn btn-primary" title={article.status === "changed" ? "有未发布的修改" : undefined}
             disabled={primary.disabled || busy || composing || saveState === "conflict"} onClick={() => void run("publish")}>{primary.label}</button>}
           <Menu label="文章操作" items={more} trigger={<button type="button" className="lk-icon-button editor-more-button" aria-label="更多操作" title="更多操作"><Icon name="more" /></button>} />
         </div>

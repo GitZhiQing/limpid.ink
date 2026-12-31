@@ -51,9 +51,9 @@ export const cjkEmphasis: MarkdownConfig = {
 
 const marks = "var(--editor-marker)";
 const sourceHighlight = HighlightStyle.define([
-  { tag: tags.heading1, fontSize: "24px", fontWeight: "600", color: "var(--color-ink)" },
-  { tag: tags.heading2, fontSize: "20px", fontWeight: "600", color: "var(--color-ink)" },
-  { tag: tags.heading3, fontSize: "18px", fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.heading1, fontSize: "var(--source-h1-size, 24px)", fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.heading2, fontSize: "var(--source-h2-size, 20px)", fontWeight: "600", color: "var(--color-ink)" },
+  { tag: tags.heading3, fontSize: "var(--source-h3-size, 18px)", fontWeight: "600", color: "var(--color-ink)" },
   { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "600", color: "var(--color-ink)" },
   { tag: tags.strong, fontWeight: "600", color: "var(--color-ink)" },
   { tag: tags.emphasis, fontStyle: "italic" },
