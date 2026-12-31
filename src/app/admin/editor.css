@@ -240,7 +240,7 @@
 .lk-slug-label, .lk-pin-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lk-slug-label strong, .lk-pin-toggle strong { font-size: 14px; font-weight: 550; }
 .lk-slug-mode, .lk-slug-note, .lk-pin-toggle small { display: block; color: var(--lk-muted); font-size: 12px; }
-.lk-slug-value, .lk-slug-editing { display: flex; align-items: center; min-width: 0; min-height: var(--control-md); padding: 0 9px; border: 2px solid transparent; border-radius: 4px; background: var(--lk-field); font: 13px/1.5 var(--font-mono); }
+.lk-slug-value, .lk-slug-editing { display: flex; align-items: center; min-width: 0; min-height: var(--control-md); padding: 0 9px; border: 2px solid transparent; border-radius: var(--radius-field); background: var(--lk-field); font: 13px/1.5 var(--font-mono); }
 .lk-slug-value .icon { margin-left: 8px; font-size: 14px; color: var(--lk-muted); }
 .lk-slug-value:hover { background: var(--lk-hover); }
 .lk-slug-value:hover .icon, .lk-slug-apply, .lk-slug-auto { color: var(--lk-link); }

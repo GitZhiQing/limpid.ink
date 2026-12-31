@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PLACE_COOKIE } from "@/lib/admin-place";
 import { Icon } from "../../icon";
-import { ThemeMenu } from "../../ui/theme-menu";
+import { ThemeToggle } from "../../ui/theme-toggle";
 import { bottomNav, contentNav, navGroups, navItems, navKeyForPath, primaryNav, type NavItem } from "./navigation";
 import { useNewArticle } from "./new-article";
 
@@ -67,7 +67,7 @@ export function Sidebar() {
       </nav>
       <div className="lk-rail-bottom">
         <div className="lk-rail-bottom-item">
-          <ThemeMenu className="lk-rail-theme" />
+          <ThemeToggle className="lk-rail-theme" />
           <span className="lk-rail-tip" aria-hidden="true">主题</span>
         </div>
         <RailLink item={navItems.settings} current={current === "settings"} />
@@ -101,7 +101,7 @@ export function Sidebar() {
           </nav>
           <div className="lk-sheet-foot">
             <span>主题</span>
-            <ThemeMenu className="lk-sheet-theme" />
+            <ThemeToggle className="lk-sheet-theme" />
           </div>
         </Dialog.Content>
       </Dialog.Portal>
