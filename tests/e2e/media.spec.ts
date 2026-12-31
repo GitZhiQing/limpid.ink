@@ -111,8 +111,11 @@ test("真实媒体上传、文章图组、小记排序、公开权限与安全�
     await expect(imagePop.getByRole("button", { name: "居中" })).toHaveAttribute("aria-pressed", "true");
     await imagePop.getByRole("button", { name: "50%", exact: true }).click();
     await expectPlacement(page.locator(".preview-shell .figure.align-center"), 50, "center");
+    const beforeAlign = (await imagePop.boundingBox())!;
     await imagePop.getByRole("button", { name: "居左" }).click();
     await expectPlacement(page.locator(".preview-shell .figure.align-left"), 50, "left");
+    // Rewriting the image line replaces its thumbnail; the open card must stay anchored to it.
+    await expect.poll(async () => { const box = (await imagePop.boundingBox())!; return Math.max(Math.abs(box.x - beforeAlign.x), Math.abs(box.y - beforeAlign.y)); }).toBeLessThanOrEqual(2);
     await imagePop.getByRole("button", { name: "居右" }).click();
     await widthField.fill("63");
     await widthField.press("Enter");

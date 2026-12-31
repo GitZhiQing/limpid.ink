@@ -13,7 +13,7 @@ import { AnchoredPopover } from "../ui/popover";
    layout applies at once; the text fields apply on Enter or when the popover closes. Each change is
    one step of the editor's undo. */
 
-export type ImageTarget = { line: number; anchor: HTMLElement };
+export type ImageTarget = { line: number; anchor: HTMLElement; rect: DOMRect };
 const alignments = [
   { value: "left", label: "居左", icon: "alignLeft" },
   { value: "center", label: "居中", icon: "alignCenter" },
@@ -133,12 +133,15 @@ function ImageForm({ view, number, close }: { view: EditorView; number: number; 
 
 export function ImagePopover({ view, target, onClose }: { view: EditorView | null; target: ImageTarget | null; onClose: () => void }) {
   if (!view) return null;
-  // The thumbnail is redrawn when its line changes; then the end of the line stands in for it.
+  // The thumbnail is redrawn when its line changes; find the current one by line so the card
+  // stays attached instead of jumping to a stale line-end coordinate.
   const anchor = () => {
     if (!target) return new DOMRect();
+    const thumb = view.dom.querySelector<HTMLElement>(`.cm-image-thumb[data-line="${target.line}"]`);
+    if (thumb) return thumb.getBoundingClientRect();
     if (target.anchor.isConnected) return target.anchor.getBoundingClientRect();
     const end = target.line <= view.state.doc.lines ? view.coordsAtPos(view.state.doc.line(target.line).to) : null;
-    return end ? new DOMRect(end.left, end.top, 1, end.bottom - end.top) : new DOMRect();
+    return end ? new DOMRect(end.left, end.top, 1, end.bottom - end.top) : target.rect;
   };
   return <AnchoredPopover open={!!target} onOpenChange={open => { if (!open) onClose(); }} closed={() => view.focus()} label="图片的排版和说明" className="lk-image-pop"
     anchor={anchor} within={view.scrollDOM} align="end">

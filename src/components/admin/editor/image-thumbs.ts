@@ -16,12 +16,13 @@ function thumbnail(src: string) {
 }
 
 class Thumb extends WidgetType {
-  constructor(readonly src: string, readonly alt: string, readonly open: OpenImage) { super(); }
-  eq(other: Thumb) { return other.src === this.src && other.alt === this.alt; }
+  constructor(readonly src: string, readonly alt: string, readonly line: number, readonly open: OpenImage) { super(); }
+  eq(other: Thumb) { return other.src === this.src && other.alt === this.alt && other.line === this.line; }
   toDOM(view: EditorView) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "cm-image-thumb";
+    button.dataset.line = String(this.line);
     button.setAttribute("aria-label", `调整图片${this.alt ? `“${this.alt}”` : ""}的排版和说明`);
     button.title = "调整图片对齐、宽度和说明";
     const image = document.createElement("img");
@@ -48,7 +49,7 @@ function build(view: EditorView, open: OpenImage) {
       if (start.startsWith("![") || start.startsWith("::image{")) {
         const image = parseImageLine(line.text);
         const src = image && thumbnail(image.src);
-        if (src) builder.add(line.to, line.to, Decoration.widget({ widget: new Thumb(src, image.alt, open), side: 1 }));
+        if (src) builder.add(line.to, line.to, Decoration.widget({ widget: new Thumb(src, image.alt, line.number, open), side: 1 }));
       }
       position = line.to + 1;
     }

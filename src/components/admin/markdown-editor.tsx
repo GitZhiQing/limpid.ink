@@ -53,7 +53,7 @@ export default function MarkdownEditor({ value, onChange, onComposition, onUploa
         history(), markdown({ extensions: cjkEmphasis }), styledSource, drawSelection(), highlightActiveLine(), highlightSpecialChars(),
         EditorView.lineWrapping, highlightSelectionMatches(), search({ top: true, createPanel: compactSearchPanel }),
         imageUploads(pending => { setUploading(pending); callbacks.current.onUploads?.(pending); }),
-        imageThumbs((number, anchor) => setImage({ line: number, anchor })),
+        imageThumbs((number, anchor) => setImage({ line: number, anchor, rect: anchor.getBoundingClientRect() })),
         selectionToolbar,
         slashMenu((target, from, to) => {
           target.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.media" });
