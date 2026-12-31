@@ -234,7 +234,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(page.locator(".save-bar, .management-save-status")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
     await page.getByRole("textbox", { name: "站名", exact: true }).fill("Limpid.Ink 测试");
-    await expect(page.locator(".settings-save-state")).toHaveText("已保存");
+    await expect(page.locator(".lk-toast")).toContainText("设置已保存");
     expect((await (await context.request.get("/api/admin/settings")).json()).values.title).toBe("Limpid.Ink 测试");
     // Writing and home settings live on their own top tab; every pinned article goes on the home page.
     await page.getByRole("navigation", { name: "设置分段" }).getByRole("link", { name: "写作与首页" }).click();
@@ -251,7 +251,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(page.locator("#settings-homeRecentCount-error")).toHaveText("文章数量应为 1 到 30 的整数。");
     await count.fill(String(originalCount)); await count.blur();
     await expect(page.locator("#settings-homeRecentCount-error")).toHaveCount(0);
-    await expect(page.locator(".settings-save-state")).toHaveText("已保存");
+    await expect.poll(async () => (await (await context.request.get("/api/admin/settings")).json()).values.homeRecentCount).toBe(originalCount);
     // The old addresses of the home and about pages lead to their sections.
     await page.goto("/admin/settings/home");
     await expect(page).toHaveURL(/\/admin\/settings\/writing#home$/);

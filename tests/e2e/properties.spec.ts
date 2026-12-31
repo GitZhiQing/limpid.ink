@@ -150,9 +150,10 @@ test("标签管理：可能重复成组列出，合并后前台旧网址名跳�
   await publishArticle(context.request, await createArticle(context.request, { title: `多二${suffix}`, slug: `many2-${suffix}`, tagIds: [many.id] }));
   await publishArticle(context.request, await createArticle(context.request, { title: `少${suffix}`, slug: `few-${suffix}`, tagIds: [few.id] }));
   await page.goto("/admin/tags");
-  const duplicates = page.getByRole("region", { name: "可能重复" });
-  const group = duplicates.locator("p").filter({ hasText: `#Webpack${suffix}x` });
-  await expect(group).toContainText(`#Webpack${suffix}（1 篇）`);
+  await page.getByRole("button", { name: /^可能重复/ }).click();
+  const group = page.locator(".lk-duplicate-group").filter({ hasText: `#Webpack${suffix}x` });
+  await expect(group.locator(".lk-duplicate-names")).toContainText(`#Webpack${suffix}`);
+  await expect(group.locator(".lk-duplicate-names")).toContainText("1 篇");
   await group.getByRole("button", { name: `合并到 #Webpack${suffix}x` }).click();
   await expect(page.locator(".lk-toast")).toContainText(`已把 1 个标签合并到 #Webpack${suffix}x`);
   // The old archive address redirects for good; the count includes the merged one.
@@ -167,7 +168,9 @@ test("标签管理：可能重复成组列出，合并后前台旧网址名跳�
   await expect(page.locator(`tr[data-item="tag:${few.id}"]`)).toContainText(`#Webpack${suffix}x`);
   // Split it off again: the old address works again.
   expect((await (await context.request.get("/api/admin/taxonomy?full=1")).json()).tags.find((item: { id: string }) => item.id === few.id).mergedInto).toBe(many.id);
-  await page.locator(`tr[data-item="tag:${few.id}"]`).getByRole("button", { name: "拆开" }).click();
+  const mergedRow = page.locator(`tr[data-item="tag:${few.id}"]`);
+  await mergedRow.getByRole("button", { name: `#Webpack${suffix} 的操作` }).click();
+  await page.getByRole("menuitem", { name: "拆开" }).click();
   await expect(page.locator(".lk-toast")).toContainText("已拆开");
   expect((await context.request.get(`/archive?tag=webpack-${suffix}-b`, { maxRedirects: 0 })).status()).toBe(200);
 });
