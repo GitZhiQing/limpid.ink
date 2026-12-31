@@ -21,6 +21,7 @@
     "admin:dev": "tsx scripts/admin.ts dev",
     "build:local": "tsx scripts/admin.ts dev --build",
     "preview:local": "tsx scripts/admin.ts dev --serve",
+    "preview:seed": "tsx scripts/preview-data.ts",
     "typecheck": "tsc --noEmit",
     "check": "tsx scripts/check.ts",
     "test": "vitest run",

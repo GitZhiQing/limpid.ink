@@ -17,6 +17,7 @@ npm run dev            # http://127.0.0.1:3000，后台在 /admin
 
 ```bash
 LOCAL_ADMIN_EMAIL=you@example.com LOCAL_ADMIN_PASSWORD=your-password npm run setup:dev
+npm run preview:seed                            # 重建开发预览的完整测试数据（保留开发账号和有效登录）
 npm run build:local && npm run preview:local    # 用生产构建在 127.0.0.1:3000 预览
 ```
 
