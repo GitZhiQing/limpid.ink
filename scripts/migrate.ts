@@ -7,7 +7,7 @@ import { backupService } from "../src/server/backups";
 import { runExclusively } from "./app-lock";
 
 // Schema changes must never run beside the live app.
-runExclusively("docker compose run --rm app node ops/migrate.mjs");
+runExclusively("docker compose --env-file deploy/compose.env -f deploy/compose.yaml run --rm app node ops/migrate.mjs");
 const config = readConfig();
 const existed = existsSync(config.databasePath);
 const context = openDatabase(config.databasePath);
@@ -22,7 +22,8 @@ try {
     const hasMedia = context.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='media'").get();
     if (hasMedia) { const complete = await backupService(context, config).create(); console.log(`迁移前完整备份校验通过：${complete.item.id}`); }
   }
-  applyMigrations(context);
+  const migration = applyMigrations(context);
+  if (migration.adoptedLegacy) console.log("已将 v0.16.0 的迁移记录登记为单一基线，未改动业务数据。");
   console.log("已应用已生成的迁移；SQLite 完整性检查通过。未填充示例内容。");
   console.log(`SQLite 引擎：${(context.sqlite.prepare("SELECT sqlite_version() AS version").get() as { version: string }).version}`);
 } finally {

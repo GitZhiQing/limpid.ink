@@ -9,7 +9,7 @@ import { z } from "zod";
 import { parse as parseEnvironment } from "dotenv";
 import { backupIdSchema, backupManifestSchema, recoveryIdSchema, type BackupFile, type BackupList, type BackupManifest, type BackupSummary, type CutoverPlan, type DatabaseInventory, type IntegrityReport, type RecoveryResult, type VerificationResult } from "@/lib/backup";
 import { readConfig, type AppConfig } from "./config";
-import { applyMigrations, getDatabase, openDatabase, openReadonlyDatabase, type DatabaseContext } from "./db";
+import { applyMigrations, getDatabase, LEGACY_MIGRATIONS, openDatabase, openReadonlyDatabase, type DatabaseContext } from "./db";
 import { adminOwner, auditLog, media } from "./db/schema";
 import { AppError } from "./errors";
 import { uploadsRoot, withMediaSnapshot } from "./media";
@@ -250,8 +250,11 @@ async function compatibility(manifest: BackupManifest, bundle?: string) {
   for (const relative of (await applicationFiles(process.cwd())).filter(item => item.startsWith("drizzle/"))) files.push({ path: `application/${relative}`, role: "application", ...await fingerprint(child(process.cwd(), relative)) });
   const applied = manifest.inventory.tables.find(item => item.name === "__drizzle_migrations")?.rows ?? 0;
   const currentCount = files.filter(item => item.path.endsWith(".sql")).length;
-  if (applied > currentCount) throw fail("BACKUP_INCOMPATIBLE", "备份数据库比当前应用更新，不能降级恢复。");
-  if (migrationsHash(files) === manifest.application.migrationsHash) return currentCount - applied;
+  // A pre-migration backup of a v0.16.0 database carries the 16 legacy rows and the new baseline
+  // files; restoring it adopts the baseline in the isolated copy.
+  const legacyBaseline = applied === LEGACY_MIGRATIONS.length && migrationsHash(files) === manifest.application.migrationsHash;
+  if (applied > currentCount && !legacyBaseline) throw fail("BACKUP_INCOMPATIBLE", "备份数据库比当前应用更新，不能降级恢复。");
+  if (migrationsHash(files) === manifest.application.migrationsHash) return legacyBaseline ? 1 : currentCount - applied;
   if (bundle) {
     const oldJournal = JSON.parse((await boundedRead(child(bundle, "application/drizzle/meta/_journal.json"))).toString("utf8"));
     const current = JSON.parse((await boundedRead(path.resolve("drizzle/meta/_journal.json"))).toString("utf8"));

@@ -1,6 +1,5 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
@@ -35,67 +34,6 @@ beforeEach(async () => {
   other = await mediaService(context).upload({ id: randomUUID(), name: "b.png", type: "image/png", bytes: png }, owner);
 });
 afterEach(() => context.sqlite.close());
-
-describe("迁移 0010：草稿和公开快照改为一份文字加可见性", () => {
-  it("逐条保留文字：已发布没改过的公开，改过的拆出一条仅自己可见，草稿和撤回的仅自己可见", async () => {
-    const folder = path.join(scratch("moments-migration"), "drizzle");
-    const journal = JSON.parse(readFileSync(path.resolve("drizzle/meta/_journal.json"), "utf8"));
-    const before = { ...journal, entries: journal.entries.filter((entry: { idx: number }) => entry.idx < 10) };
-    const { mkdirSync, writeFileSync, copyFileSync } = await import("node:fs");
-    mkdirSync(path.join(folder, "meta"), { recursive: true });
-    writeFileSync(path.join(folder, "meta", "_journal.json"), JSON.stringify(before));
-    for (const file of readdirSync(path.resolve("drizzle")).filter(name => name.endsWith(".sql") && !name.startsWith("0010"))) copyFileSync(path.resolve("drizzle", file), path.join(folder, file));
-    const old = openDatabase(path.join(path.dirname(folder), "blog.sqlite"));
-    try {
-      applyMigrations(old, folder);
-      const actor = await initializeAdmin(old, { email: "old@example.test", password: randomBytes(24).toString("base64url") });
-      // Image records only: the migration moves references, not files.
-      const record = (name: string) => {
-        const id = randomUUID();
-        old.sqlite.prepare("INSERT INTO media (id, original_name, original_path, mime, bytes, stored_bytes, width, height, hash, variants, state, created_by, created_at) VALUES (?, ?, ?, 'image/png', 10, 10, 200, 200, 'hash', '[]', 'ready', ?, ?)").run(id, name, `${id}/original.png`, actor, Date.now());
-        return { id };
-      };
-      const a = record("a.png"), b = record("b.png");
-      const at = 1765000000000;
-      const insert = old.sqlite.prepare("INSERT INTO moments (id, text, public_text, published_at, ever_published, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-      const media = old.sqlite.prepare("INSERT INTO moment_media (moment_id, media_id, scope, position, alt, caption, source) VALUES (?, ?, ?, ?, ?, ?, '')");
-      const ids = { same: randomUUID(), changed: randomUUID(), images: randomUUID(), draft: randomUUID(), withdrawn: randomUUID() };
-      insert.run(ids.same, "原样公开", "原样公开", at, 1, 3, at - 1000, at);
-      media.run(ids.same, a.id, "draft", 0, "甲", "图注"); media.run(ids.same, a.id, "public", 0, "甲", "图注");
-      insert.run(ids.changed, "后来改过的文字", "公开时的文字", at + 1, 1, 5, at - 1000, at + 9000);
-      media.run(ids.changed, b.id, "draft", 0, "乙", ""); media.run(ids.changed, a.id, "public", 0, "甲", "");
-      insert.run(ids.images, "文字没变", "文字没变", at + 2, 1, 4, at - 1000, at + 2);
-      media.run(ids.images, a.id, "draft", 0, "改过的描述", ""); media.run(ids.images, a.id, "public", 0, "原来的描述", "");
-      insert.run(ids.draft, "从没发布", null, null, 0, 1, at + 3, at + 3);
-      insert.run(ids.withdrawn, "撤回了", null, at + 4, 1, 6, at - 1000, at + 4);
-      media.run(ids.withdrawn, b.id, "draft", 0, "乙", "");
-
-      applyMigrations(old);
-      const rows = old.sqlite.prepare("SELECT id, text, visibility, posted_at AS postedAt, version, deleted_at AS deletedAt FROM moments ORDER BY posted_at, text").all() as { id: string; text: string; visibility: string; postedAt: number; version: number; deletedAt: number | null }[];
-      const byId = new Map(rows.map(row => [row.id, row]));
-      expect(byId.get(ids.same)).toMatchObject({ text: "原样公开", visibility: "public", postedAt: at, version: 3, deletedAt: null });
-      expect(byId.get(ids.changed)).toMatchObject({ text: "公开时的文字", visibility: "public", postedAt: at + 1 });
-      expect(byId.get(ids.images)).toMatchObject({ text: "文字没变", visibility: "public" });
-      expect(byId.get(ids.draft)).toMatchObject({ text: "从没发布", visibility: "private", postedAt: at + 3 });
-      expect(byId.get(ids.withdrawn)).toMatchObject({ text: "撤回了", visibility: "private", postedAt: at + 4 });
-      // The newer text of the two changed ones: a private moment each, at the same time.
-      const split = rows.filter(row => !(Object.values(ids) as string[]).includes(row.id));
-      expect(split.map(row => [row.text, row.visibility, row.postedAt])).toEqual([["后来改过的文字", "private", at + 1], ["文字没变", "private", at + 2]]);
-      for (const row of split) expect(row.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-      const images = (id: string) => old.sqlite.prepare("SELECT media_id AS mediaId, alt FROM moment_media WHERE moment_id = ? ORDER BY position").all(id);
-      expect(images(ids.same)).toEqual([{ mediaId: a.id, alt: "甲" }]);
-      expect(images(ids.changed)).toEqual([{ mediaId: a.id, alt: "甲" }]);
-      expect(images(split[0].id)).toEqual([{ mediaId: b.id, alt: "乙" }]);
-      expect(images(ids.images)).toEqual([{ mediaId: a.id, alt: "原来的描述" }]);
-      expect(images(split[1].id)).toEqual([{ mediaId: a.id, alt: "改过的描述" }]);
-      expect(images(ids.withdrawn)).toEqual([{ mediaId: b.id, alt: "乙" }]);
-      // Readers see exactly what was public before.
-      expect(momentService(old).listPublic("", 20).items.map(item => item.text)).toEqual(["文字没变", "公开时的文字", "原样公开"]);
-      expect(old.sqlite.pragma("foreign_key_check")).toEqual([]);
-      expect(old.sqlite.prepare("SELECT name FROM sqlite_schema WHERE name = 'moment_split'").get()).toBeUndefined();
-    } finally { old.sqlite.close(); }
-  });
-});
 
 describe("发出、修改、可见性、回收站", () => {
   it("发出立即公开；同一请求重复只算一次；空的不能发出；超限明确拒绝", () => {

@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { parse as parseEnvironment } from "dotenv";
@@ -89,7 +89,7 @@ describe("完整备份与隔离恢复（真实 SQLite、Sharp 与磁盘）", () 
     expect(hash(raw)).toBe(readFileSync(backupFile("manifest.sha256"), "utf8").trim());
     const manifest = JSON.parse(raw.toString()) as BackupManifest;
     expect(manifest.files.some(file => file.path === "configuration/runtime.json")).toBe(true);
-    expect(manifest.files.some(file => file.path === "application/drizzle/0004_media-storage.sql")).toBe(true);
+    expect(manifest.files.some(file => file.path === "application/drizzle/0000_baseline.sql")).toBe(true);
     expect(raw.toString()).not.toContain(config.secret); expect(raw.toString()).not.toContain(password); expect(raw.toString()).not.toContain(email);
     expect(JSON.parse(readFileSync(backupFile("configuration/runtime.json"), "utf8")).AUTH_SECRET).toBe(config.secret);
     expect(manifest.files.some(file => file.path === "configuration/.env.local")).toBe(false);
@@ -245,25 +245,6 @@ describe("完整备份与隔离恢复（真实 SQLite、Sharp 与磁盘）", () 
     const before = readdirSync(service.root).sort(); const plan = planBackupRetention(await service.allSummaries());
     expect(plan.policy).toEqual({ recent: 7, weekly: 4, monthly: 6, automaticDeletion: false }); expect(plan.keep).toContain(backup.item.id); expect(plan.protected.length).toBeGreaterThan(0); expect(plan.requiresConfirmation).toBe(true);
     expect(readdirSync(service.root).sort()).toEqual(before); expect(existsSync(path.join(uploadsRoot(context), recycled.id, "original.webp"))).toBe(true);
-  });
-  it("旧数据库备份只在隔离副本应用新增迁移，源库和备份不改写", async () => {
-    const folder = path.join(root, "old-migrations"); mkdirSync(folder); mkdirSync(path.join(folder, "meta"));
-    const journal = JSON.parse(readFileSync(path.resolve("drizzle/meta/_journal.json"), "utf8")); journal.entries = journal.entries.slice(0, 5);
-    writeFileSync(path.join(folder, "meta", "_journal.json"), JSON.stringify(journal));
-    for (const item of journal.entries) copyFileSync(path.resolve("drizzle", `${item.tag}.sql`), path.join(folder, `${item.tag}.sql`));
-    const legacy = openDatabase(path.join(root, "legacy", "blog.sqlite"));
-    try {
-      applyMigrations(legacy, folder);
-      const legacyActor = await initializeAdmin(legacy, { email: `legacy-${randomUUID()}@example.test`, password });
-      const legacyConfig = readConfig({ DATABASE_PATH: legacy.filename, AUTH_SECRET: randomBytes(48).toString("base64url"), BACKUP_ROOT: path.join(root, "legacy-backups"), RESTORE_ROOT: path.join(root, "legacy-restores") });
-      const manager = backupService(legacy, legacyConfig), saved = await manager.create(legacyActor);
-      const staged = await manager.restore(saved.item.id);
-      expect((legacy.sqlite.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get() as { n: number }).n).toBe(5);
-      const copy = openReadonlyDatabase(staged.databasePath);
-      try { expect((copy.sqlite.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get() as { n: number }).n).toBeGreaterThan(5); expect(copy.sqlite.prepare("SELECT name FROM sqlite_schema WHERE name='content_imports'").get()).toBeTruthy(); }
-      finally { copy.sqlite.close(); }
-      expect((await manager.verify(saved.item.id)).report.inventory.tables.find(item => item.name === "__drizzle_migrations")?.rows).toBe(5);
-    } finally { legacy.sqlite.close(); }
   });
   it("原数据库和媒体丢失时仍能从独立导出副本恢复，不创建空源库", async () => {
     const sourceRoot = path.dirname(context.filename), parked = path.join(root, "source-absent");

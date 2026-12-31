@@ -3,7 +3,7 @@ import { emitKeypressEvents, createInterface } from "node:readline";
 import { stdin, stdout } from "node:process";
 import { z } from "zod";
 import { readConfig } from "../src/server/config";
-import { openDatabase, applyMigrations } from "../src/server/db";
+import { openDatabase, applyMigrations, inspectMigrations } from "../src/server/db";
 import { resetAdminPassword, ensureDevelopmentAdmin } from "../src/server/admin-account";
 import { config as loadEnvironment } from "dotenv";
 import { spawn } from "node:child_process";
@@ -83,14 +83,13 @@ async function runLocalDevelopment() {
       const directory = path.join(path.dirname(config.databasePath), "migration-backups");
       if (!existsSync(directory)) mkdirSync(directory, { recursive: true });
       await context.sqlite.backup(path.join(directory, `before-local-migration-${new Date().toISOString().replace(/[:.]/g, "-")}.sqlite`));
-      const journal = JSON.parse(readFileSync(path.resolve("drizzle/meta/_journal.json"), "utf8"));
-      const applied = context.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='__drizzle_migrations'").get();
-      const count = applied ? (context.sqlite.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get() as { n: number }).n : 0;
-      if (count > 0 && count < journal.entries.length && context.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='media'").get()) {
+      const state = inspectMigrations(context);
+      if ((state.kind === "pending" || state.kind === "legacy") && context.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='media'").get()) {
         const backup = await backupService(context, config).create(); console.log(`开发迁移前完整备份已校验：${backup.item.id}`);
       }
     }
-    applyMigrations(context);
+    const migration = applyMigrations(context);
+    if (migration.adoptedLegacy) console.log("已将 v0.16.0 的迁移记录登记为单一基线，未改动业务数据。");
     const result = await ensureDevelopmentAdmin(context, config, input);
     console.log(result.created ? "开发管理员已写入独立 SQLite。正式账号和内容未覆盖。" : "复用已有开发管理员；账号、会话和内容未重置。");
   } finally { context.sqlite.close(); }

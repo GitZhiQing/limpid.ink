@@ -1,1 +1,0 @@
-ALTER TABLE `admin_owner` ADD `development_only` integer DEFAULT false NOT NULL;

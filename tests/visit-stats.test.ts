@@ -1,6 +1,5 @@
 /// <reference types="vitest/globals" />
 import { randomBytes, randomUUID } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { draftValues } from "../src/lib/content";
 import { initializeAdmin } from "../src/server/admin-account";
@@ -160,24 +159,3 @@ it("作者访问与读者访问分开累计，不计入读者统计和热门文�
   expect(stats.popular[7]).toEqual([{ title: "读者文章", slug: "mixed", views: 1 }]);
 });
 
-it("迁移 0013：已有浏览量保留为读者访问", () => {
-  const folder = scratch("before-owner-visits");
-  const journal = JSON.parse(readFileSync(path.resolve("drizzle/meta/_journal.json"), "utf8"));
-  journal.entries = journal.entries.filter((entry: { idx: number }) => entry.idx < 13);
-  mkdirSync(path.join(folder, "meta"));
-  writeFileSync(path.join(folder, "meta/_journal.json"), JSON.stringify(journal));
-  for (const { tag } of journal.entries) copyFileSync(path.resolve(`drizzle/${tag}.sql`), path.join(folder, `${tag}.sql`));
-  const old = openDatabase(path.join(folder, "existing.sqlite"));
-  try {
-    applyMigrations(old, folder);
-    old.sqlite.prepare("INSERT INTO page_views_daily (day, page_type, page_id, views) VALUES ('2026-12-15', 'home', 'home', 3)").run();
-    old.sqlite.prepare("INSERT INTO page_views_daily (day, page_type, page_id, views) VALUES ('2026-12-15', 'article', 'post-id', 2)").run();
-    applyMigrations(old);
-    applyMigrations(old);
-    expect(old.sqlite.prepare("SELECT day, page_type, page_id, visitor, views FROM page_views_daily ORDER BY page_type").all()).toEqual([
-      { day: "2026-12-15", page_type: "article", page_id: "post-id", visitor: "reader", views: 2 },
-      { day: "2026-12-15", page_type: "home", page_id: "home", visitor: "reader", views: 3 }
-    ]);
-    expect(() => old.sqlite.prepare("INSERT INTO page_views_daily (day, page_type, page_id, visitor, views) VALUES ('2026-12-15', 'home', 'home', 'admin', 1)").run()).toThrow();
-  } finally { old.sqlite.close(); }
-});

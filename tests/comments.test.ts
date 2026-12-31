@@ -1,6 +1,5 @@
 /// <reference types="vitest/globals" />
-import { randomBytes, randomUUID } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { draftValues } from "../src/lib/content";
 import { initializeAdmin } from "../src/server/admin-account";
@@ -31,26 +30,6 @@ function publish(slug: string) {
   const saved = posts.saveDraft(post.id, { ...draftValues(post.draft), title: slug, slug, markdown: "正文" }, post.version, owner, "manual");
   return posts.publish(saved.id, saved.draft.id, saved.version, owner);
 }
-
-it("迁移 0012：已有文章保留原版本，允许随全站开关启用评论，但不会自动开放", () => {
-  const folder = scratch("before-comments");
-  const journal = JSON.parse(readFileSync(path.resolve("drizzle/meta/_journal.json"), "utf8"));
-  journal.entries = journal.entries.filter((entry: { idx: number }) => entry.idx < 12);
-  mkdirSync(path.join(folder, "meta"));
-  writeFileSync(path.join(folder, "meta/_journal.json"), JSON.stringify(journal));
-  for (const { tag } of journal.entries) copyFileSync(path.resolve(`drizzle/${tag}.sql`), path.join(folder, `${tag}.sql`));
-  const old = openDatabase(path.join(folder, "existing.sqlite"));
-  try {
-    applyMigrations(old, folder);
-    const id = randomUUID();
-    old.sqlite.prepare("INSERT INTO articles (id, slug, draft_slug, version, created_at) VALUES (?, 'older', 'older', 3, ?)").run(id, Date.now());
-    applyMigrations(old);
-    applyMigrations(old);
-    expect(old.sqlite.prepare("SELECT id, slug, version, comments_enabled FROM articles").get()).toEqual({ id, slug: "older", version: 3, comments_enabled: 1 });
-    expect(readSettings(old).values.commentsEnabled).toBe(false);
-    expect(old.sqlite.prepare("SELECT count(*) AS n FROM comments").get()).toEqual({ n: 0 });
-  } finally { old.sqlite.close(); }
-});
 
 it("全站开关优先，保留单篇选择；文章撤回、彻底删除与评论同步", async () => {
   const post = publish("first"); publish("second");
