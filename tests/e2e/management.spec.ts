@@ -59,20 +59,14 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
 
     await reader.goto(`${origin}/archive?category=essay-${suffix}`);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(3);
-    // Time, category, order and tag filters start collapsed; the count and action buttons share the toolbar row.
-    const filterToggle = reader.getByRole("button", { name: "筛选", exact: true });
-    await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
-    await expect(reader.locator("#archive-panel")).toHaveCount(0);
+    // Filters are always visible; only the clear action appears above them when a condition is active.
+    await expect(reader.getByRole("button", { name: "筛选", exact: true })).toHaveCount(0);
+    await expect(reader.locator("#archive-panel")).toBeVisible();
     await expect(reader.locator(".archive-more")).toHaveCount(0);
+    await expect(reader.locator("#archive-panel select[name=order]")).toBeVisible();
     await expect(reader.locator(".post-year").first()).toHaveText(/^\d{4} \(\d+\)$/);
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toBeVisible();
     await expect(reader.getByRole("searchbox")).toBeVisible();
-    const closedToggle = (await filterToggle.boundingBox())!;
-    await filterToggle.click();
-    await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
-    await expect(reader.locator("#archive-panel select[name=order]")).toBeVisible();
-    const openToggle = (await filterToggle.boundingBox())!;
-    expect(Math.abs(openToggle.y - closedToggle.y)).toBeLessThanOrEqual(0.5);
     await expect(reader.locator('#archive-panel .archive-filters label').filter({ hasText: "排序" })).toHaveCount(1);
     await expect(reader.locator('#archive-panel .archive-filters label').filter({ hasText: "发布时间排序" })).toHaveCount(0);
     await expect(reader.locator("#archive-panel .archive-tags legend")).toHaveText("标签");
@@ -119,8 +113,7 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect.poll(async () => Math.abs((await reader.evaluate(() => window.scrollY)) - listY)).toBeLessThanOrEqual(2);
     await reader.setViewportSize({ width: 1280, height: 900 });
     await reader.reload();
-    await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
-    await filterToggle.click();
+    await expect(reader.locator("#archive-panel")).toBeVisible();
     await expect(reader.getByRole("button", { name: "排版测试", exact: true })).toHaveAttribute("aria-pressed", "true");
     await reader.goto(`${origin}/archive?category=unrecorded-${suffix}`);
     await expect(reader.locator("#archive-list .post-row")).toHaveCount(0);
@@ -129,14 +122,11 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
     await expect(reader).toHaveURL(`${origin}/archive`);
     await expect(reader.locator(".post-year").first()).toHaveText(/^\d{4} \(\d+\)$/);
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toHaveCount(0);
-    await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
-    await filterToggle.click();
     await reader.locator("#archive-panel select[name=order]").selectOption("asc");
     await expect(reader.locator(".post-year").first()).toHaveText(/^\d{4} \(\d+\)$/);
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toBeVisible();
     await reader.locator("#archive-panel select[name=order]").selectOption("desc");
     await expect(reader.getByRole("button", { name: "清除筛选", exact: true })).toHaveCount(0);
-    await filterToggle.click();
     // A failed read does not show stale totals for the new URL. Retry fetches the real database.
     await reader.route("**/api/posts?**", route => route.abort("failed"));
     await reader.getByRole("searchbox").fill(`request-failed-${suffix}`);
@@ -218,9 +208,8 @@ test("真实内容管理：设置、分类标签、小记与归档历史恢复",
       expect(secondIds.some(id => visibleIds.slice(0, 6).includes(id))).toBe(false);
       await staticPage.goto(filtered);
       await expect(staticPage.locator(".post-row")).toHaveCount(1);
-      await expect(staticPage.locator(".archive-more select[name=order]")).toBeHidden();
-      await staticPage.locator(".archive-more > summary").click();
-      await expect(staticPage.locator(".archive-more select[name=order]")).toBeVisible();
+      await expect(staticPage.locator("#archive-panel select[name=order]")).toBeVisible();
+      await expect(staticPage.locator(".archive-more")).toHaveCount(0);
       await expect(staticPage.getByRole("button", { name: "应用筛选", exact: true })).toBeVisible();
     } finally { await noJS.close(); }
 

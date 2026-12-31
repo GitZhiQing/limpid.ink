@@ -19,12 +19,10 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   const [result, setResult] = useState({ href: initialHref, value: initial });
   const [keyword, setKeyword] = useState(filters.q);
   const [hydrated, setHydrated] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const searchSession = useRef(false);
   const composing = useRef(false);
-  const filterToggle = useRef<HTMLButtonElement>(null);
   const sequence = useRef(0);
   // The server rendered this exact list (and its page number held), so the first effect need not fetch it again.
   const rendered = useRef(initial.page === initialFilters.page);
@@ -82,17 +80,10 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   const status = error ? "读取失败" : "筛选中…";
   function clearFilters() {
     composing.current = false;
-    setFiltersOpen(false);
-    filterToggle.current?.focus();
     setKeyword("");
     navigate({ category: "", tags: [], month: "", q: "", order: "desc", page: 1 });
   }
-  const filterPanel = <div className="archive-panel" id="archive-panel" onKeyDown={event => {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    setFiltersOpen(false);
-    filterToggle.current?.focus();
-  }}>
+  const filterPanel = <div className="archive-panel" id="archive-panel">
     <div className="archive-filters">
       <label className="form-field">时间<select name="month" value={filters.month} onChange={event => navigate({ month: event.target.value })}><option value="">全部时间</option>{months.map(month => <option key={month} value={month}>{month.replace("-", " 年 ")} 月</option>)}</select></label>
       <label className="form-field">分类<select name="category" value={filters.category} onChange={event => navigate({ category: event.target.value })}><option value="">全部分类</option>{shownCategories.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
@@ -104,24 +95,13 @@ export function ArchiveWorkspace({ initial, initialFilters, taxonomy }: { initia
   return <section><h1 className="page-heading">归档</h1>
     <form action="/archive" method="get" className="archive-form" onSubmit={event => { event.preventDefault(); navigate({ q: keyword }); }}>
       <label className="archive-search form-field"><span className="sr-only">搜索文章</span><input type="search" enterKeyHint="search" name="q" value={keyword} onChange={event => { setKeyword(event.target.value); if (!composing.current && !(event.nativeEvent as InputEvent).isComposing) navigate({ q: event.target.value }, true); }} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={event => { composing.current = false; setKeyword(event.currentTarget.value); navigate({ q: event.currentTarget.value }, true); }} onBlur={() => { searchSession.current = false; }} onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); navigate({ q: keyword }, true); searchSession.current = false; } }} placeholder="找一篇文章……" autoComplete="off" aria-controls="archive-list" /></label>
-      {hydrated ? <>
-        <div className="results-toolbar">
-          {(!current || error) && <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>}
-          <div className="archive-actions">
-            <button ref={filterToggle} type="button" className="archive-filter-toggle" aria-expanded={filtersOpen} aria-controls="archive-panel" onClick={() => setFiltersOpen(value => !value)}><Icon name="chevronDown" className="disclosure-chevron" />筛选</button>
-            {active && <button type="button" className="text-button quiet" onClick={clearFilters}>清除筛选</button>}
-          </div>
+      {(hydrated && (!current || error)) || active ? <div className="results-toolbar">
+        {hydrated && (!current || error) && <p className="archive-summary" role="status" aria-live="polite" aria-label="筛选结果">{status}</p>}
+        <div className="archive-actions">
+          {active && (hydrated ? <button type="button" className="text-button quiet" onClick={clearFilters}>清除筛选</button> : <Link href="/archive" className="text-button quiet">清除筛选</Link>)}
         </div>
-        {filtersOpen && filterPanel}
-      </> : <>
-        {active && <div className="results-toolbar">
-          <div className="archive-actions"><Link href="/archive" className="text-button quiet">清除筛选</Link></div>
-        </div>}
-        <details className="archive-more">
-          <summary><Icon name="chevronDown" className="disclosure-chevron" />筛选</summary>
-          {filterPanel}
-        </details>
-      </>}
+      </div> : null}
+      {filterPanel}
     </form>
     {error && <p className="public-error" role="alert"><Icon name="warning" />{error}<button type="button" className="text-button quiet" onClick={() => setRetry(value => value + 1)}>重试</button></p>}
     <div id="archive-list" aria-busy={!current && !error}>{current && <PostList items={current.items} label="归档文章" yearCounts={current.yearCounts} />}</div>

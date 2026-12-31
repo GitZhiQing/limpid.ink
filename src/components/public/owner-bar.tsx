@@ -20,7 +20,6 @@ export function OwnerBar() {
   const target = editTarget(usePathname());
   return <nav className="owner-bar" aria-label="后台导航">
     <div className="owner-bar-links">
-      <span className="owner-bar-label" aria-hidden="true">后台</span>
       {links.map(([href, label]) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
     </div>
     {target && <Link href={target.href} prefetch={false}>{target.label}</Link>}

@@ -9,7 +9,7 @@ const edges = (page: Page, selectors: string[]) => page.evaluate(list => ({
   scrolls: document.documentElement.scrollHeight > innerHeight
 }), selectors);
 
-test("页面切换、打开详情栏和确认框时，内容不因滚动条出现而左右跳动", async () => {
+test("前台页头贴满滚动条边缘，后台页面切换和确认框不因滚动条左右跳动", async () => {
   const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : undefined, ignoreDefaultArgs: ["--hide-scrollbars"] });
   try {
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 700 } });
@@ -25,15 +25,25 @@ test("页面切换、打开详情栏和确认框时，内容不因滚动条出�
     await page.goto("/archive");
     expect(await page.evaluate(() => innerWidth - document.documentElement.clientWidth)).toBeGreaterThan(0);
 
-    const reading: Record<string, Awaited<ReturnType<typeof edges>>> = {};
-    for (const route of ["/", "/archive", "/moments", "/about"]) { await page.goto(route); reading[route] = await edges(page, [".sheet", ".site-header", ".page-heading"]); }
+    const reading: Record<string, { scrolls: boolean; width: number; boxes: number[][] }> = {};
+    for (const route of ["/", "/archive", "/moments", "/about"]) {
+      await page.goto(route);
+      reading[route] = await page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        const boxes = [".sheet", ".site-header", ".owner-bar"].map(selector => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          return [Math.round(box.left), Math.round(box.right)];
+        });
+        return { scrolls: document.documentElement.scrollHeight > innerHeight, width, boxes };
+      });
+    }
     expect(Object.values(reading).some(value => value.scrolls)).toBe(true);
     expect(Object.values(reading).some(value => !value.scrolls)).toBe(true);
-    expect(new Set(Object.values(reading).map(value => JSON.stringify(value.boxes))).size, JSON.stringify(reading)).toBe(1);
-    // The full-width sheet stays centred between the equal left and right scrollbar gutters.
-    const [sheetLeft, sheetRight] = reading["/about"].boxes[0];
-    expect(Math.abs(sheetLeft - (1440 - sheetRight))).toBeLessThanOrEqual(1);
-    expect(sheetRight - sheetLeft).toBeGreaterThan(1400);
+    // No side gutters: the sheet, header and owner bar reach the left edge and the scrollbar edge.
+    for (const route of Object.keys(reading)) {
+      const value = reading[route];
+      for (const [left, right] of value.boxes) { expect(left, route).toBe(0); expect(Math.abs(right - value.width), route).toBeLessThanOrEqual(1); }
+    }
 
     const admin: Record<string, Awaited<ReturnType<typeof edges>>> = {};
     for (const route of ["/admin/settings#settings-account", "/admin/settings#settings-site", "/admin/tags", "/admin/media", "/admin/trash"]) { await page.goto(route); admin[route] = await edges(page, [".lk-rail", ".lk-main"]); }
