@@ -27,39 +27,79 @@ export function usePosts(initial?: ArticleListItem[]) {
 const titleOf = (item: Pick<ArticleListItem, "title" | "excerpt">) => item.title || item.excerpt.slice(0, 30) || "未命名草稿";
 const isPublic = (item: ArticleListItem) => item.status === "published" || item.status === "changed";
 type Sort = "saved" | "published";
+const sortOptions: { value: Sort; label: string }[] = [{ value: "saved", label: "最近编辑" }, { value: "published", label: "发布时间" }];
 
 const tabs = [["", "全部"], ["draft", "草稿"], ["published", "已发布"], ["withdrawn", "已撤回"]] as const;
 const inTab = (item: ArticleListItem, status: string) => status === "published" ? isPublic(item) : !status || item.status === status;
 
 /** Keep the current document mounted when only the list filters change. */
-function useFilter(items: ArticleListItem[]) {
+function useFilter(items: ArticleListItem[], keyword: string, clearKeyword: () => void) {
   const params = useSearchParams();
   const taxonomy = useTaxonomy();
-  const categories = liveCategories(taxonomy.data), tags = liveTags(taxonomy.data);
+  const categories = liveCategories(taxonomy.data), taxonomyTags = liveTags(taxonomy.data);
   const status = params.get("status") ?? "";
-  const category = params.get("category"), tag = params.get("tag");
+  const category = params.get("category") ?? "";
+  const selectedTags = params.getAll("tag");
+  const month = params.get("month") ?? "";
+  const sort: Sort = params.get("sort") === "published" ? "published" : "saved";
+  const dateOf = (item: ArticleListItem) => sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt;
   const label = category ? categories.find(item => item.slug === category)?.name ?? category
-    : tag ? `#${tags.find(item => item.slug === tag)?.name ?? tag}` : "文章";
-  const related = (item: ArticleListItem) => (!category || item.category?.slug === category) && (!tag || item.tags.some(entry => entry.slug === tag));
+    : selectedTags.length === 1 ? `#${taxonomyTags.find(item => item.slug === selectedTags[0])?.name ?? selectedTags[0]}`
+    : selectedTags.length > 1 ? `${selectedTags.length} 个标签` : "文章";
+  const related = (item: ArticleListItem) => (!category || item.category?.slug === category)
+    && selectedTags.every(slug => item.tags.some(entry => entry.slug === slug))
+    && (!month || dateOf(item).slice(0, 7) === month);
   const match = (item: ArticleListItem) => inTab(item, status) && related(item);
   const scoped = items.filter(related);
   const changed = scoped.filter(item => item.status === "changed").length;
-  function update(key: string, value: string) {
+  function setParams(mutate: (next: URLSearchParams) => void) {
     const next = new URLSearchParams(window.location.search);
-    if (value) next.set(key, value); else next.delete(key);
-    window.history.replaceState(null, "", window.location.pathname + (next.size ? `?${next}` : ""));
+    mutate(next);
+    const query = next.toString();
+    window.history.replaceState(null, "", window.location.pathname + (query ? `?${query}` : ""));
   }
-  const controls = <div className="lk-post-filters">
-    <div className="lk-post-tabs" role="group" aria-label="文章状态">
-      {tabs.map(([key, name]) => <button type="button" key={key} aria-pressed={key === (status === "changed" ? "published" : status)} onClick={() => update("status", key)}>{name}<small>{scoped.filter(item => inTab(item, key)).length}</small></button>)}
-    </div>
-    {(changed > 0 || status === "changed") && (!status || status === "changed" || status === "published") && <button type="button" className="lk-outstanding" aria-pressed={status === "changed"} onClick={() => update("status", status === "changed" ? "published" : "changed")}>有未发布改动 {changed}</button>}
+  function update(key: string, value: string) {
+    setParams(next => { if (value) next.set(key, value); else next.delete(key); });
+  }
+  function toggleTag(slug: string) {
+    setParams(next => {
+      const current = next.getAll("tag");
+      next.delete("tag");
+      for (const tag of current.includes(slug) ? current.filter(item => item !== slug) : [...current, slug]) next.append("tag", tag);
+    });
+  }
+  function reset() { window.history.replaceState(null, "", window.location.pathname); }
+  function clearAll() { reset(); clearKeyword(); }
+  const months = [...new Set([...items.map(item => dateOf(item).slice(0, 7)), ...(month ? [month] : [])])].sort().reverse();
+  const tagOptions = [...taxonomyTags, ...selectedTags.filter(slug => !taxonomyTags.some(tag => tag.slug === slug)).map(slug => ({ id: slug, slug, name: `未收录：${slug}` }))];
+  const menuActive = status === "changed" || !!category || selectedTags.length > 0 || !!month || sort !== "saved";
+  const active = menuActive || !!keyword.trim();
+  const statusSwitch = <div className="lk-segments lk-status-switch" role="group" aria-label="文章状态">
+    {tabs.map(([key, name]) => <button type="button" key={key} aria-pressed={key === (status === "changed" ? "published" : status)} onClick={() => update("status", key)}>
+      {name}<span>{scoped.filter(item => inTab(item, key)).length}</span>
+    </button>)}
   </div>;
-  const picker = <Popover label="按分类和标签筛选" align="end" className="lk-post-picker" trigger={<button type="button" className="lk-icon-button" aria-label="筛选分类和标签" title="筛选分类和标签" data-filtered={!!(category || tag) || undefined}><Icon name="filter" /></button>}>
-    <label>分类<select value={category ?? ""} onChange={e => update("category", e.target.value)}><option value="">全部分类</option>{categories.map(c => <option key={c.id} value={c.slug}>{c.name}</option>)}</select></label>
-    <label>标签<select value={tag ?? ""} onChange={e => update("tag", e.target.value)}><option value="">全部标签</option>{tags.map(t => <option key={t.id} value={t.slug}>#{t.name}</option>)}</select></label>
+  const picker = <Popover label="筛选文章" align="end" className="lk-post-picker" trigger={<button type="button" className="lk-icon-button" aria-label="筛选文章" title="筛选文章" data-filtered={menuActive || undefined}><Icon name="filter" /></button>}>
+    <div className="lk-filter-grid">
+      <label>时间<select value={month} onChange={event => update("month", event.target.value)}><option value="">全部时间</option>{months.map(value => <option key={value} value={value}>{value.replace("-", ".")}</option>)}</select></label>
+      <label>分类<select value={category} onChange={event => update("category", event.target.value)}><option value="">全部分类</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
+      <label>排序<select value={sort} onChange={event => update("sort", event.target.value === "saved" ? "" : event.target.value)}>{sortOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+    </div>
+    <fieldset className="lk-filter-tags">
+      <legend>标签{selectedTags.length > 0 && <small>已选 {selectedTags.length}</small>}</legend>
+      {tagOptions.length ? <div className="tag-list lk-filter-tag-list">
+        {tagOptions.map(tag => <button key={tag.slug} type="button" className="tag-chip" aria-pressed={selectedTags.includes(tag.slug)} onClick={() => toggleTag(tag.slug)}>
+          <span className="tag-text"><span className="tag-prefix" aria-hidden="true">#</span>{tag.name}</span>
+        </button>)}
+      </div> : <p className="lk-filter-empty">还没有标签。</p>}
+    </fieldset>
+    {(changed > 0 || status === "changed") && <label className="lk-post-picker-check">
+      <input type="checkbox" checked={status === "changed"} title="只看未发布改动" onChange={event => update("status", event.target.checked ? "changed" : "published")} />
+      <span title="只看未发布改动">未发布</span><small>{changed}</small>
+    </label>}
+    {active && <div className="lk-filter-foot"><button type="button" className="text-button quiet" onClick={clearAll}>清除筛选</button></div>}
   </Popover>;
-  return { label, match, controls, picker, query: params.toString(), reset: () => window.history.replaceState(null, "", window.location.pathname) };
+  return { label, match, statusSwitch, picker, sort, update, query: params.toString(), reset, clearAll };
 }
 
 /** Run an article action that may be undone, then refresh what shows it. */
@@ -103,9 +143,8 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
   const openId = params.id ?? null;
   const posts = usePosts(initial);
   const items = useMemo(() => posts.data?.items ?? [], [posts.data]);
-  const filter = useFilter(items);
   const [keyword, setKeyword] = useState("");
-  const [sort, setSort] = useState<Sort>("saved");
+  const filter = useFilter(items, keyword, () => setKeyword(""));
   const [table, setTable] = useState(false);
   const [transfer, setTransfer] = useState(false);
   // A command-menu jump must also reveal the document behind the expanded table.
@@ -113,10 +152,10 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
   const act = useArticleAction();
   const newArticle = useNewArticle();
   const term = keyword.trim().toLowerCase();
-  const clearQuery = () => { setKeyword(""); filter.reset(); };
+  const clearQuery = filter.clearAll;
   const shown = items
     .filter(item => filter.match(item) && (!term || item.title.toLowerCase().includes(term) || item.draftSlug.includes(term) || item.excerpt.toLowerCase().includes(term)))
-    .sort((a, b) => sort === "published" ? (b.firstPublishedAt ?? "").localeCompare(a.firstPublishedAt ?? "") || b.savedAt.localeCompare(a.savedAt) : b.savedAt.localeCompare(a.savedAt));
+    .sort((a, b) => filter.sort === "published" ? (b.firstPublishedAt ?? "").localeCompare(a.firstPublishedAt ?? "") || b.savedAt.localeCompare(a.savedAt) : b.savedAt.localeCompare(a.savedAt));
   const keep = filter.query ? `?${filter.query}` : "";
   const href = (id: string) => `/admin/posts/${id}${keep}`;
   // Leaving the article that was just recycled: back to the list with the same filter.
@@ -130,14 +169,12 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
 
   const tools: MenuEntry[] = [
     { label: table ? "收起表格" : "展开成表格", onSelect: () => setTable(value => !value) },
-    { label: "排序：最近编辑", onSelect: () => setSort("saved"), hint: sort === "saved" ? "✓" : undefined },
-    { label: "排序：发布时间", onSelect: () => setSort("published"), hint: sort === "published" ? "✓" : undefined },
     { kind: "separator" },
     { label: "导入与导出…", onSelect: () => setTransfer(true) }
   ];
   const filterTitle = filter.label !== "文章" ? <div className="lk-list-context"><h2>{filter.label}</h2><span>{shown.length}</span></div> : null;
   const toolbar = <div className="lk-list-toolbar">
-    <div className="lk-list-toolbar-tabs">{filter.controls}</div>
+    <div className="lk-list-toolbar-tabs">{filter.statusSwitch}</div>
     <button type="button" className="lk-icon-button" aria-label="新建文章" title="新建文章（Ctrl/⌘ N）" onClick={() => { clearQuery(); void newArticle.run(); }} disabled={newArticle.pending}><Icon name="plus" /></button>
     <Menu label="列表操作" items={tools} trigger={<button type="button" className="lk-icon-button" aria-label="列表操作"><Icon name="more" /></button>} />
   </div>;
@@ -160,15 +197,15 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
     {filterTitle}{toolbar}{search}
     {posts.error && <p className="error" role="alert">{posts.error.message}</p>}
     {shown.length ? <table className="lk-table">
-      <thead><tr><th scope="col">标题</th><th scope="col">分类</th><th scope="col">标签</th><th scope="col" className="lk-num">字数</th><th scope="col" className="lk-num">版本</th><th scope="col">状态</th><th scope="col">{sort === "published" ? "首次发布" : "最后保存"}</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
+      <thead><tr><th scope="col">标题</th><th scope="col">分类</th><th scope="col">标签</th><th scope="col" className="lk-num">字数</th><th scope="col" className="lk-num">版本</th><th scope="col">状态</th><th scope="col">{filter.sort === "published" ? "首次发布" : "最后保存"}</th><th scope="col"><span className="sr-only">操作</span></th></tr></thead>
       <tbody>{shown.map(item => <tr key={item.id} aria-current={openId === item.id ? "true" : undefined} onClick={event => { if (!(event.target as Element).closest("a, button")) void open(item.id); }}>
-        <td className="lk-cell-title">{item.pinned && <span className="lk-pin">[置顶]</span>}<Link href={href(item.id)} onClick={() => setTable(false)} data-untitled={!item.title || undefined}>{titleOf(item)}</Link></td>
+        <td className="lk-cell-title">{item.pinned && <><Icon name="pin" className="lk-pin" /><span className="sr-only">置顶：</span></>}<Link href={href(item.id)} onClick={() => setTable(false)} data-untitled={!item.title || undefined}>{titleOf(item)}</Link></td>
         <td>{item.category?.name ?? <span className="lk-none">—</span>}</td>
         <td>{item.tags.length ? item.tags.map(tag => `#${tag.name}`).join(" ") : <span className="lk-none">—</span>}</td>
         <td className="lk-num">{item.characters.toLocaleString("zh-CN")}</td>
         <td className="lk-num">{item.draftNumber}</td>
         <td><span className="lk-status" data-status={item.status} title={statusHints[item.status]}>{statusLabels[item.status]}</span></td>
-        <td className="lk-date">{fullDay(sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt)}</td>
+        <td className="lk-date">{fullDay(filter.sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt)}</td>
         <td className="lk-row-tools"><Menu label={`《${titleOf(item)}》操作`} items={rowMenu(item, act, leave(item.id))} trigger={<button type="button" className="lk-icon-button" aria-label={`《${titleOf(item)}》操作`}><Icon name="more" /></button>} /></td>
       </tr>)}</tbody>
     </table> : empty}
@@ -180,10 +217,10 @@ export function ArticleList({ initial }: { initial: ArticleListItem[] }) {
     {filterTitle}{toolbar}{search}
     {posts.error && <p className="error" role="alert">{posts.error.message}</p>}
     <ol className="lk-list-items">{shown.map(item => <li key={item.id} className="lk-list-item" aria-current={openId === item.id ? "page" : undefined}>
-      <Link href={href(item.id)} className="lk-list-link" onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); void open(item.id); }}>
-        <span className="lk-list-name" data-untitled={!item.title || undefined}>{item.pinned && <span className="lk-pin">[置顶]</span>}{titleOf(item)}</span>
+      <Link href={href(item.id)} className="lk-list-link" data-status={item.status} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); void open(item.id); }}>
+        <span className="lk-list-name" data-untitled={!item.title || undefined}>{item.pinned && <><Icon name="pin" className="lk-pin" /><span className="sr-only">置顶：</span></>}{titleOf(item)}</span>
         {item.excerpt && item.title && <span className="lk-list-excerpt">{item.excerpt}</span>}
-        <span className="lk-list-meta"><time dateTime={item.savedAt}>{shortDate(sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt)}</time><span aria-hidden="true"> · </span><span className="lk-status" data-status={item.status} title={statusHints[item.status]}>{statusLabels[item.status]}</span></span>
+        <span className="lk-list-meta"><time dateTime={item.savedAt}>{shortDate(filter.sort === "published" ? item.firstPublishedAt ?? item.savedAt : item.savedAt)}</time><span aria-hidden="true"> · </span><span className="lk-status" data-status={item.status} title={statusHints[item.status]}>{statusLabels[item.status]}</span></span>
       </Link>
       <Menu label={`《${titleOf(item)}》操作`} items={rowMenu(item, act, leave(item.id))} trigger={<button type="button" className="lk-icon-button lk-list-more" aria-label={`《${titleOf(item)}》操作`}><Icon name="more" /></button>} />
     </li>)}</ol>
