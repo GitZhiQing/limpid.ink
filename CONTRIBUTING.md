@@ -50,9 +50,9 @@ docs/             规格、部署文档与品牌规范
 
 ## 提交前
 
-- 界面改动对照[产品与视觉规格](docs/product-and-visual.md)，在桌面、390px、320px 三种宽度下检查。
+- 界面改动对照[产品与技术规格](docs/specification.md)，在桌面、390px、320px 三种宽度下检查。
 - 修改表结构时同步更新 `src/server/db/schema.ts`、`drizzle/` 中的 SQL 和 `drizzle/meta/_journal.json`。历史迁移并非每次都附带快照，生成的草案可能重复已有改动。不要改写已经发布的迁移；验证空库初始化和旧库升级后，将新迁移与依赖它的代码一起提交。
-- 行为变了，同步更新 `docs/` 里对应的规格。README 中展示的界面有变化时，按[截图说明](scripts/brand/README.md#readme-截图)用独立演示库更新图片，不用真实站点数据。
+- 行为变了，同步更新 [产品与技术规格](docs/specification.md)。README 中展示的界面有变化时，按[截图说明](scripts/brand/README.md#readme-截图)用独立演示库更新图片，不用真实站点数据。
 - 提交信息遵循[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，全部小写，描述和正文用简体中文，细则见 [AGENTS.md](AGENTS.md)。`npm ci` 会装好检查提交信息的钩子。
 
 ## 分支

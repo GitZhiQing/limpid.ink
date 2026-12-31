@@ -111,7 +111,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 应用只在代理密钥对上时才采用 `X-Limpid-Client-IP`，所以访客伪造这个头没有用。
 
-**确认配置生效**：登录后台，打开「账号」，看下面的“登录设备”。当前设备显示你的公网 IP，就说明配好了。
+**确认配置生效**：登录后台，打开「设置 → 账号与安全」，看下面的“登录设备”。当前设备显示你的公网 IP，就说明配好了。
 
 - **IP 为空**：密钥没对上，或 Caddy 没带这两个头。此时应用把所有请求当作来源不明：登录限流全站共用一个计数，会话不记录 IP。核对 Caddy 环境变量里的值和 proxy-secret 文件内容是否一致（注意不要多出换行）。
 - **显示的是 CDN 的地址**：前面还有 CDN（例如 Cloudflare 代理）时，Caddy 直接看到的是 CDN。在 Caddy 全局配置的 `servers` 里用 `trusted_proxies` 列出 CDN 的地址段（Cloudflare 再加 `client_ip_headers CF-Connecting-IP`），`{client_ip}` 就会变成访客的地址。写法见 `deploy/Caddyfile.example` 开头的注释。应用这边不用改。
@@ -131,7 +131,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
     └── blog.sqlite              博客数据库在这里，IP 库不放在这里
 ```
 
-- **自动下载**：应用启动后若缺少库会在后台下载；首次打开「账号 → 登录设备」且存在公网登录 IP 时如仍未完成会再等待最多 15 秒。下载约 60 MB，解压后约 120 MiB，加载后按需占用约 120 MiB 内存；下载未完成会继续在后台进行，完成后刷新页面即可。服务端读库缓存 60 秒。库内发布日期进入新月份后，后续查询会在后台下载新月版本。下载或校验失败时继续使用旧库或只显示原 IP，10 分钟后重试，不影响设备退出等操作。下载的文件写在数据目录，容器保持只读根文件系统也能工作。
+- **自动下载**：应用启动后若缺少库会在后台下载；首次打开「设置 → 账号与安全 → 登录设备」且存在公网登录 IP 时如仍未完成会再等待最多 15 秒。下载约 60 MB，解压后约 120 MiB，加载后按需占用约 120 MiB 内存；下载未完成会继续在后台进行，完成后刷新页面即可。服务端读库缓存 60 秒。库内发布日期进入新月份后，后续查询会在后台下载新月版本。下载或校验失败时继续使用旧库或只显示原 IP，10 分钟后重试，不影响设备退出等操作。下载的文件写在数据目录，容器保持只读根文件系统也能工作。
 - **关闭自动下载或服务器不能联网**：在 `deploy/compose.env` 设置 `LIMPID_AUTO_IP_DATABASE=0`，再手动放置文件。也能在开启自动下载时手动放库：当月文件不会被覆盖，过期后由应用更新。
 
 手动安装或更新时：
@@ -145,7 +145,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
    ```
 
    使用宿主机目录挂载（设置了 `LIMPID_DATA_VOLUME`）时，直接把文件放到宿主机数据根目录，例如 `/srv/limpid/data/dbip-city-lite.mmdb`。上面的 `ls -l` 应能列出文件且其他用户有读权限；没有时执行 `docker compose --env-file deploy/compose.env -f compose.yaml exec -u 0 app chmod 644 /app/data/dbip-city-lite.mmdb`。
-3. 打开「账号 → 登录设备」，公网 IP 前应显示属地（如 `中国香港 103.151.172.34`），表格下方出现“IP 属地仅供参考。数据来自 DB-IP”。更新库时先校验新文件，再完整替换，最多等 60 秒（读库缓存）或重启应用后刷新页面。缺失、损坏、路径放错或无匹配时只保留原 IP，不影响设备退出等操作。数据库按月发布。
+3. 打开「设置 → 账号与安全 → 登录设备」，公网 IP 前应显示属地（如 `中国香港 103.151.172.34`），表格下方出现“IP 属地仅供参考。数据来自 DB-IP”。更新库时先校验新文件，再完整替换，最多等 60 秒（读库缓存）或重启应用后刷新页面。缺失、损坏、路径放错或无匹配时只保留原 IP，不影响设备退出等操作。数据库按月发布。
 
 数据来自 [DB-IP](https://db-ip.com/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。应用只在展示时做地名中文匹配，不修改原库；使用结果的页面需保留来源链接。离线文件不随仓库、镜像或博客备份分发。
 
@@ -153,7 +153,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 先查看目标版本的发布说明。`v0.11.0` 新增评论表，早于该版本的站点升级时需要迁移；`v0.11.0` 升到 `v0.11.1` 无需再次迁移。已有站点保持 `LIMPID_INITIALIZE_DATABASE=0`，它只用于在空数据卷上首次建库。
 
-1. 在后台「设置 → 数据管理」点「立即备份」，等待校验通过。若设置尚未保存，先保存或撤销。
+1. 在后台「设置 → 备份与导出」点「立即备份」，等待校验通过。若设置尚未保存，先保存或撤销。
 2. 检出目标版本（例如 `git fetch --tags && git checkout v0.11.1`），对照新版 `deploy/compose.env.example` 补齐新增配置，不要覆盖已有的 `deploy/compose.env`。
 3. 把 `deploy/compose.env` 里 `LIMPID_IMAGE` 的版本号改成新版本，然后：
 
@@ -164,7 +164,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 旧镜像会留在本机，回滚时把版本号改回去、恢复配套的数据即可；镜像和数据要配套，不要混用。
 
-4. 升级后核对登录设备的 IP 属地：打开「账号」确认显示属地和 DB-IP 来源。默认自动下载的库保存在数据卷根目录 `/app/data/dbip-city-lite.mmdb`（**不是** `/app/data/current/`），正常升级不会删除；缺失或过期时应用会自动下载，最多等 15 秒后刷新。若关闭了自动下载（`LIMPID_AUTO_IP_DATABASE=0`），按[登录设备的 IP 属地](#登录设备的-ip-属地)手动放置。自动化部署无需额外安装步骤，但应确认容器能访问 `download.db-ip.com` 或文件已就位。
+4. 升级后核对登录设备的 IP 属地：打开「设置 → 账号与安全」确认显示属地和 DB-IP 来源。默认自动下载的库保存在数据卷根目录 `/app/data/dbip-city-lite.mmdb`（**不是** `/app/data/current/`），正常升级不会删除；缺失或过期时应用会自动下载，最多等 15 秒后刷新。若关闭了自动下载（`LIMPID_AUTO_IP_DATABASE=0`），按[登录设备的 IP 属地](#登录设备的-ip-属地)手动放置。自动化部署无需额外安装步骤，但应确认容器能访问 `download.db-ip.com` 或文件已就位。
 
 新版本需要迁移数据库时，应用会拒绝启动并说明原因，不会悄悄改表。两种迁移方式任选：
 
@@ -181,7 +181,7 @@ docker compose --env-file deploy/compose.env -f compose.yaml -f compose.caddy.ya
 
 ## 7. 备份与恢复的命令行
 
-后台「设置 → 数据管理」提供两个操作：
+后台「设置 → 备份与导出」提供两个操作：
 
 - 「导出 Markdown」下载文章草稿、公开版和配图，不含小记、评论、账号和站点设置，不能用来恢复整个站点。
 - 「立即备份」把数据库（含私密评论）、全部图片和有效配置留在服务器，完成后自动校验。页面显示最近一次完整备份的时间。
