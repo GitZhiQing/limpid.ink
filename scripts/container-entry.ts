@@ -27,7 +27,7 @@ try {
       if (existed && state.applied > 0 && process.env.LIMPID_APPLY_MIGRATIONS !== "1") throw new Error("数据库需要迁移。请先停机并完成备份，显式开启 LIMPID_APPLY_MIGRATIONS=1；不会静默改表。");
       if (existed && state.applied > 0) { const backup = await backupService(context, config).create(); console.log(`迁移前完整备份已校验：${backup.item.id}`); }
       const result = applyMigrations(context);
-      if (result.adoptedLegacy) console.log("已将 v0.16.0 的迁移记录登记为单一基线，未改动业务数据。");
+      if (result.adoptedLegacy) console.log("已将旧版迁移记录登记为单一基线，并按需补齐评论网站列，未改写已有内容。");
     }
     if (context.sqlite.pragma("quick_check", { simple: true }) !== "ok") throw new Error("数据库检查失败。");
   } finally { context.sqlite.close(); }

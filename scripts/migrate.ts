@@ -23,7 +23,7 @@ try {
     if (hasMedia) { const complete = await backupService(context, config).create(); console.log(`迁移前完整备份校验通过：${complete.item.id}`); }
   }
   const migration = applyMigrations(context);
-  if (migration.adoptedLegacy) console.log("已将 v0.16.0 的迁移记录登记为单一基线，未改动业务数据。");
+  if (migration.adoptedLegacy) console.log("已将旧版迁移记录登记为单一基线，并按需补齐评论网站列，未改写已有内容。");
   console.log("已应用已生成的迁移；SQLite 完整性检查通过。未填充示例内容。");
   console.log(`SQLite 引擎：${(context.sqlite.prepare("SELECT sqlite_version() AS version").get() as { version: string }).version}`);
 } finally {

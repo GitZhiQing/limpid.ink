@@ -89,7 +89,7 @@ async function runLocalDevelopment() {
       }
     }
     const migration = applyMigrations(context);
-    if (migration.adoptedLegacy) console.log("已将 v0.16.0 的迁移记录登记为单一基线，未改动业务数据。");
+    if (migration.adoptedLegacy) console.log("已将旧版迁移记录登记为单一基线，并按需补齐评论网站列，未改写已有内容。");
     const result = await ensureDevelopmentAdmin(context, config, input);
     console.log(result.created ? "开发管理员已写入独立 SQLite。正式账号和内容未覆盖。" : "复用已有开发管理员；账号、会话和内容未重置。");
   } finally { context.sqlite.close(); }

@@ -5,7 +5,9 @@ import { scratch } from "./support/scratch";
 import { initializeAdmin } from "../src/server/admin-account";
 import { backupService } from "../src/server/backups";
 import { readConfig } from "../src/server/config";
-import { LEGACY_MIGRATIONS, applyMigrations, inspectMigrations, openDatabase, openReadonlyDatabase } from "../src/server/db";
+import { LEGACY_MIGRATIONS, LEGACY_V016_COUNT, applyMigrations, inspectMigrations, openDatabase, openReadonlyDatabase } from "../src/server/db";
+
+const LEGACY_V016 = LEGACY_MIGRATIONS.slice(0, LEGACY_V016_COUNT);
 
 function replaceMigrations(database: ReturnType<typeof openDatabase>, hashes: readonly string[]) {
   database.sqlite.prepare("DELETE FROM __drizzle_migrations").run();
@@ -24,8 +26,29 @@ it("全新数据库只应用单一基线，重复执行不重复迁移", () => {
   } finally { database.sqlite.close(); }
 });
 
-it("v0.16.0 旧库只登记基线记录，不改写业务数据和表结构", () => {
+const hasWebsiteColumn = (database: ReturnType<typeof openDatabase>) =>
+  (database.sqlite.pragma("table_info(comments)") as { name: string }[]).some(column => column.name === "website");
+
+it("v0.16.0 旧库补齐评论网站列并登记基线，不改写已有内容", () => {
   const database = openDatabase(path.join(scratch("legacy-current"), "blog.sqlite"));
+  try {
+    applyMigrations(database);
+    database.sqlite.exec("ALTER TABLE `comments` DROP COLUMN `website`");
+    expect(hasWebsiteColumn(database)).toBe(false);
+    database.sqlite.prepare("INSERT INTO categories (id, slug, name) VALUES ('legacy-cat', 'legacy', '旧分类')").run();
+    replaceMigrations(database, LEGACY_V016);
+    expect(inspectMigrations(database).kind).toBe("legacy");
+    expect(applyMigrations(database)).toEqual({ adoptedLegacy: true });
+    expect(inspectMigrations(database)).toEqual({ kind: "current", applied: 1, total: 1 });
+    expect(hasWebsiteColumn(database)).toBe(true);
+    expect(database.sqlite.prepare("SELECT id, slug, name FROM categories").all()).toEqual([{ id: "legacy-cat", slug: "legacy", name: "旧分类" }]);
+    expect(database.sqlite.prepare("SELECT website FROM comments").all()).toEqual([]);
+    expect(database.sqlite.prepare("SELECT hash, created_at FROM __drizzle_migrations").get()).toMatchObject({ hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
+  } finally { database.sqlite.close(); }
+});
+
+it("包含开发期 0015 迁移记录的 16 条旧库只登记基线", () => {
+  const database = openDatabase(path.join(scratch("legacy-dev"), "blog.sqlite"));
   try {
     applyMigrations(database);
     database.sqlite.prepare("INSERT INTO rate_limits (key, window_start, count) VALUES ('legacy-key', 1, 2)").run();
@@ -36,17 +59,17 @@ it("v0.16.0 旧库只登记基线记录，不改写业务数据和表结构", ()
     expect(inspectMigrations(database)).toEqual({ kind: "current", applied: 1, total: 1 });
     expect(database.sqlite.prepare("SELECT key, count FROM rate_limits").all()).toEqual([{ key: "legacy-key", count: 2 }]);
     expect(database.sqlite.prepare("SELECT type, name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all()).toEqual(schemaBefore);
-    expect(database.sqlite.prepare("SELECT hash, created_at FROM __drizzle_migrations").get()).toMatchObject({ hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
   } finally { database.sqlite.close(); }
 });
 
-it("迁移前产生的 v0.16.0 旧库备份恢复到新版本时登记基线", async () => {
+it("迁移前产生的 v0.16.0 旧库备份恢复到新版本时补齐列并登记基线", async () => {
   const root = scratch("legacy-backup");
   const database = openDatabase(path.join(root, "data", "blog.sqlite"));
   try {
     applyMigrations(database);
+    database.sqlite.exec("ALTER TABLE `comments` DROP COLUMN `website`");
     database.sqlite.prepare("INSERT INTO categories (id, slug, name) VALUES ('legacy-cat', 'legacy', '旧分类')").run();
-    replaceMigrations(database, LEGACY_MIGRATIONS);
+    replaceMigrations(database, LEGACY_V016);
     const actor = await initializeAdmin(database, { email: `legacy-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url") });
     const config = readConfig({ APP_URL: "http://127.0.0.1:3000", DATABASE_PATH: database.filename, AUTH_SECRET: randomBytes(48).toString("base64url"), BACKUP_ROOT: path.join(root, "backups"), RESTORE_ROOT: path.join(root, "restores") });
     const manager = backupService(database, config);
@@ -55,6 +78,7 @@ it("迁移前产生的 v0.16.0 旧库备份恢复到新版本时登记基线", a
     const copy = openReadonlyDatabase(staged.databasePath);
     try {
       expect(copy.sqlite.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get()).toEqual({ n: 1 });
+      expect((copy.sqlite.pragma("table_info(comments)") as { name: string }[]).some(column => column.name === "website")).toBe(true);
       expect(copy.sqlite.prepare("SELECT id, slug, name FROM categories").all()).toEqual([{ id: "legacy-cat", slug: "legacy", name: "旧分类" }]);
     } finally { copy.sqlite.close(); }
     expect(staged.report.warnings.some(warning => warning.includes("已仅在隔离副本应用 1 个迁移"))).toBe(true);

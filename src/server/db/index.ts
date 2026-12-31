@@ -7,8 +7,8 @@ import path from "node:path";
 import { readConfig } from "../config";
 import * as schema from "./schema";
 
-// Migration hashes from the released chain up to v0.16.0. They were squashed into 0000_baseline;
-// an existing database at v0.16.0 is adopted by stamping the baseline instead of re-running SQL.
+// Migration hashes from the chain squashed into 0000_baseline. The first 15 entries are exactly
+// what v0.16.0 shipped; the last (0015_comment-website) was added on the way to v0.17.0.
 export const LEGACY_MIGRATIONS = [
   "374bdb342bc162ec8b90b4cdad4be97a6ab3b0200b1fdde9a3bc70669c4508a4",
   "37d9f4199946abfb78ba89a34c44fc40962e0938f41df81fd69a4e88c5e3225b",
@@ -27,6 +27,8 @@ export const LEGACY_MIGRATIONS = [
   "7fe1a10db83e2195cbb58d76fe5935e6b705c439a1682bc24a68b0ba6c028e53",
   "fec2616ce128d0a3acc469465b8a28f572dd5b2c564d01a370115e6e6096aace"
 ] as const;
+// v0.16.0 shipped 15 migrations; those databases also lack the comments.website column.
+export const LEGACY_V016_COUNT = 15;
 
 type MigrationJournal = { entries: { tag: string; when: number }[] };
 export type MigrationState =
@@ -49,18 +51,22 @@ export function inspectMigrations(context: DatabaseContext, folder = path.resolv
   const appliedHashes = rows.map(row => row.hash);
   const matchesPrefix = (expected: readonly string[]) => applied <= expected.length && appliedHashes.every((hash, index) => hash === expected[index]);
   if (applied === 0) return { kind: "fresh", applied, total };
-  if (matchesPrefix(LEGACY_MIGRATIONS)) return { kind: applied === LEGACY_MIGRATIONS.length ? "legacy" : "legacy-partial", applied, total };
+  if (matchesPrefix(LEGACY_MIGRATIONS)) return { kind: applied >= LEGACY_V016_COUNT ? "legacy" : "legacy-partial", applied, total };
   if (applied <= total && matchesPrefix(hashes)) return { kind: applied === total ? "current" : "pending", applied, total };
   if (applied > total) return { kind: "newer", applied, total };
   return { kind: "unknown", applied, total };
 }
 
-function stampLegacyBaseline(context: DatabaseContext, folder: string) {
+function adoptLegacyBaseline(context: DatabaseContext, folder: string) {
   const journal = JSON.parse(readFileSync(path.join(folder, "meta", "_journal.json"), "utf8")) as MigrationJournal;
   const baseline = journal.entries[0];
   if (!baseline) throw new Error("迁移目录为空，不能登记基线。");
   const hash = createHash("sha256").update(readFileSync(path.join(folder, `${baseline.tag}.sql`), "utf8")).digest("hex");
   context.sqlite.transaction(() => {
+    // A v0.16.0 database lacks the column 0015_comment-website added during the v0.17.0 cycle; the
+    // baseline already includes it. A database that ran that migration already has the column.
+    const columns = context.sqlite.pragma("table_info(comments)") as { name: string }[];
+    if (!columns.some(column => column.name === "website")) context.sqlite.exec("ALTER TABLE `comments` ADD `website` text");
     context.sqlite.prepare("DELETE FROM __drizzle_migrations").run();
     context.sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)").run(hash, baseline.when);
   }).immediate();
@@ -101,7 +107,7 @@ export function applyMigrations(context: DatabaseContext, folder = path.resolve(
     throw new Error("已有未知表的数据库没有迁移记录，不初始化或覆盖。");
   }
   const adoptedLegacy = state.kind === "legacy";
-  if (adoptedLegacy) stampLegacyBaseline(context, folder);
+  if (adoptedLegacy) adoptLegacyBaseline(context, folder);
   migrate(context.db, { migrationsFolder: folder });
   const integrity = context.sqlite.pragma("quick_check", { simple: true });
   if (integrity !== "ok") throw new Error("SQLite 完整性检查失败。");

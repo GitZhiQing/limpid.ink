@@ -21,13 +21,14 @@ const version = tag.replace(/^v/, "");
 const migrations = previous
   ? git("diff", "--name-only", "--diff-filter=AM", `${previous}..${tag}`, "--", "drizzle").split("\n").filter(file => file.endsWith(".sql"))
   : [];
-const needsMigration = migrations.length > 0;
+let needsMigration = migrations.length > 0;
 
 const sections = [["新功能", /^feat$/], ["修复", /^fix$/], ["性能", /^perf$/]];
 const maintenanceTypes = /^(refactor|docs|style|test|build|ci|chore|revert)$/;
 const groups = new Map();
 const maintenance = [];
 const breaking = [];
+let breaksDatabase = false;
 for (const line of git("log", range, "--format=%H%x1f%s%x1f%b%x1e").split("\x1e").map(entry => entry.trim()).filter(Boolean)) {
   const [hash, subject, body] = line.split("\x1f");
   const match = subject.match(/^([a-z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/);
@@ -38,6 +39,7 @@ for (const line of git("log", range, "--format=%H%x1f%s%x1f%b%x1e").split("\x1e"
   // A breaking change is marked with "!"; its first body paragraph says what to do when upgrading.
   // (The uppercase BREAKING CHANGE footer is still recognised for older commits.)
   const legacyFooter = (body ?? "").match(/BREAKING CHANGE:\s*(.+)/)?.[1];
+  if (scope === "db" && (bang || type === "feat" || type === "fix")) { needsMigration = true; breaksDatabase = true; }
   if (bang || legacyFooter) {
     const upgrade = legacyFooter ?? (body ?? "").trim().split(/\n\s*\n/)[0]?.replace(/\s*\n\s*/g, " ");
     breaking.push(item + (upgrade ? `\n  ${upgrade}` : ""));
@@ -50,10 +52,13 @@ for (const line of git("log", range, "--format=%H%x1f%s%x1f%b%x1e").split("\x1e"
 
 const out = [];
 out.push("## 升级提示\n");
-out.push(`数据库迁移：${needsMigration ? `需要（${migrations.map(file => `\`${file}\``).join("、")}）` : "不需要"}`);
+out.push(`数据库迁移：${needsMigration ? (migrations.length ? `需要（${migrations.map(file => `\`${file}\``).join("、")}）` : "需要") : "不需要"}`);
+const hasBaseline = spawnSync("git", ["cat-file", "-e", `${tag}:drizzle/0000_baseline.sql`]).status === 0;
 if (needsMigration) {
   if (migrations.includes("drizzle/0000_baseline.sql")) {
-    out.push("", "本次为迁移基线收拢：升级时会登记基线并替换旧迁移记录，不改写业务数据。v0.16.0 之前的数据库请先升级到 v0.16.0。");
+    out.push("", "本次为迁移基线收拢：升级时会登记基线并替换旧迁移记录；v0.16.0 旧库同时补齐评论网站列，不改写已有内容。v0.16.0 之前的数据库请先升级到 v0.16.0。");
+  } else if (breaksDatabase && hasBaseline) {
+    out.push("", "本次修复旧版数据库的升级兼容：从 v0.16.0 升级时仍会补齐评论网站列并登记单一基线，不改写已有内容；v0.16.0 之前的数据库请先升级到 v0.16.0。");
   }
   out.push("", "已有站点请先完成完整备份并停止应用，再显式执行一次迁移：", "");
   out.push("```bash");
