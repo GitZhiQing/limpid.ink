@@ -29,7 +29,7 @@ export function FilterChips<T extends string>({ label, value, options, onChange 
 /** A section of a settings page: a heading with something at its right, then the content. */
 export function Card({ title, aside, children, className = "", label, id }: { title?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; className?: string; label?: string; id?: string }) {
   return <section className={`lk-section ${className}`.trim()} aria-label={label} id={id}>
-    {(title || aside) && <div className="lk-section-head">{title && <h2>{title}</h2>}{aside && <div className="lk-section-aside">{aside}</div>}</div>}
+    {(title || aside) && <div className="lk-section-head">{title && <h3>{title}</h3>}{aside && <div className="lk-section-aside">{aside}</div>}</div>}
     {children}
   </section>;
 }

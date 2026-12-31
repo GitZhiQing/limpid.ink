@@ -25,15 +25,15 @@ const pages: Page[] = [
   { label: "分类与标签", href: "/admin/categories", keywords: ["fenlei", "biaoqian", "categories", "tags", "taxonomy"] },
   { label: "回收站", href: "/admin/trash", keywords: ["huishouzhan", "trash", "recycled"] },
   { label: "数据", href: "/admin/data", keywords: ["shuju", "tongji", "data", "activity", "数据", "统计"] },
-  { label: "设置", href: "/admin/settings/site", keywords: ["shezhi", "settings", "设置", "zhandian", "zhanming", "site", "全站评论", "网站访问统计"] },
-  { label: "写作与首页", href: "/admin/settings/writing", keywords: ["xiezuo", "shouye", "writing", "home"] },
-  { label: lineBreakLabel, href: "/admin/settings/writing#writing", keywords: ["yangehuanhang", "huanhang", "换行设置", "duannei", "markdown", "breaks"] },
-  { label: "首页设置", href: "/admin/settings/writing#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
-  { label: "Agent Skills", href: "/admin/settings/agent", keywords: ["agent", "skills", "密钥", "api", "miji"] },
-  { label: "备份与导出", href: "/admin/settings/backup", keywords: ["数据管理", "备份", "导出", "维护", "beifen", "daochu", "shujuguanli", "weihu", "backup", "export", "maintenance"] },
+  { label: "设置", href: "/admin/settings", keywords: ["shezhi", "settings", "设置", "zhandian", "zhanming", "site", "全站评论", "网站访问统计"] },
+  { label: "写作与首页", href: "/admin/settings#settings-writing", keywords: ["xiezuo", "shouye", "writing", "home"] },
+  { label: lineBreakLabel, href: "/admin/settings#writing", keywords: ["yangehuanhang", "huanhang", "换行设置", "duannei", "markdown", "breaks"] },
+  { label: "首页设置", href: "/admin/settings#home", keywords: ["shouye", "zhiding", "home", "pinned"] },
+  { label: "Agent Skills", href: "/admin/settings#agent-skills", keywords: ["agent", "skills", "密钥", "api", "miji"] },
+  { label: "备份与导出", href: "/admin/settings#data", keywords: ["数据管理", "备份", "导出", "维护", "beifen", "daochu", "shujuguanli", "weihu", "backup", "export", "maintenance"] },
   { label: "关于页", href: "/admin/posts/about", keywords: ["关于页面", "编辑关于", "guanyu", "about"] },
-  { label: "账号与安全", href: "/admin/settings/account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
-  { label: "登录设备", href: "/admin/settings/account#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] }
+  { label: "账号与安全", href: "/admin/settings#settings-account", keywords: ["zhanghao", "mima", "youxiang", "account", "password"] },
+  { label: "登录设备", href: "/admin/settings#sessions", keywords: ["denglu", "shebei", "sessions", "devices"] }
 ];
 const groups: { key: keyof Omit<SearchResults, "query">; label: string }[] = [
   { key: "articles", label: "文章" }, { key: "moments", label: "小记" }, { key: "categories", label: "分类" }, { key: "tags", label: "标签" }, { key: "media", label: "图片" }

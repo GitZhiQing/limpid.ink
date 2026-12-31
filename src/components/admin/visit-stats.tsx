@@ -12,7 +12,7 @@ const describe = (d: Day) => `${date(d.day)} · ${d.total === null ? "未统计"
 
 export function WebsiteVisits({ stats }: { stats: VisitStats }) {
   const [span, setSpan] = useState<7 | 30>(30);
-  const settings = <Link className="lk-nav" href="/admin/settings/site#views">前往设置<Icon name="next" /></Link>;
+  const settings = <Link className="lk-nav" href="/admin/settings#views">前往设置<Icon name="next" /></Link>;
   return <section className="lk-data-section lk-visits" aria-labelledby="visits-title">
     <div className="lk-calendar-head"><h2 id="visits-title">网站访问</h2>
       {stats.started && <div className="lk-segments" role="group" aria-label="统计范围">

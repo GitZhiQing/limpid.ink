@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const links = [["/admin/posts", "文章"], ["/admin/moments", "小记"], ["/admin/media", "素材"], ["/admin/settings/site", "设置"]] as const;
+const links = [["/admin/posts", "文章"], ["/admin/moments", "小记"], ["/admin/media", "素材"], ["/admin/settings", "设置"]] as const;
 
 /** Both posts and the fixed about page open in the writing workspace. */
 function editTarget(path: string) {

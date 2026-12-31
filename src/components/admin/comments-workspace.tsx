@@ -35,7 +35,7 @@ export function CommentsWorkspace({ initial }: { initial: ModerationPage }) {
   const { data } = query;
   const busy = update.isPending;
   return <section className="lk-page lk-comments">
-    <PageHeading title="评论" summary={<Link href="/admin/settings/site#comments">全站评论{(data ?? initial).enabled ? "已开启" : "已关闭"}</Link>} />
+    <PageHeading title="评论" summary={<Link href="/admin/settings#comments">全站评论{(data ?? initial).enabled ? "已开启" : "已关闭"}</Link>} />
     <Toolbar label="评论工具">
       <FilterChips<CommentFilter> label="筛选评论" value={filter} onChange={value => { setFilter(value); setPage(1); }}
         options={filters.map(([value, label]) => ({ value, label, count: data?.counts[value] }))} />

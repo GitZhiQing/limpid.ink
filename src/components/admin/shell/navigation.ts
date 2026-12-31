@@ -44,7 +44,7 @@ export const navItems: Record<NavKey, NavItem> = {
     match: under("/admin/data")
   },
   settings: {
-    key: "settings", label: "设置", href: "/admin/settings/site", icon: "settings", keywords: ["shezhi", "settings", "zhandian", "zhanming", "设置"],
+    key: "settings", label: "设置", href: "/admin/settings", icon: "settings", keywords: ["shezhi", "settings", "zhandian", "zhanming", "设置"],
     match: pathname => under("/admin/settings")(pathname) || under("/admin/account")(pathname)
   }
 };
@@ -65,11 +65,11 @@ export function navKeyForPath(pathname: string): NavKey | null {
 
 /** Sections of the settings workspace; also used by the command menu and legacy redirects. */
 export const settingsSections = [
-  { key: "site", label: "站点", href: "/admin/settings/site", title: "站点设置" },
-  { key: "writing", label: "写作与首页", href: "/admin/settings/writing", title: "写作与首页" },
-  { key: "agent", label: "Agent Skills", href: "/admin/settings/agent", title: "Agent Skills" },
-  { key: "backup", label: "备份与导出", href: "/admin/settings/backup", title: "备份与导出" },
-  { key: "account", label: "账号与安全", href: "/admin/settings/account", title: "账号与安全" }
+  { key: "site", label: "站点", href: "/admin/settings#settings-site", title: "站点设置" },
+  { key: "writing", label: "写作与首页", href: "/admin/settings#settings-writing", title: "写作与首页" },
+  { key: "agent", label: "Agent Skills", href: "/admin/settings#settings-agent", title: "Agent Skills" },
+  { key: "backup", label: "备份与导出", href: "/admin/settings#settings-backup", title: "备份与导出" },
+  { key: "account", label: "账号与安全", href: "/admin/settings#settings-account", title: "账号与安全" }
 ] as const;
 
 export type SettingsSection = typeof settingsSections[number]["key"];

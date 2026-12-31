@@ -6,7 +6,20 @@ test("设置自动保存：停顿和失焦保存，网络失败可重试，其�
   const settings = async () => (await (await context.request.get("/api/admin/settings")).json()) as { version: number; values: Record<string, unknown> & { title: string; description: string } };
   const original = await settings();
   try {
-    await page.goto("/admin/settings/site");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/admin/settings");
+    // The title and table of contents are already on the sticky line, so scrolling the form does not
+    // move them and following a link jumps without dragging the directory with the page.
+    const side = page.locator(".lk-settings-side");
+    const before = (await side.boundingBox())!;
+    await page.locator("#settings-account-title").scrollIntoViewIfNeeded();
+    expect(Math.abs((await side.boundingBox())!.y - before.y)).toBeLessThanOrEqual(1);
+    const directory = page.getByRole("navigation", { name: "设置目录" });
+    await directory.getByRole("link", { name: "账号与安全" }).click();
+    await expect(page).toHaveURL(/\/admin\/settings#settings-account$/);
+    await expect(directory.getByRole("link", { name: "账号与安全" })).toHaveAttribute("aria-current", "location");
+    expect(Math.abs((await side.boundingBox())!.y - before.y)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => scrollTo(0, 0));
     const title = page.getByRole("textbox", { name: "站名", exact: true });
     const description = page.getByRole("textbox", { name: "站点描述", exact: true });
     const toast = page.locator(".lk-toast");
@@ -44,11 +57,11 @@ test("设置自动保存：停顿和失焦保存，网络失败可重试，其�
     await expect(title).toHaveValue("等待重试的标题");
     await expect(description).toHaveValue("另一个窗口写入");
 
-    // Switching tabs sends a pending text change first, so the next section is not opened with a stale version.
-    await title.fill("切换页签前保存");
-    await page.getByRole("navigation", { name: "设置分段" }).getByRole("link", { name: "写作与首页" }).click();
-    await expect(page).toHaveURL(/\/admin\/settings\/writing$/);
-    await expect.poll(async () => (await settings()).values.title).toBe("切换页签前保存");
+    // Following the table of contents blurs the field, so the pending text change is sent before moving.
+    await title.fill("切换目录前保存");
+    await page.getByRole("navigation", { name: "设置目录" }).getByRole("link", { name: "写作与首页" }).click();
+    await expect(page).toHaveURL(/\/admin\/settings#settings-writing$/);
+    await expect.poll(async () => (await settings()).values.title).toBe("切换目录前保存");
   } finally {
     const latest = await settings();
     expect((await context.request.put("/api/admin/settings", { headers: sameOrigin, data: { expectedVersion: latest.version, values: original.values } })).status()).toBe(200);

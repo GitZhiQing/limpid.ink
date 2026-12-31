@@ -122,12 +122,10 @@
 .lk-rail-nav { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding-top: 12px; }
 .lk-rail-bottom { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; margin-top: auto; padding-top: 12px; }
 .lk-rail-bottom-item { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
-.lk-rail-bottom-item .theme-menu { display: grid; place-items: center; }
-.lk-rail-theme .theme-trigger { width: 40px; height: 40px; border-radius: var(--radius-control); color: var(--lk-muted); }
-.lk-rail-theme .theme-trigger:hover { background: var(--lk-hover); color: var(--lk-ink); }
-.lk-rail-theme .theme-pop { top: auto; right: auto; bottom: 0; left: calc(100% + 12px); }
-.lk-rail-bottom-item:hover .lk-rail-tip, .lk-rail-bottom-item:has(.theme-trigger:focus-visible) .lk-rail-tip { opacity: 1; visibility: visible; transform: translate(0, -50%); }
-.lk-rail-bottom-item:has(.theme-menu[open]) .lk-rail-tip { opacity: 0; visibility: hidden; }
+.lk-rail-bottom-item .theme-toggle { display: grid; place-items: center; }
+.lk-rail-theme.theme-toggle { width: 40px; height: 40px; border-radius: var(--radius-control); color: var(--lk-muted); }
+.lk-rail-theme.theme-toggle:hover { background: var(--lk-hover); color: var(--lk-ink); }
+.lk-rail-bottom-item:hover .lk-rail-tip, .lk-rail-bottom-item:has(.theme-toggle:focus-visible) .lk-rail-tip { opacity: 1; visibility: visible; transform: translate(0, -50%); }
 .lk-rail-group { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
 .lk-rail-item, .lk-rail-item:visited { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--lk-muted); text-decoration: none; }
 .lk-rail-item:hover { background: var(--lk-hover); color: var(--lk-ink); text-decoration: none; }
@@ -160,7 +158,6 @@
 .lk-sheet-brand { color: var(--lk-ink); font: 600 18px/1.3 var(--font-sans); letter-spacing: -.03em; }
 .lk-sheet-nav { display: flex; flex: 1; flex-direction: column; gap: 14px; }
 .lk-sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 14px 10px 0; color: var(--lk-muted); font-size: 12px; }
-.lk-sheet-foot .theme-pop { top: auto; right: 0; bottom: calc(100% + 6px); }
 .lk-sheet-primary { display: grid; gap: 2px; padding-bottom: 14px; }
 .lk-sheet-nav section { display: grid; gap: 2px; }
 .lk-sheet-nav section + section { padding-top: 14px; }
@@ -206,7 +203,7 @@
    One column of content on paper, starting at the sidebar, the same width on every page. */
 .lk-main > .management-workspace, .lk-page { max-width: calc(var(--admin-frame) + 2 * var(--admin-gutter)); margin-inline: auto; padding: 32px var(--admin-gutter) 64px; }
 .lk-page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 22px; }
-.lk-page-head h1 { margin: 0; font: 600 26px/1.3 var(--font-sans); letter-spacing: -.025em; }
+.lk-page-head h1 { margin: 0; font: 600 var(--page-title-size)/1.35 var(--font-sans); letter-spacing: -.01em; }
 .lk-segments { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-overlay); background: var(--lk-wash); }
 .lk-segments > button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-sm); padding: 0 10px; border-radius: var(--radius-control); color: var(--lk-ink-2); font-size: 13px; }
 .lk-segments > button > span { color: var(--lk-faint); font-size: 12px; }
@@ -541,7 +538,7 @@
 /* The composer: one field made of the text, the image strip under it and a line of controls. It looks
    and focuses like every other field: a light fill and a reserved 2px border that turns blue while the
    text has focus (the buttons in it show their own outline), with no glow. */
-.lk-composer { position: relative; padding: 10px 12px 8px; border: 2px solid transparent; border-radius: var(--radius-control); background: var(--field-bg); transition: border-color .15s ease, background-color .15s ease; }
+.lk-composer { position: relative; padding: 10px 12px 8px; border: 2px solid transparent; border-radius: var(--radius-field); background: var(--field-bg); transition: border-color .15s ease, background-color .15s ease; }
 .lk-composer:has(.lk-composer-text:focus) { border-color: var(--ring); background: var(--field-bg-focus); }
 .lk-composer-text { width: 100%; min-height: 100px; max-height: 60vh; padding: 0 !important; overflow-y: auto; border: 0 !important; background: transparent !important; color: var(--lk-ink); font: 16px/1.85 var(--font-sans) !important; resize: none; box-shadow: none !important; }
 .lk-composer-text:focus { outline: none; }
@@ -666,16 +663,41 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
   .lk-viewer-stage { padding: 12px 48px; }
 }
 
-/* Form pages use the shared 760px measure centred in the workspace, with 480px single-column
-   fields. The title, tabs and body all share that one column. */
-.lk-page.lk-settings { max-width: calc(var(--admin-settings-width) + 2 * var(--admin-gutter)); }
-.lk-page.lk-settings .lk-page-tabs { margin-inline: 0; padding-inline: 0; }
-.lk-settings-body { min-width: 0; width: 100%; max-width: var(--admin-settings-width); margin: 0; }
-.lk-settings-body .settings-fields { max-width: var(--admin-form-width); }
-.lk-settings-body > .management-workspace { padding: 0; }
-.lk-settings-body > .account-workspace { min-width: 0; }
+/* Settings is one page: a sticky table of contents beside the 800px form column. */
+.lk-page.lk-settings { max-width: calc(1020px + 2 * var(--admin-gutter)); }
+.lk-settings-layout { display: grid; grid-template-columns: 184px minmax(0, var(--admin-settings-width)); column-gap: 36px; align-items: start; }
+/* Matches the page's 32px top padding, so the title and directory are already at the sticky line
+   on load and do not travel even a few pixels before the content scrolls past them. */
+.lk-settings-side { position: sticky; top: 32px; align-self: start; z-index: 5; min-width: 0; }
+.lk-settings-side .lk-page-head { display: block; min-height: 0; margin: 0 0 24px; }
+.lk-settings-toc { display: grid; gap: 2px; }
+.lk-settings-toc a { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--radius-control); color: var(--lk-muted); font-size: 14px; text-decoration: none; }
+.lk-settings-toc a:hover { background: var(--lk-hover); color: var(--lk-ink); text-decoration: none; }
+.lk-settings-toc a[aria-current="location"] { background: var(--lk-selected); color: var(--lk-link); }
+.lk-settings-toc a:focus-visible { outline: 2px solid var(--lk-link); outline-offset: 1px; }
+.lk-settings-content { min-width: 0; }
+.lk-settings-group { scroll-margin-top: 24px; }
+.lk-settings-group + .lk-settings-group { margin-top: 48px; }
+.lk-settings-group-title { margin: 0 0 18px; font: 600 18px/1.4 var(--font-sans); letter-spacing: -.01em; }
+.lk-settings-group .lk-section:not(:has(.lk-section-head)) > :is(.settings-fields, .lk-data-action):first-child { padding-top: 0; }
+.lk-settings-content [id] { scroll-margin-top: 24px; }
 .account-workspace .settings-fields { max-width: none; }
 .lk-settings-head { align-items: flex-start; }
+@media (max-width: 1150px) {
+  .lk-settings-layout { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .lk-settings-side { z-index: 20; padding: 8px 0 0; background: var(--lk-paper); border-bottom: 1px solid var(--lk-line); }
+  .lk-settings-side .lk-page-head { margin: 0 0 10px; }
+  .lk-settings-toc { display: flex; flex-wrap: nowrap; gap: 4px; margin-inline: -4px; padding: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
+  .lk-settings-toc::-webkit-scrollbar { display: none; }
+  .lk-settings-toc a { flex: none; min-height: var(--control-sm); }
+  .lk-settings-content { padding-top: 20px; }
+  .lk-settings-group, .lk-settings-content [id] { scroll-margin-top: 148px; }
+}
+@media (max-width: 900px) {
+  .lk-page.lk-settings { padding-top: 0; }
+  .lk-settings-side { top: 56px; padding-top: 16px; }
+  .lk-settings-group, .lk-settings-content [id] { scroll-margin-top: 180px; }
+}
 .lk-page-summary { margin: 2px 0 0; color: var(--lk-muted); font-size: 13px; }
 .lk-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lk-page-actions .btn-secondary[aria-expanded="true"] { border-color: var(--lk-link); color: var(--lk-link); }
@@ -683,7 +705,7 @@ html:root:has(.lk-viewer[open]) { overflow: hidden; background-color: #121210; }
 .lk-section + .lk-section, .lk-section + .management-error { margin-top: 32px; }
 .lk-section-head + :is(.lk-toolbar, .management-error) { margin-top: 12px; }
 .lk-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--lk-line); }
-.lk-section-head h2 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
+.lk-section-head h3 { margin: 0; font: 600 15px/1.5 var(--font-sans); }
 .lk-section-aside { display: flex; align-items: center; gap: 12px; color: var(--lk-faint); font-size: 12px; }
 .lk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; margin-bottom: 12px; }
 .lk-toolbar input[type="search"] { flex: 0 1 240px; width: 240px; min-width: 140px; }

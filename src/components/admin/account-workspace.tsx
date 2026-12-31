@@ -7,11 +7,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { accountEmailSchema, accountPasswordSchema, type AccountData } from "@/lib/account";
 import { apiRequest } from "@/lib/api-client";
-import { Card, Checklist, FormField, PageHeading } from "./admin-page";
+import { Card, Checklist, FormField } from "./admin-page";
 import { SettingsSessions } from "./account-sessions";
 import { LogoutButton } from "./logout-button";
-import { PageTabs } from "./shell/page-tabs";
-import { settingsSections } from "./shell/navigation";
 
 type Change = "email" | "password";
 type Feedback = { form: Change; error?: boolean; message: string };
@@ -71,13 +69,8 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
   const emailErrors = emailForm.formState.errors, passwordErrors = passwordForm.formState.errors;
   const emailBusy = emailForm.formState.isSubmitting, passwordBusy = passwordForm.formState.isSubmitting;
   const characters = [...(password ?? "")].length;
-  const tabs = settingsSections.map(item => ({ href: item.href, label: item.label, current: item.key === "account" }));
-  return <section className="lk-page lk-settings">
-    <PageHeading title="设置" />
-    <PageTabs label="设置分段" tabs={tabs} />
-    <div className="lk-settings-body">
-      <section className="account-workspace">
-        <div className="account-forms">
+  return <div className="account-workspace">
+    <div className="account-forms">
       <form onSubmit={changeEmail} noValidate aria-labelledby="account-email-title" onChange={() => { if (feedback?.form === "email") setFeedback(null); }}>
         <Card title={<span id="account-email-title">登录邮箱</span>}>
           <div className="settings-fields">
@@ -119,12 +112,10 @@ export function AccountWorkspace({ initial }: { initial: AccountData }) {
         </Card>
       </form>
     </div>
-        <SettingsSessions />
-        <section className="account-signout">
-          <h2>当前设备</h2>
-          <LogoutButton />
-        </section>
-      </section>
-    </div>
-  </section>;
+    <SettingsSessions />
+    <section className="account-signout">
+      <h3>当前设备</h3>
+      <LogoutButton />
+    </section>
+  </div>;
 }
