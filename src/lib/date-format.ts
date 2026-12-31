@@ -10,6 +10,9 @@ const asDate = (value: Instant) => typeof value === "string" ? new Date(value) :
 export const localDay = (value: Instant) => day.format(asDate(value)).replaceAll("/", "-");
 /** Text displayed on the site: 2026.12.08 and 2026.12.08 14:05. */
 export const fullDay = (value: Instant) => day.format(asDate(value)).replaceAll("/", ".");
+/** Calendar parts used by article lists: the year becomes a group heading, rows show MM.DD. */
+export const yearOf = (value: Instant) => fullDay(value).slice(0, 4);
+export const monthDay = (value: Instant) => fullDay(value).slice(5);
 export function fullDateTime(value: Instant) {
   const date = asDate(value);
   return `${fullDay(date)} ${clock.format(date)}`;

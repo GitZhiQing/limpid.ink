@@ -3,6 +3,24 @@ import { randomUUID } from "node:crypto";
 import { createArticle, origin, publishArticle, sameOrigin, session } from "./support";
 import { artifact } from "../support/scratch";
 
+test("文章列表按显示日期的年份分组，时间列只显示月日", async ({ page, context }) => {
+  await session(context);
+  const suffix = randomUUID().slice(0, 6);
+  const posts = [["旧年", "2024-05-06"], ["跨年", "2025-01-02"], ["今年", "2026-03-04"]];
+  for (const [name, day] of posts) {
+    await publishArticle(context.request, await createArticle(context.request, {
+      title: `${name} ${suffix}`, slug: `year-${suffix}-${day.slice(0, 4)}`, publishedAt: `${day}T08:00:00+08:00`
+    }));
+  }
+  await page.goto(`${origin}/archive?q=${suffix}`);
+  const list = page.locator("#archive-list");
+  await expect(list.locator(".post-year")).toHaveText(["2026", "2025", "2024"]);
+  await expect(list.locator(".post-row time")).toHaveText(["03.04", "01.02", "05.06"]);
+  await page.goto(`${origin}/archive?q=${suffix}&order=asc`);
+  await expect(list.locator(".post-year")).toHaveText(["2024", "2025", "2026"]);
+  await expect(list.locator(".post-row time")).toHaveText(["05.06", "01.02", "03.04"]);
+});
+
 // The home settings: how the rest of the articles are ordered, and the pinned ones listed in the order
 // the home page shows them; a hand-made order is set by dragging (or Alt ↑ ↓) and saved with the rest.
 test("首页设置：排序方式、置顶文章列表与拖拽自定义顺序", async ({ page, context }) => {
@@ -45,7 +63,7 @@ test("首页设置：排序方式、置顶文章列表与拖拽自定义顺序",
     const expected = await mine.locator(".home-pinned-title").allTextContents();
     await page.screenshot({ path: artifact("home-order-settings.png"), fullPage: true });
 
-    await expect(page.locator(".settings-save-state")).toHaveText("已保存");
+    await expect(page.locator(".lk-toast")).toContainText("设置已保存");
     const saved = (await (await context.request.get("/api/admin/settings")).json()).values;
     expect(saved.homeOrder).toBe("published");
     expect(saved.homePinnedOrder).toBe("custom");
