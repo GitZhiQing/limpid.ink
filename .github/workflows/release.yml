@@ -1,13 +1,18 @@
 name: Release
 
-# Pushing a vX.Y.Z tag (npm run release) runs the full test suite, builds the Docker image for
-# amd64 and arm64 on native runners, and publishes the GitHub Release. Nothing else triggers it.
+# Pushing a vX.Y.Z tag (npm run release) runs the full test suite and builds the Docker image for
+# amd64 and arm64 on native runners in parallel, then publishes the GitHub Release once both pass.
+# Nothing else triggers it; see docs/release.md.
 on:
   push:
     tags: ["v*.*.*"]
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/gitzhiqing/limpid.ink
@@ -16,6 +21,7 @@ jobs:
   test:
     name: Typecheck, unit and browser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,8 +33,7 @@ jobs:
           test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME" \
             || { echo "::error::Tag $GITHUB_REF_NAME does not match package.json"; exit 1; }
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm test
+      - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
         env:
@@ -44,7 +49,6 @@ jobs:
 
   image:
     name: Image (${{ matrix.platform }})
-    needs: test
     strategy:
       matrix:
         include:
@@ -53,6 +57,7 @@ jobs:
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
@@ -72,6 +77,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: ./deploy/Dockerfile
           platforms: ${{ matrix.platform }}
           build-args: |
             LIMPID_VERSION=${{ steps.version.outputs.version }}
@@ -92,8 +98,9 @@ jobs:
 
   publish:
     name: Publish image and release
-    needs: image
+    needs: [test, image]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       packages: write
@@ -133,10 +140,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Release notes
-        run: npx tsx scripts/release-notes.ts "$GITHUB_REF_NAME" > release-notes.md
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > release-notes.md
       - name: GitHub Release
         run: gh release create "$GITHUB_REF_NAME" --title "Limpid.Ink $GITHUB_REF_NAME" --notes-file release-notes.md --verify-tag
         env:

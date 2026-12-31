@@ -1,8 +1,8 @@
 name: CI
 
-# Only pull requests from others are checked here. The maintainer runs the full suite
-# (typecheck, unit and browser tests) locally before pushing, so pushes to main are not re-run.
-# Releases have their own workflow (release.yml), triggered by a vX.Y.Z tag.
+# Pull requests and manual runs check typecheck and unit tests. The maintainer tests locally on
+# main, so pushes there do not start CI. Releases have their own workflow (release.yml), triggered
+# by a vX.Y.Z tag.
 on:
   pull_request:
   workflow_dispatch:
@@ -10,9 +10,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -20,5 +25,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm test
+      - run: npm run check

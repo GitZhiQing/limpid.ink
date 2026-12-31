@@ -1,20 +1,20 @@
 /**
- * Cut a release: pick the next version from Conventional Commits since the last tag, run the local
- * checks, bump package.json and the image pinned in deploy/compose.env.example, commit
+ * Cut a release: pick the next version from Conventional Commits since the last tag, run the fast
+ * local check, bump package.json and the image pinned in deploy/compose.env.example, commit
  * "chore(release): 发布 vX.Y.Z", tag and push. Pushing the tag starts
- * .github/workflows/release.yml, which re-runs every test, builds the Docker image and publishes the
- * GitHub Release.
+ * .github/workflows/release.yml, which runs the full test suite in parallel with the multi-arch
+ * image builds and publishes the GitHub Release once both pass. See docs/release.md.
  *
  *   npm run release                 next version from the commits (feat → minor, fix → patch, ! → major)
  *   npm run release -- 0.2.0        an explicit version
  *   npm run release -- --dry-run    show what would happen, change nothing
- *   npm run release -- --skip-e2e   skip the local browser tests (CI still runs them)
+ *   npm run release -- --with-e2e   also run the browser suite locally before tagging
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { "dry-run": { type: "boolean", default: false }, "skip-e2e": { type: "boolean", default: false } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { "dry-run": { type: "boolean", default: false }, "with-e2e": { type: "boolean", default: false } } });
 const dryRun = values["dry-run"];
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const fail = (message: string): never => { console.error(`✗ ${message}`); process.exit(1); };
@@ -55,17 +55,21 @@ const exampleConfig = "deploy/compose.env.example";
 const pinnedImage = /^LIMPID_IMAGE=ghcr\.io\/gitzhiqing\/limpid\.ink:\d+\.\d+\.\d+$/m;
 if (!pinnedImage.test(readFileSync(exampleConfig, "utf8"))) fail(`${exampleConfig} 里找不到固定版本的 LIMPID_IMAGE=ghcr.io/gitzhiqing/limpid.ink:X.Y.Z。`);
 
+const changedMigrations = lastTag
+  ? git("diff", "--name-only", "--diff-filter=AM", `${lastTag}..HEAD`, "--", "drizzle").split("\n").filter(file => file.endsWith(".sql"))
+  : [];
 console.log(`上次发版：${lastTag ?? "（无）"}`);
 console.log(`新版本：  ${tag}（${subjects.length} 个提交）`);
+console.log(`数据库迁移：${changedMigrations.length ? `需要（${changedMigrations.join("、")}）` : "不需要"}`);
 for (const entry of subjects) console.log(`  · ${entry.split("\n")[0]}`);
 if (dryRun) { console.log("\n--dry-run：未做任何改动。"); process.exit(0); }
 
-// 3. Local checks first: CI repeats them, but failing here is faster than failing after tagging.
+// 3. Local checks first. The release workflow runs the full browser suite and is authoritative.
 const run = (script: string) => {
   console.log(`\n→ npm run ${script}`);
   if (spawnSync("npm", ["run", script], { stdio: "inherit", shell: process.platform === "win32" }).status !== 0) fail(`npm run ${script} 未通过，已停止，没有做任何改动。`);
 };
-run("check"); if (!values["skip-e2e"]) run("test:e2e");
+run("check"); if (values["with-e2e"]) run("test:e2e");
 
 // 4. Bump, commit, tag, push. The tag push triggers the release workflow.
 for (const file of ["package.json", "package-lock.json"]) {
