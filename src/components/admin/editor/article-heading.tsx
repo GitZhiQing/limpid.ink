@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../icon";
 import { Popover } from "../ui/popover";
 import type { ArticleListItem, DraftInput, SlugMode } from "@/lib/content";
@@ -52,8 +52,8 @@ export function ArticleHeading({ draft, slugMode, firstPublishedAt, publicSlug, 
   return <header className="lk-heading">
     <label className="lk-title-field">
       <span className="sr-only">文章标题</span>
-      <textarea className="lk-title" autoFocus={!draft.title && !draft.markdown && !published} rows={1} value={draft.title} placeholder="无标题" maxLength={200} disabled={disabled} aria-label="文章标题"
-        onChange={event => set("title", event.target.value.replace(/\n/g, " "))}
+      <TitleInput value={draft.title} autoFocus={!draft.title && !draft.markdown && !published} disabled={disabled}
+        onChange={value => set("title", value)}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (event.key === "Enter") { event.preventDefault(); toBody(); }
@@ -99,4 +99,57 @@ export function ArticleHeading({ draft, slugMode, firstPublishedAt, publicSlug, 
     </div>
     {slugError && !optionsOpen && <p className="lk-slug-error" role="alert">{slugError} <button type="button" className="lk-link-button" onClick={() => setOptionsOpen(true)}>修改网址</button></p>}
   </header>;
+}
+
+/** Borderless title input with a drawn caret: the native caret is only 1px at heading sizes. */
+function TitleInput({ value, onChange, onKeyDown, autoFocus, disabled }: {
+  value: string; onChange: (value: string) => void; onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void; autoFocus?: boolean; disabled?: boolean;
+}) {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const [caret, setCaret] = useState<{ left: number; top: number; height: number } | null>(null);
+  const [composing, setComposing] = useState(false);
+
+  const sync = useCallback(() => {
+    const input = inputRef.current, mirror = mirrorRef.current;
+    if (!input || !mirror) return;
+    if (composing || disabled || document.activeElement !== input || input.selectionStart !== input.selectionEnd) { setCaret(null); return; }
+
+    const computed = getComputedStyle(input);
+    for (const property of ["font-family", "font-size", "font-weight", "font-style", "font-variation-settings", "font-kerning", "font-stretch", "line-height", "letter-spacing", "word-spacing", "text-transform", "text-indent", "text-rendering", "white-space", "overflow-wrap", "word-break", "tab-size", "padding-top", "padding-right", "padding-bottom", "padding-left", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "box-sizing"]) {
+      mirror.style.setProperty(property, computed.getPropertyValue(property));
+    }
+    mirror.style.width = `${input.clientWidth}px`;
+    mirror.textContent = "";
+    const lineHeight = parseFloat(computed.lineHeight) || parseFloat(computed.fontSize) * 1.35;
+    const marker = document.createElement("span");
+    marker.className = "lk-title-caret-mark";
+    marker.style.height = `${lineHeight}px`;
+    const position = input.selectionStart;
+    mirror.append(document.createTextNode(input.value.slice(0, position)), marker, document.createTextNode(input.value.slice(position)));
+    const mirrorRect = mirror.getBoundingClientRect(), markerRect = marker.getBoundingClientRect();
+    const height = Math.max(14, parseFloat(computed.fontSize) * 1.08);
+    setCaret({ left: markerRect.left - mirrorRect.left, top: markerRect.top - mirrorRect.top + (lineHeight - height) / 2, height });
+  }, [composing, disabled]);
+
+  useLayoutEffect(() => { sync(); }, [sync, value]);
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const observer = new ResizeObserver(() => sync());
+    observer.observe(input);
+    void document.fonts?.ready.then(() => sync());
+    return () => observer.disconnect();
+  }, [sync]);
+
+  return <>
+    <textarea ref={inputRef} className="lk-title" rows={1} value={value} placeholder="无标题" maxLength={200} disabled={disabled} aria-label="文章标题"
+      autoFocus={autoFocus} data-composing={composing || undefined}
+      onChange={event => onChange(event.target.value.replace(/\n/g, " "))}
+      onKeyDown={onKeyDown}
+      onSelect={sync} onKeyUp={sync} onMouseUp={sync} onFocus={sync} onBlur={() => setCaret(null)}
+      onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} />
+    <div ref={mirrorRef} className="lk-title-mirror" aria-hidden="true" />
+    {caret && <span key={`${value}-${caret.left}-${caret.top}`} className="lk-title-caret" aria-hidden="true" style={{ transform: `translate(${caret.left}px, ${caret.top}px)`, height: caret.height }} />}
+  </>;
 }

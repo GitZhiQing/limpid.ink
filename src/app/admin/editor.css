@@ -195,11 +195,16 @@
 /* The heading: title and the property line, lined up with the text below. */
 .lk-heading { padding: 28px var(--source-pad) 12px; }
 .lk-heading .lk-about-title { display: block; margin: 0; }
-.lk-title-field { display: flex; align-items: baseline; gap: 6px; }
-.lk-title { flex: 1; width: 100%; min-height: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--lk-ink); font: 600 30px/1.35 var(--font-sans); letter-spacing: -.03em; resize: none; field-sizing: content; }
-.lk-title:is(:hover, :focus) { border: 0; background: transparent; outline: none; box-shadow: none; }
-.lk-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.lk-title-field { position: relative; display: flex; align-items: baseline; gap: 6px; }
+.lk-title { flex: 1; width: 100%; min-height: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--lk-ink); font: 600 30px/1.35 var(--font-sans); letter-spacing: -.03em; resize: none; field-sizing: content; caret-color: transparent; }
+.lk-title[data-composing] { caret-color: var(--lk-link); }
+.lk-title:is(:hover, :focus, :focus-visible) { border: 0; background: transparent; outline: none; box-shadow: none; }
 .lk-title::placeholder { color: var(--placeholder); }
+.lk-title-mirror { position: absolute; top: 0; left: 0; margin: 0; visibility: hidden; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; }
+.lk-title-caret-mark { display: inline-block; width: 0; vertical-align: top; }
+.lk-title-caret { position: absolute; top: 0; left: 0; width: 2px; border-radius: 1px; background: var(--lk-link); pointer-events: none; animation: lk-caret-blink 1.1s step-end infinite; }
+@keyframes lk-caret-blink { 0%, 55% { opacity: 1; } 55.01%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lk-title-caret { animation: none; } }
 /* The row adapts to the actual column, including narrow split panes. */
 .lk-heading { container: properties / inline-size; }
 .lk-meta { display: flex; align-items: center; min-width: 0; gap: 4px; margin: 10px -7px 0; color: var(--lk-ink-2); font: 13px/1.5 var(--font-sans); }
