@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { settingsSchema, type SettingsData } from "@/lib/management";
@@ -14,6 +14,7 @@ import { DataManagement } from "./data-management";
 import { AgentSkillsAccess } from "./agent-skills-access";
 import { useSettingsAutosave, type SettingsPatch } from "./use-settings-autosave";
 import { PageTabs } from "./shell/page-tabs";
+import { useToast } from "./ui/toast";
 import { settingsSections } from "./shell/navigation";
 
 /** Site details, writing preferences, agent access and backups. Every control saves itself. */
@@ -37,7 +38,9 @@ export function SettingsWorkspace({ section, initial, pinned, origin, agentKeys 
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const toast = useToast();
   const auto = useSettingsAutosave(initial);
+  const savedState = useRef(auto.state);
   const { values } = auto;
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field, string>>>({});
   const [countText, setCountText] = useState(String(initial.values.homeRecentCount));
@@ -45,6 +48,15 @@ export function SettingsWorkspace({ section, initial, pinned, origin, agentKeys 
 
   useEffect(() => { queryClient.setQueryData(["site-settings"], auto.saved); }, [auto.saved, queryClient]);
   useEffect(() => { if (auto.saved.values.agentSkills) setShowAgentAccess(true); }, [auto.saved.values.agentSkills]);
+
+  useEffect(() => {
+    if (auto.state === savedState.current) return;
+    savedState.current = auto.state;
+    if (auto.state === "saved") toast.show({ message: "设置已保存" });
+    if (auto.state === "error" && auto.error) {
+      toast.show({ message: `设置未保存：${auto.error.message}`, tone: "error", link: auto.error.retry ? undefined : { label: "重新加载", href: `/admin/settings/${section}` } });
+    }
+  }, [auto.state, auto.error, section, toast]);
 
   // Old settings links might still contain one of the old hash anchors. Send them to the new section.
   useEffect(() => {
@@ -107,25 +119,16 @@ export function SettingsWorkspace({ section, initial, pinned, origin, agentKeys 
     router.push(href);
   }
 
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
-  const status = hasFieldErrors ? "请修正标出的内容" : auto.state === "saving" ? "正在保存…" : auto.state === "error" ? "有设置未保存" : auto.state === "saved" ? "已保存" : "改动会自动保存";
-  const statusState = hasFieldErrors || auto.state === "error" ? "error" : auto.state === "saved" ? "saved" : auto.state === "saving" ? "saving" : "idle";
   const characters = length(values.description);
   const titleDescribedBy = fieldErrors.title ? "settings-title-error" : undefined;
   const descriptionDescribedBy = ["settings-description-help", fieldErrors.description && "settings-description-error"].filter(Boolean).join(" ");
   const tabs = settingsSections.map(item => ({ href: item.href, label: item.label, current: item.key === section }));
-  const saveState = section === "backup" ? undefined : <span className="settings-save-state" data-state={statusState} role="status" aria-live="polite">{status}</span>;
 
   return <section className="lk-page lk-settings">
-    <PageHeading title="设置" summary={saveState} />
+    <PageHeading title="设置" />
     <PageTabs label="设置分段" tabs={tabs} onNavigate={navigate} />
       <div className="lk-settings-body">
         <div className="settings-form">
-          {auto.error && <div className="management-error settings-save-error" role="alert">
-            <p>{auto.error.message}</p>
-            {auto.error.retry && <button type="button" className="text-button" onClick={auto.retry}>重试</button>}
-            <button type="button" className="text-button" onClick={() => void auto.reload()}>重新加载</button>
-          </div>}
 
           {section === "site" && <>
             <Card title="基本信息">

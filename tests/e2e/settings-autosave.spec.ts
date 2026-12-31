@@ -41,7 +41,7 @@ test("设置自动保存：停顿和失焦保存，网络失败可重试，其�
     await expect(page.locator(".settings-save-error")).toContainText("另一个窗口更新");
     await expect(status).toHaveText("有设置未保存");
     await page.locator(".settings-save-error").getByRole("button", { name: "重新加载", exact: true }).click();
-    await expect(status).toHaveText("改动会自动保存");
+    await expect(status).toHaveCount(0);
     await expect(page.locator(".settings-save-error")).toHaveCount(0);
     await expect(title).toHaveValue("等待重试的标题");
     await expect(description).toHaveValue("另一个窗口写入");
